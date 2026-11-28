@@ -23,6 +23,11 @@ Measured from the `salve` devbox container (`nvidia-smi`, `/proc/meminfo`):
   `stack/scripts/tmp_qwen38_think_gpu3.sh`; to be confirmed free on the host.
 - Download speed from huggingface.co through the devbox proxy: 5-8 MB/s (a 16.5 GB quant takes ~40 min).
 
+Recheck 2026-11-28 22:10: GPU 1 holds 22.2 GB at 0% load. `llm_coder`'s committed `deepseek-v4.1-flash-1017.env`
+(since 2026-11-13) runs the :8080 judge on llama.cpp with `-dev CUDA0,CUDA1` and a 16.9 GB MoE cache split over both
+cards; the step 0 reading came from the KTransformers build on GPU 0 alone. The doctor and that config cannot share
+GPU 1: open question for the user.
+
 Budget on GPU 1: 24 GB minus 1.8 GB margin, so about 20 GB for weights + KV (16-32k) + compute buffer + draft.
 
 ## Step 1: candidates (verified on Hugging Face 2026-11-28; pins in `docs/hf-pins.json`)
