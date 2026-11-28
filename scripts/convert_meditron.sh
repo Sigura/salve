@@ -32,7 +32,7 @@ if [[ -f $bf16 ]]; then
   echo "== bf16 exists: $bf16"
 else
   echo "== convert to bf16 -> $bf16"
-  "$VENV/bin/python" -I "$conv" "$src" --outtype bf16 --outfile "$bf16.part"
+  "$VENV/bin/python" "$conv" "$src" --outtype bf16 --outfile "$bf16.part"
   mv "$bf16.part" "$bf16"
   drop "$src"/*.safetensors "$bf16"
 fi
