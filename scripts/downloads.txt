@@ -6,3 +6,4 @@ mradermacher/Reasoning-Medical-27B-GGUF  Reasoning-Medical-27B.Q4_K_M.gguf
 unsloth/Qwen3.8-27B-GGUF  Qwen3.8-27B-UD-Q4_K_M.gguf
 mradermacher/medgemma-27b-text-it-abliterated-GGUF  medgemma-27b-text-it-abliterated.Q4_K_M.gguf
 EPFLiGHT/Gemma-3-27B-MeditronFO  ALL
+nomic-ai/nomic-embed-text-v1.5-GGUF  nomic-embed-text-v1.5.Q8_0.gguf

@@ -14,6 +14,9 @@ SALVE_MODEL_URL=http://127.0.0.1:8087/v1
 SALVE_MODEL_KEY_FILE=~/llm_coder/llm/secrets/doctor.key
 SALVE_HOST=127.0.0.1
 SALVE_PORT=8766
+# the chat page's saved projects and chats; search needs scripts/serve_embed.sh running
+SALVE_DATA_DIR=~/.local/share/salve
+#SALVE_EMBED_URL=http://127.0.0.1:8089/v1
 EOF
 sed -e "s|@REPO@|$PWD|g" -e "s|@PYTHON@|$(command -v python)|g" systemd/salve.service.in > ~/.config/systemd/user/salve.service
 systemctl --user daemon-reload

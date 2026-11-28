@@ -69,7 +69,7 @@ def test_http_round_trip_and_page():
         c = TestClient(app)
         assert c.get("/health").json()["model"] == "fake-model"
         page = c.get("/").text
-        assert "<title>salve</title>" in page and "sessionStorage" in page and "http" not in page.split("<script>")[0].lower().replace("http-equiv", "")
+        assert "<title>salve</title>" in page and "/api/chat" in page and "http" not in page.split("<script>")[0].lower().replace("http-equiv", "")
         r = c.post("/consult", json={"conversation": "x", "text": "dose?"})
         assert r.status_code == 200 and r.json()["answer"].startswith("Take **500 mg**") and r.json()["model"] == "fake-model"
         assert c.post("/consult", json={"conversation": "", "text": "dose?"}).status_code == 400

@@ -260,5 +260,17 @@
   "license": null,
   "gated": false,
   "files": {}
+ },
+ "nomic-ai/nomic-embed-text-v1.5-GGUF": {
+  "sha": "0188c9bf409793f810680a5a431e7b899c46104c",
+  "lastModified": "2025-04-28T20:14:53.000Z",
+  "license": "apache-2.0",
+  "gated": false,
+  "files": {
+   "nomic-embed-text-v1.5.Q8_0.gguf": {
+    "size": 146146432,
+    "sha256": "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7"
+   }
+  }
  }
 }

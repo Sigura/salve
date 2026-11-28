@@ -5,63 +5,183 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>salve</title>
 <style>
-  :root { --bg: #f6f7f8; --fg: #1a1a1a; --me: #dbe9ff; --dr: #ffffff; --muted: #6b7280; --line: #e2e5e9; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #15171a; --fg: #ececec; --me: #243b5e; --dr: #1f2327; --muted: #9aa3ad; --line: #2b3036; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
-  header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  header b { font-size: 18px; }
-  button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--dr); color: var(--fg); cursor: pointer; }
-  main { max-width: 820px; margin: 0 auto; padding: 16px; padding-bottom: 140px; }
-  .msg { margin: 10px 0; padding: 10px 14px; border-radius: 12px; white-space: normal; }
-  .me { background: var(--me); margin-left: 15%; }
-  .dr { background: var(--dr); border: 1px solid var(--line); margin-right: 10%; }
-  .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
-  .issue { color: #b45309; font-weight: 600; }
-  form { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px; }
-  .row { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; }
-  textarea { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--dr); color: var(--fg); resize: vertical; min-height: 44px; }
-  p { margin: 0 0 8px; } ul, ol { margin: 0 0 8px 22px; }
-  .note { max-width: 820px; margin: 4px auto 0; color: var(--muted); font-size: 12px; }
-  .ddx { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
-  .emerg { background: #fee2e2; color: #7f1d1d; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .emerg { background: #4c1d1d; color: #fecaca; } }
-  .cand { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 8px; align-items: center; font-size: 14px; }
-  .cand.nonum { grid-template-columns: 1fr; }
-  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
-  .fill { height: 100%; background: #3b82f6; }
-  .danger { color: #b45309; font-size: 12px; }
+  :root {
+    --bg: #ffffff; --side: #f7f8fa; --fg: #1f2329; --muted: #737a85; --line: #e6e8eb; --hover: #eceef1;
+    --me: #eff2f6; --accent: #4d6bfe; --accent-soft: #e8edff; --field: #ffffff; --warn: #b45309;
+    --emerg-bg: #fee2e2; --emerg-fg: #7f1d1d; --shadow: 0 2px 12px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #18191c; --side: #202124; --fg: #e6e7e9; --muted: #9298a2; --line: #2e3035; --hover: #2a2c30;
+      --me: #2a2d33; --accent: #6b85ff; --accent-soft: #263055; --field: #24262a; --warn: #f0a24b;
+      --emerg-bg: #4c1d1d; --emerg-fg: #fecaca; --shadow: 0 2px 12px rgba(0,0,0,.4); }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; border-radius: 8px; }
+  input, select, textarea { font: inherit; color: var(--fg); }
+  .icon { width: 30px; height: 30px; display: inline-grid; place-items: center; color: var(--muted); }
+  .icon:hover { background: var(--hover); color: var(--fg); }
+
+  aside { width: 272px; flex: none; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; height: 100%; }
+  .brand { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px; }
+  .brand b { font-size: 20px; letter-spacing: -.3px; }
+  .brand b span { color: var(--accent); }
+  .newchat { margin: 8px 12px; padding: 9px 12px; background: var(--accent-soft); color: var(--accent); font-weight: 600; display: flex; gap: 8px; align-items: center; border-radius: 12px; }
+  .newchat:hover { filter: brightness(.97); }
+  .proj { display: flex; gap: 4px; padding: 0 12px; align-items: center; }
+  .proj select { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+  .search { margin: 8px 12px 4px; position: relative; }
+  .search input { width: 100%; padding: 7px 10px 7px 30px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); }
+  .search svg { position: absolute; left: 9px; top: 10px; color: var(--muted); }
+  .hint { padding: 0 14px; color: var(--muted); font-size: 12px; }
+  #list { flex: 1; overflow-y: auto; padding: 4px 8px 12px; }
+  .group { color: var(--muted); font-size: 12px; font-weight: 600; padding: 12px 8px 4px; }
+  .item { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+  .item:hover, .item.on { background: var(--hover); }
+  .item .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .acts { display: none; }
+  .item:hover .acts, .item.on .acts { display: flex; }
+  .item .icon { width: 24px; height: 24px; }
+  .star.fav { color: #e0a100; }
+  .res .snip { color: var(--muted); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .res .k { color: var(--muted); font-size: 11px; }
+  .foot { border-top: 1px solid var(--line); padding: 8px 14px; color: var(--muted); font-size: 12px; }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; position: relative; }
+  .top { display: flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 52px; }
+  .top .title { flex: 1; min-width: 0; text-align: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #menu { display: none; }
+  #scroll { flex: 1; overflow-y: auto; }
+  #log { max-width: 780px; margin: 0 auto; padding: 8px 20px 24px; }
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-top: 18vh; }
+  .empty h1 { font-size: 26px; margin: 0 0 6px; font-weight: 650; }
+  .empty p { color: var(--muted); margin: 0; }
+  .msg { margin: 18px 0; }
+  .me { display: flex; justify-content: flex-end; }
+  .me .bubble { background: var(--me); padding: 9px 15px; border-radius: 18px; max-width: 80%; white-space: pre-wrap; }
+  .dr { display: flex; gap: 12px; }
+  .avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; color: var(--accent); font-weight: 700; font-size: 14px; }
+  .dr .body { flex: 1; min-width: 0; padding-top: 3px; }
+  .body p { margin: 0 0 10px; } .body ul, .body ol { margin: 0 0 10px 22px; padding: 0; }
+  .meta { color: var(--muted); font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .meta .icon { width: 26px; height: 26px; }
+  .issue { color: var(--warn); font-weight: 600; }
   .small { color: var(--muted); font-size: 12px; }
-  details { font-size: 13px; margin-top: 4px; }
-  .trace { color: var(--muted); font-size: 12px; }
-  .second { margin-top: 6px; font-size: 13px; padding: 3px 10px; }
+  .sources { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+  .think { border-left: 2px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .think summary { cursor: pointer; list-style: none; user-select: none; }
+  .think summary::before { content: "▸ "; }
+  .think[open] summary::before { content: "▾ "; }
+  .emerg { background: var(--emerg-bg); color: var(--emerg-fg); border-radius: 8px; padding: 6px 10px; margin: 6px 0 8px; font-weight: 600; }
+  .cand { display: grid; grid-template-columns: minmax(0, 1fr) 90px 40px; gap: 8px; align-items: center; font-size: 13px; color: var(--fg); }
+  .cand.nonum { grid-template-columns: 1fr; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); }
+  .danger { color: var(--warn); font-size: 12px; }
+  .chip { font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .chip:hover { background: var(--hover); color: var(--fg); }
+
+  .composer-wrap { padding: 0 20px 14px; }
+  .empty-mode .composer-wrap { position: absolute; left: 0; right: 0; top: 42vh; }
+  .composer { max-width: 780px; margin: 0 auto; background: var(--field); border: 1px solid var(--line); border-radius: 22px; padding: 10px 12px 8px 16px; box-shadow: var(--shadow); }
+  .composer textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; max-height: 220px; min-height: 26px; padding: 4px 0; }
+  .crow { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .toggle { font-size: 13px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .toggle.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .spacer { flex: 1; }
+  #send { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
+  #send:disabled { opacity: .4; cursor: default; }
+  .note { max-width: 780px; margin: 6px auto 0; color: var(--muted); font-size: 12px; text-align: center; }
+
+  #drawer { width: 320px; flex: none; border-left: 1px solid var(--line); background: var(--side); height: 100%; overflow-y: auto; padding: 14px; display: none; }
+  #drawer.open { display: block; }
+  #drawer h3 { margin: 4px 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  #drawer h4 { margin: 18px 0 6px; font-size: 13px; color: var(--muted); }
+  .doc { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; font-size: 13px; }
+  .doc:hover { background: var(--hover); }
+  .doc .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc .icon { width: 22px; height: 22px; }
+  .linkp { margin: 6px 0; font-size: 13px; }
+  .linkp .docs { margin-left: 22px; }
+  label { cursor: pointer; }
+  .upload { display: block; margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .upload:hover { background: var(--hover); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 10px; font-size: 13px; display: none; z-index: 10; max-width: 90vw; }
+
+  @media (max-width: 820px) {
+    aside { position: fixed; z-index: 5; left: 0; top: 0; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow); }
+    aside.open { transform: none; }
+    #menu { display: inline-grid; }
+    #drawer { position: fixed; right: 0; top: 0; z-index: 5; width: min(320px, 100vw); }
+    #log, .composer-wrap { padding-left: 16px; padding-right: 16px; }
+    .item .acts { display: flex; }
+  }
 </style>
 </head>
 <body>
-<header><b>salve</b><span id="model" class="meta"></span><button id="new" type="button">New consultation</button></header>
-<main id="log"></main>
-<form id="f">
-  <div class="row"><textarea id="t" placeholder="Describe the problem: age, what, since when, what you take..." rows="2"></textarea><button id="send" type="submit">Ask</button></div>
-  <div class="note">Private: the model runs on this machine; history stays in its memory for a few hours and is never written to disk. Enter sends, Shift+Enter is a new line.</div>
-</form>
+<aside id="side">
+  <div class="brand"><b>sal<span>ve</span></b><button class="icon" id="closeSide" title="Close" type="button">✕</button></div>
+  <button class="newchat" id="new" type="button">＋ New chat</button>
+  <div class="proj">
+    <select id="project" title="Project"></select>
+    <button class="icon" id="addProject" title="New project" type="button">＋</button>
+    <button class="icon" id="openDocs" title="Project documents and links" type="button">📎</button>
+  </div>
+  <div class="search">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" placeholder="Filter titles · Enter: search by meaning" autocomplete="off">
+  </div>
+  <div id="list"></div>
+  <div class="foot" id="model">…</div>
+</aside>
+
+<div class="main" id="main">
+  <div class="top">
+    <button class="icon" id="menu" title="Chats" type="button">☰</button>
+    <div class="title" id="title"></div>
+    <button class="icon" id="docsTop" title="Project documents" type="button">📎</button>
+  </div>
+  <div id="scroll"><div id="log"></div></div>
+  <div class="composer-wrap">
+    <form class="composer" id="f">
+      <textarea id="t" rows="1" placeholder="Ask salve: age, what, since when, what you take…"></textarea>
+      <div class="crow">
+        <button type="button" class="toggle" id="panel" title="Ask every loaded local model for its differential (second opinions)">⚖ Consilium</button>
+        <button type="button" class="toggle" id="temp" title="Kept in the server's memory for a few hours, never written to disk">Temporary</button>
+        <span class="spacer"></span>
+        <button id="send" type="submit" title="Send (Enter)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
+    </form>
+    <div class="note" id="note"></div>
+  </div>
+</div>
+
+<div id="drawer"></div>
+<div class="toast" id="toast"></div>
+
 <script>
 (function () {
-  const log = document.getElementById('log'), form = document.getElementById('f'), ta = document.getElementById('t');
-  const send = document.getElementById('send'), modelEl = document.getElementById('model');
+  const $ = id => document.getElementById(id);
+  const log = $('log'), ta = $('t'), send = $('send'), list = $('list'), q = $('q'), sel = $('project');
   const token = new URLSearchParams(location.search).get('token');
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = 'Bearer ' + token;
-  let conv = sessionStorage.getItem('salve.conv');
-  function newConv() { conv = crypto.randomUUID(); sessionStorage.setItem('salve.conv', conv); log.innerHTML = ''; }
-  if (!conv) newConv();
-  document.getElementById('new').onclick = function () {
-    fetch('/forget', { method: 'POST', headers, body: JSON.stringify({ conversation: conv }) }).catch(function () {});
-    newConv(); ta.focus();
-  };
-  fetch('/health', { headers }).then(r => r.json()).then(h => { modelEl.textContent = h.model ? 'model: ' + h.model : h.status; }).catch(function () {});
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  let projects = [], chats = [], project = store.get('salve.project') || 'general', chat = null;
+  let panel = false, temp = false, tempConv = null, busy = false, searchHits = null;
 
-  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
-  // paragraphs, bullet and numbered lists, bold: nothing else is interpreted
+  async function api(method, path, body) {
+    const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || j.error || ('server answered ' + r.status));
+    return j;
+  }
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 4000); }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>'); }
+  // paragraphs, bullet and numbered lists, bold, inline code: nothing else is interpreted
   function render(text) {
     const out = []; let list = null;
     function closeList() { if (list) { out.push('</' + list + '>'); list = null; } }
@@ -76,34 +196,235 @@
     closeList();
     return out.join('');
   }
+
+  // sidebar
+  function groupOf(ts) {
+    const d = new Date(ts * 1000), now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+    if (ts >= day) return 'Today';
+    if (ts >= day - 86400) return 'Yesterday';
+    if (ts >= day - 7 * 86400) return 'Previous 7 days';
+    if (ts >= day - 30 * 86400) return 'Previous 30 days';
+    return d.toLocaleString('en', { month: 'long', year: 'numeric' });
+  }
+  function chatItem(c) {
+    const el = document.createElement('div');
+    el.className = 'item' + (chat && chat.id === c.id ? ' on' : '');
+    el.innerHTML = '<span class="t"></span><span class="acts">'
+      + '<button class="icon star' + (c.favorite ? ' fav' : '') + '" title="Favourite" type="button">' + (c.favorite ? '★' : '☆') + '</button>'
+      + '<button class="icon" title="Rename" type="button">✎</button><button class="icon" title="Delete" type="button">🗑</button></span>';
+    el.querySelector('.t').textContent = c.title || 'New chat';
+    const [star, ren, del] = el.querySelectorAll('button');
+    el.onclick = () => openChat(c.project, c.id);
+    star.onclick = async e => { e.stopPropagation(); await api('PATCH', `/api/chats/${c.project}/${c.id}`, { favorite: !c.favorite }); loadChats(); };
+    ren.onclick = async e => {
+      e.stopPropagation(); const t = prompt('Rename chat', c.title); if (t === null || !t.trim()) return;
+      await api('PATCH', `/api/chats/${c.project}/${c.id}`, { title: t }); if (chat && chat.id === c.id) setTitle(t); loadChats();
+    };
+    del.onclick = async e => {
+      e.stopPropagation(); if (!confirm('Delete "' + (c.title || 'New chat') + '"? The file is removed.')) return;
+      await api('DELETE', `/api/chats/${c.project}/${c.id}`); if (chat && chat.id === c.id) newChat(); loadChats();
+    };
+    return el;
+  }
+  function drawList() {
+    list.innerHTML = '';
+    if (searchHits) {
+      const g = document.createElement('div'); g.className = 'group'; g.textContent = searchHits.length ? 'Closest by meaning' : 'Nothing found'; list.appendChild(g);
+      for (const h of searchHits) {
+        const el = document.createElement('div'); el.className = 'item res';
+        el.innerHTML = '<div style="min-width:0;flex:1"><div class="t"></div><div class="snip"></div><div class="k"></div></div>';
+        el.querySelector('.t').textContent = (h.kind === 'doc' ? '📄 ' : '') + h.title;
+        el.querySelector('.snip').textContent = h.snippet;
+        el.querySelector('.k').textContent = (projects.find(p => p.slug === h.project) || { name: h.project }).name + ' · ' + h.score.toFixed(2);
+        el.onclick = () => h.kind === 'chat' ? openChat(h.project, h.id) : (switchProject(h.project), openDrawer());
+        list.appendChild(el);
+      }
+      return;
+    }
+    const f = q.value.trim().toLowerCase();
+    const shown = chats.filter(c => !f || (c.title || '').toLowerCase().includes(f));
+    const favs = shown.filter(c => c.favorite);
+    const groups = [];
+    if (favs.length) groups.push(['Favourites', favs]);
+    for (const c of shown.filter(c => !c.favorite)) {
+      const g = groupOf(c.updated);
+      if (!groups.length || groups[groups.length - 1][0] !== g) groups.push([g, []]);
+      groups[groups.length - 1][1].push(c);
+    }
+    for (const [name, items] of groups) {
+      const g = document.createElement('div'); g.className = 'group'; g.textContent = name; list.appendChild(g);
+      items.forEach(c => list.appendChild(chatItem(c)));
+    }
+    if (!shown.length) { const h = document.createElement('div'); h.className = 'hint'; h.style.paddingTop = '12px'; h.textContent = f ? 'No titles match; press Enter to search by meaning' : 'No chats in this project yet'; list.appendChild(h); }
+  }
+  async function loadChats() { chats = await api('GET', '/api/chats?project=' + encodeURIComponent(project)); drawList(); }
+  async function loadProjects() {
+    projects = await api('GET', '/api/projects');
+    if (!projects.find(p => p.slug === project)) project = 'general';
+    sel.innerHTML = projects.map(p => `<option value="${esc(p.slug)}">${esc(p.name)}</option>`).join('');
+    sel.value = project;
+  }
+  function switchProject(slug) {
+    project = slug; store.set('salve.project', slug); sel.value = slug; newChat(); loadChats();
+    if ($('drawer').classList.contains('open')) drawDrawer();
+  }
+  sel.onchange = () => switchProject(sel.value);
+  $('addProject').onclick = async () => {
+    const n = prompt('New project name'); if (!n || !n.trim()) return;
+    try { const p = await api('POST', '/api/projects', { name: n }); await loadProjects(); switchProject(p.slug); openDrawer(); } catch (e) { toast(e.message); }
+  };
+  q.oninput = () => { if (searchHits) searchHits = null; drawList(); };
+  q.onkeydown = async e => {
+    if (e.key === 'Escape') { q.value = ''; searchHits = null; drawList(); }
+    if (e.key !== 'Enter' || !q.value.trim()) return;
+    try { searchHits = await api('GET', '/api/search?q=' + encodeURIComponent(q.value.trim())); drawList(); } catch (err) { toast(err.message); }
+  };
+
+  // drawer: documents and links
+  function openDrawer() { $('drawer').classList.add('open'); drawDrawer(); }
+  $('openDocs').onclick = $('docsTop').onclick = () => $('drawer').classList.contains('open') ? $('drawer').classList.remove('open') : openDrawer();
+  async function drawDrawer() {
+    await loadProjects();
+    const p = projects.find(x => x.slug === project), d = $('drawer');
+    const linked = (slug, doc) => p.links.some(l => l.project === slug && (doc ? l.doc === doc : !l.doc));
+    let h = `<h3><span>${esc(p.name)}</span><span><button class="icon" id="renP" title="Rename project" type="button">✎</button><button class="icon" id="closeD" title="Close" type="button">✕</button></span></h3>`
+      + `<div class="hint" style="padding:0">Folder: projects/${esc(p.slug)}/ · documents go into every chat of this project (whole when short, the closest parts otherwise)</div>`
+      + '<h4>Documents</h4>';
+    h += p.docs.length ? p.docs.map(x => `<div class="doc"><span class="t" title="${esc(x.name)}">📄 ${esc(x.name)}</span><span class="small">${(x.size / 1024).toFixed(1)} KB</span><button class="icon" data-del="${esc(x.name)}" title="Delete" type="button">🗑</button></div>`).join('')
+      : '<div class="hint" style="padding:0">None yet.</div>';
+    h += '<label class="upload">＋ Add .md or .txt files<input type="file" id="up" accept=".md,.txt,text/plain,text/markdown" multiple hidden></label>';
+    h += '<h4>Linked from other projects</h4>';
+    const others = projects.filter(x => x.slug !== project);
+    h += others.length ? others.map(o => `<div class="linkp"><label><input type="checkbox" data-lp="${esc(o.slug)}" ${linked(o.slug) ? 'checked' : ''}> <b>${esc(o.name)}</b> (all documents)</label>`
+        + `<div class="docs">${o.docs.map(x => `<div><label><input type="checkbox" data-lp="${esc(o.slug)}" data-ld="${esc(x.name)}" ${linked(o.slug, x.name) || linked(o.slug) ? 'checked' : ''} ${linked(o.slug) ? 'disabled' : ''}> ${esc(x.name)}</label></div>`).join('')}</div></div>`).join('')
+      : '<div class="hint" style="padding:0">Create another project to link its documents here.</div>';
+    const broken = p.links.filter(l => !others.find(o => o.slug === l.project && (!l.doc || o.docs.find(x => x.name === l.doc))));
+    if (broken.length) h += '<div class="danger">Broken links (removed): ' + broken.map(l => esc(l.project + (l.doc ? '/' + l.doc : ''))).join(', ') + '</div>';
+    d.innerHTML = h;
+    $('closeD').onclick = () => d.classList.remove('open');
+    $('renP').onclick = async () => { const n = prompt('Rename project', p.name); if (!n || !n.trim()) return; await api('PATCH', '/api/projects/' + p.slug, { name: n }); drawDrawer(); };
+    d.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      if (!confirm('Delete ' + b.dataset.del + ' from this project?')) return;
+      await api('DELETE', `/api/projects/${p.slug}/docs/${encodeURIComponent(b.dataset.del)}`); drawDrawer();
+    });
+    $('up').onchange = async e => {
+      for (const file of e.target.files) {
+        try { await api('POST', `/api/projects/${p.slug}/docs`, { name: file.name, text: await file.text() }); } catch (err) { toast(file.name + ': ' + err.message); }
+      }
+      drawDrawer();
+    };
+    d.querySelectorAll('[data-lp]').forEach(cb => cb.onchange = async () => {
+      const links = [];
+      d.querySelectorAll('[data-lp]:checked:not(:disabled)').forEach(x => {
+        const whole = !x.dataset.ld;
+        if (whole) links.push({ project: x.dataset.lp });
+        else if (!d.querySelector(`[data-lp="${x.dataset.lp}"]:not([data-ld]):checked`)) links.push({ project: x.dataset.lp, doc: x.dataset.ld });
+      });
+      try { await api('PATCH', '/api/projects/' + p.slug, { links }); } catch (err) { toast(err.message); }
+      drawDrawer();
+    });
+  }
+
+  // conversation
+  function setTitle(t) { $('title').textContent = t || ''; document.title = t ? t + ' · salve' : 'salve'; }
+  function setEmpty(on) {
+    $('main').classList.toggle('empty-mode', on);
+    if (on) {
+      const p = projects.find(x => x.slug === project);
+      log.innerHTML = `<div class="empty"><h1>${temp ? 'Temporary chat' : 'How can I help?'}</h1><p>${temp ? 'Not saved; kept in the server\'s memory for a few hours.' : esc(p ? p.name : '') + (p && p.docs.length ? ' · ' + p.docs.length + ' document' + (p.docs.length > 1 ? 's' : '') : '')}</p></div>`;
+    }
+  }
+  function newChat() {
+    chat = null; tempConv = null; setTitle(''); setEmpty(true); drawList(); ta.focus();
+    $('side').classList.remove('open');
+  }
+  $('new').onclick = newChat;
+  async function openChat(slug, id) {
+    if (busy) return;
+    if (slug !== project) { project = slug; store.set('salve.project', slug); sel.value = slug; await loadChats(); }
+    const c = await api('GET', `/api/chats/${slug}/${id}`);
+    chat = c; temp = false; $('temp').classList.remove('on'); setTitle(c.title); setEmpty(false); log.innerHTML = '';
+    for (let i = 0; i < c.messages.length; i++) {
+      const m = c.messages[i];
+      if (m.role === 'user') addMe(m.panel ? 'Second opinions: ' + m.content : m.content);
+      else { const b = addDr(); finish(b, m, c.messages[i - 1] && c.messages[i - 1].content, !!(c.messages[i - 1] || {}).panel); }
+    }
+    drawList(); $('side').classList.remove('open');
+    $('scroll').scrollTop = $('scroll').scrollHeight;
+  }
+  function addMe(text) {
+    const d = document.createElement('div'); d.className = 'msg me'; d.innerHTML = '<div class="bubble"></div>';
+    d.firstChild.textContent = text; log.appendChild(d); return d;
+  }
+  function addDr() {
+    const d = document.createElement('div'); d.className = 'msg dr';
+    d.innerHTML = '<div class="avatar">s</div><div class="body"><div class="pre"></div><div class="answer"><p style="color:var(--muted)">…</p></div></div>';
+    log.appendChild(d);
+    return { el: d, pre: d.querySelector('.pre'), ans: d.querySelector('.answer'), body: d.querySelector('.body') };
+  }
   function ddxBlock(x) {
-    const box = document.createElement('div'); box.className = 'ddx';
     let h = '';
-    for (const e of x.emergency) h += '<div class="emerg">Emergency, raised by ' + esc(e.model) + (e.why ? ': ' + esc(e.why) : '') + '</div>';
     for (const c of x.candidates) {
       const num = c.p !== null && c.p !== undefined;
       h += '<div class="cand' + (num ? '' : ' nonum') + '" title="' + esc(c.why || '') + '"><span>' + esc(c.name)
         + (c.note ? ' <span class="danger">' + esc(c.note) + '</span>' : (c.dangerous && !num ? ' <span class="danger">serious if missed</span>' : '')) + '</span>'
         + (num ? '<div class="bar"><div class="fill" style="width:' + Math.round(100 * c.p) + '%"></div></div><span>' + Math.round(100 * c.p) + '%</span>' : '') + '</div>';
     }
-    h += '<div class="small">' + (x.calibrated ? esc(x.label) : 'no numbers yet: this model has not been calibrated on the test cases') + '</div>';
-    if (x.sentence) h += '<div class="small">' + esc(x.sentence) + '</div>';
-    if (x.unsure && x.needs) h += '<p><b>To tell these apart:</b> ' + esc(x.needs) + '</p>';
+    h += '<div>' + (x.calibrated ? esc(x.label) : 'no numbers yet: this model has not been calibrated on the test cases') + '</div>';
+    if (x.sentence) h += '<div>' + esc(x.sentence) + '</div>';
     const who = x.votes.map(v => esc(v.model) + ': ' + esc(v.top) + (x.calibrated ? ' (' + Math.round(100 * v.p) + '%)' : ''));
     const extra = x.dropped.map(d => esc(d.model) + ' did not vote (' + esc(d.why) + ')').concat(x.abstained.map(a => esc(a) + ' abstained'));
-    h += '<details><summary>Who said what' + (x.panel ? ' (' + x.votes.length + ' voted)' : '') + '</summary>' + who.concat(extra).join('<br>') + '</details>';
-    box.innerHTML = h;
-    return box;
+    h += '<div style="margin-top:4px">Who said what' + (x.panel ? ' (' + x.votes.length + ' voted)' : '') + ': ' + who.concat(extra).join(' · ') + '</div>';
+    return h;
   }
-  function add(cls, text) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = render(text); log.appendChild(d); d.scrollIntoView({ block: 'end' }); return d; }
+  function drawPre(b, st) {
+    let h = '';
+    if (st.ddx) for (const e of st.ddx.emergency) h += '<div class="emerg">Emergency, raised by ' + esc(e.model) + (e.why ? ': ' + esc(e.why) : '') + '</div>';
+    if (st.sources && st.sources.length) h += '<div class="sources">📎 ' + [...new Set(st.sources.map(s => s.doc + (s.project !== project ? ' (' + s.project + ')' : '')))].map(esc).join(', ') + '</div>';
+    if (st.trace.length || st.ddx) {
+      h += '<details class="think"' + (st.open ? ' open' : '') + '><summary>' + (st.ddx ? 'Differential' + (st.ddx.panel ? ', consilium' : '') : 'Thinking… ' + esc(st.trace[st.trace.length - 1])) + '</summary>'
+        + (st.trace.length ? '<div>' + st.trace.map(esc).join(' · ') + '</div>' : '') + (st.ddx ? ddxBlock(st.ddx) : '') + '</details>';
+    }
+    if (st.ddx && st.ddx.unsure && st.ddx.needs) h += '<p><b>To tell these apart:</b> ' + esc(st.ddx.needs) + '</p>';
+    b.pre.innerHTML = h;
+    const det = b.pre.querySelector('details'); if (det) det.ontoggle = () => { st.open = det.open; };
+  }
+  function finish(b, d, question, wasPanel) {
+    const st = b.st || { trace: [], ddx: d.ddx, sources: d.sources || [] };
+    st.ddx = d.ddx; drawPre(b, st);
+    b.ans.innerHTML = render(d.answer !== undefined ? d.answer : d.content || '');
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.innerHTML = '<button class="icon" title="Copy" type="button">⧉</button><span></span>';
+    meta.querySelector('span').textContent = [d.model, d.seconds !== undefined ? d.seconds + ' s' : '', d.tps ? d.tps + ' tok/s' : ''].filter(Boolean).join(' · ');
+    meta.querySelector('button').onclick = () => navigator.clipboard.writeText(d.answer !== undefined ? d.answer : d.content).then(() => toast('Copied'));
+    if ((d.issues || []).length) { const s = document.createElement('span'); s.className = 'issue'; s.textContent = d.issues.join(', ') + (d.issues.includes('truncated') ? ' (the answer was cut off; ask to continue)' : ''); meta.appendChild(s); }
+    if (d.ddx && !wasPanel && question) {
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.textContent = '⚖ Second opinions';
+      c.onclick = () => { if (!busy) { c.remove(); ask(question, true); } };
+      meta.appendChild(c);
+    }
+    b.body.appendChild(meta);
+  }
 
-  async function ask(text, panel) {
-    add('me', panel ? 'Second opinions: ' + text : text);
-    const d = add('dr', '…'); let answer = '', box = null, trace = null;
-    send.disabled = true;
+  async function ask(text, forcePanel) {
+    const usePanel = forcePanel || panel;
+    setEmpty(false);
+    addMe(usePanel ? 'Second opinions: ' + text : text);
+    const b = addDr(); b.st = { trace: [], ddx: null, sources: [], open: false };
+    let answer = '';
+    busy = true; send.disabled = true;
+    const sc = $('scroll'); sc.scrollTop = sc.scrollHeight;
     try {
-      const r = await fetch(panel ? '/consilium' : '/consult', { method: 'POST', headers, body: JSON.stringify({ conversation: conv, text, stream: true }) });
-      if (!r.ok) throw new Error('server answered ' + r.status);
+      let url, body;
+      if (temp) {
+        tempConv = tempConv || crypto.randomUUID();
+        url = usePanel ? '/consilium' : '/consult'; body = { conversation: tempConv, text, stream: true };
+      } else {
+        url = '/api/chat'; body = { project, chat: chat ? chat.id : null, text, panel: usePanel };
+      }
+      const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || ('server answered ' + r.status)); }
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
       while (true) {
         const { value, done } = await reader.read(); if (done) break;
@@ -113,34 +434,48 @@
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
           if (!line.startsWith('data: ')) continue;
           const ev = JSON.parse(line.slice(6));
+          const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+          if (ev.chat) { const isNew = !chat; chat = ev.chat; if (isNew) loadChats(); }
+          if (ev.sources) { b.st.sources = ev.sources; drawPre(b, b.st); }
           if (ev.trace) {
-            if (!trace) { trace = document.createElement('div'); trace.className = 'trace'; d.innerHTML = ''; d.appendChild(trace); }
             const t = ev.trace;
-            trace.textContent = (trace.textContent ? trace.textContent + ' · ' : '') + t.step + (t.model ? ' ' + t.model : '') + (t.error ? ' failed' : '');
+            if (t.step === 'title' && t.error) toast('Naming the chat failed: ' + t.error);
+            else { b.st.trace.push(t.step + (t.model ? ' ' + t.model : '') + (t.error ? ' failed' : '')); drawPre(b, b.st); }
           }
-          if (ev.ddx) { box = ddxBlock(ev.ddx); }
-          if (ev.delta) { answer += ev.delta; d.innerHTML = render(answer); if (box) d.prepend(box); }
+          if (ev.ddx) { b.st.ddx = ev.ddx; drawPre(b, b.st); }
+          if (ev.delta) { answer += ev.delta; b.ans.innerHTML = render(answer); }
           if (ev.error) throw new Error(ev.error);
-          if (ev.done) {
-            d.innerHTML = render(ev.done.answer || answer);
-            if (box) d.prepend(box);
-            const meta = document.createElement('div'); meta.className = 'meta';
-            meta.textContent = ev.done.model + ' · ' + ev.done.seconds + ' s' + (ev.done.tps ? ' · ' + ev.done.tps + ' tok/s' : '');
-            if (ev.done.issues.length) { const s = document.createElement('span'); s.className = 'issue'; s.textContent = ' · ' + ev.done.issues.join(', ') + (ev.done.issues.includes('truncated') ? ' (the answer was cut off; ask to continue)' : ''); meta.appendChild(s); }
-            d.appendChild(meta);
-            if (ev.done.ddx && !panel) {
-              const b = document.createElement('button'); b.type = 'button'; b.className = 'second'; b.textContent = 'Second opinions';
-              b.onclick = function () { if (!send.disabled) { b.remove(); ask(text, true); } };
-              d.appendChild(b);
-            }
-          }
+          if (ev.done) finish(b, ev.done, text, usePanel);
+          if (ev.title) { setTitle(ev.title); if (chat) chat.title = ev.title; loadChats(); }
+          if (atBottom) sc.scrollTop = sc.scrollHeight;
         }
       }
-    } catch (e) { d.innerHTML = render(answer) + '<p class="issue">' + esc(String(e.message || e)) + '</p>'; }
-    finally { send.disabled = false; d.scrollIntoView({ block: 'end' }); ta.focus(); }
+      if (chat && !temp) loadChats();
+    } catch (e) { b.ans.innerHTML = render(answer) + '<p class="issue">' + esc(String(e.message || e)) + '</p>'; }
+    finally { busy = false; send.disabled = false; ta.focus(); }
   }
-  form.onsubmit = function (e) { e.preventDefault(); const text = ta.value.trim(); if (!text || send.disabled) return; ta.value = ''; ask(text); };
-  ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
+
+  $('f').onsubmit = e => { e.preventDefault(); const text = ta.value.trim(); if (!text || busy) return; ta.value = ''; grow(); ask(text); };
+  ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } };
+  function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; }
+  ta.oninput = grow;
+  $('panel').onclick = () => { panel = !panel; $('panel').classList.toggle('on', panel); };
+  $('temp').onclick = () => {
+    if (chat && chat.messages && chat.messages.length && !temp) newChat();
+    temp = !temp; $('temp').classList.toggle('on', temp); if (temp) { chat = null; tempConv = null; setTitle(''); }
+    setEmpty(true); drawNote();
+  };
+  function drawNote() {
+    $('note').textContent = temp ? 'Temporary: kept in the server\'s memory for a few hours, never written to disk.'
+      : 'Saved on this machine under the salve data folder. The model runs locally. Enter sends, Shift+Enter is a new line.';
+  }
+  $('menu').onclick = () => $('side').classList.add('open');
+  $('closeSide').onclick = () => $('side').classList.remove('open');
+  fetch('/health', { headers }).then(r => r.json()).then(h => { $('model').textContent = h.model ? 'model: ' + h.model : h.status; }).catch(() => { $('model').textContent = 'model unreachable'; });
+
+  drawNote();
+  loadProjects().then(() => { setEmpty(true); return loadChats(); }).catch(e => toast(e.message));
+  ta.focus();
 })();
 </script>
 </body>

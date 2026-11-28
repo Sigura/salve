@@ -106,11 +106,30 @@ class Pipeline:
         with self.lock:
             return self.conversations.pop(conversation, None) is not None
 
-    def _prepare(self, conversation: str, text: str) -> list[dict]:
+    def restore(self, conversation: str, messages: list[dict]) -> None:
+        """Seed a conversation from a saved chat when it is not in memory (after a restart or the TTL)."""
+        with self.lock:
+            if conversation not in self.conversations:
+                self.conversations[conversation] = Conversation(
+                    [{"role": m["role"], "content": m["content"]} for m in messages])
+
+    def title(self, question: str, answer: str) -> str:
+        """A short name for a chat from its first exchange."""
+        body = {"messages": [{"role": "user", "content":
+                              "Name this conversation in at most six words. Reply with the name only, no quotes.\n\n"
+                              f"Question: {question[:1500]}\n\nAnswer: {answer[:1500]}"}],
+                "max_tokens": 40, "temperature": 0.3, "chat_template_kwargs": {"enable_thinking": False}}
+        r = self.client.post(f"{self.s.model_url}/chat/completions", json=body, timeout=60)
+        r.raise_for_status()
+        msg = r.json()["choices"][0]["message"]
+        name = THINK_RE.sub("", msg.get("content") or "").strip().splitlines()
+        return name[0].strip(" \"'*#.").strip()[:80] if name else ""
+
+    def _prepare(self, conversation: str, text: str, reserve: int = 0) -> list[dict]:
         self.expire()
         with self.lock:
             conv = self.conversations.setdefault(conversation, Conversation())
-            history = trim(conv.messages + [{"role": "user", "content": text}], self.s.history_chars)
+            history = trim(conv.messages + [{"role": "user", "content": text}], self.s.history_chars - reserve)
         return [{"role": "system", "content": self.system}] + history
 
     def _record(self, conversation: str, text: str, answer: str, issues: list[str]) -> None:
@@ -137,9 +156,10 @@ class Pipeline:
             yield {"trace": {"step": "ddx", "error": f"{type(e).__name__}: {str(e)[:200]}"}}
             yield {"ddx": None}
 
-    def stream(self, conversation: str, text: str, mode: str | None = None) -> Iterator[dict]:
+    def stream(self, conversation: str, text: str, mode: str | None = None, context: str = "") -> Iterator[dict]:
         """Yields the ladder's {"trace"} and {"ddx"} events (mode "ladder" or "panel"; "off" skips it), then
-        {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps, ddx}}."""
+        {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps, ddx}}.
+        `context` (project documents) is added to the system prompt."""
         mode = mode or ("ladder" if self.s.ddx else "off")
         result = None
         if mode != "off":
@@ -147,7 +167,9 @@ class Pipeline:
                 if "ddx" in ev:
                     result = ev["ddx"]
                 yield ev
-        messages = self._prepare(conversation, text)
+        messages = self._prepare(conversation, text, len(context))
+        if context:
+            messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\n" + context}
         if result:
             messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\n" + brief(result)}
         body = {"messages": messages, "stream": True, "max_tokens": self.s.max_tokens, **self.s.sampling}

@@ -1,10 +1,13 @@
-"""salve-server: POST /consult, POST /consilium (with the panel), GET /health, GET / (the chat page). Needs only the model server's URL and key file.
+"""salve-server: POST /consult, POST /consilium (with the panel), GET /health, GET / (the chat page), /api/* (the
+page's saved projects, chats, documents and search). Needs only the model server's URL and key file.
 
 Env: SALVE_HOST (127.0.0.1), SALVE_PORT (8766), SALVE_SOCKET (optional Unix socket served as well),
 SALVE_TOKEN_FILE (required when SALVE_HOST is not loopback: every request needs `Authorization: Bearer <token>`
 or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_CTX, SALVE_MAX_TOKENS,
 SALVE_TTL_SEC, SALVE_SAMPLING, and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
-SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC.
+SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC; the page's library:
+SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
+without it search and picking document parts are off).
 """
 import hmac
 import json
@@ -13,12 +16,15 @@ import os
 import secrets
 import sys
 import threading
+import time
 from pathlib import Path
 
+import httpx
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
+from salve.library import Embedder, Library, NotFound
 from salve.pipeline import Pipeline, Settings
 
 log = logging.getLogger("salve")
@@ -26,9 +32,10 @@ PAGE = Path(__file__).resolve().parent / "page.html"
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 
-def create_app(pipeline: Pipeline | None = None, token: str | None = None) -> FastAPI:
+def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None) -> FastAPI:
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
+    lib = library
     page = PAGE.read_text()
 
     @app.middleware("http")
@@ -86,6 +93,121 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None) -> Fa
         body = await request.json()
         return {"forgotten": pipe.forget(str(body.get("conversation") or ""))}
 
+    def need_lib() -> Library:
+        if lib is None:
+            raise HTTPException(404, "no library: the server was started without SALVE_DATA_DIR")
+        return lib
+
+    @app.exception_handler(NotFound)
+    async def not_found(request: Request, e: NotFound):
+        return JSONResponse({"detail": e.args[0]}, status_code=404)
+
+    @app.exception_handler(ValueError)
+    async def bad_value(request: Request, e: ValueError):
+        return JSONResponse({"detail": str(e)}, status_code=400)
+
+    @app.exception_handler(RuntimeError)
+    async def unavailable(request: Request, e: RuntimeError):
+        return JSONResponse({"detail": str(e)}, status_code=503)
+
+    @app.get("/api/projects")
+    def projects():
+        return need_lib().projects()
+
+    @app.post("/api/projects")
+    async def create_project(request: Request):
+        return need_lib().create_project(str((await request.json()).get("name") or ""))
+
+    @app.patch("/api/projects/{slug}")
+    async def update_project(slug: str, request: Request):
+        body = await request.json()
+        return need_lib().update_project(slug, body.get("name"), body.get("links"))
+
+    @app.post("/api/projects/{slug}/docs")
+    async def add_doc(slug: str, request: Request):
+        body = await request.json()
+        return need_lib().add_doc(slug, str(body.get("name") or ""), str(body.get("text") or ""))
+
+    @app.get("/api/projects/{slug}/docs/{name}")
+    def get_doc(slug: str, name: str):
+        return {"name": name, "text": need_lib().doc_path(slug, name).read_text(errors="replace")}
+
+    @app.delete("/api/projects/{slug}/docs/{name}")
+    def delete_doc(slug: str, name: str):
+        need_lib().delete_doc(slug, name)
+        return {"deleted": name}
+
+    @app.get("/api/chats")
+    def chats(project: str | None = None):
+        return need_lib().chats(project)
+
+    @app.get("/api/chats/{slug}/{chat_id}")
+    def chat(slug: str, chat_id: str):
+        return need_lib().chat(slug, chat_id)
+
+    @app.patch("/api/chats/{slug}/{chat_id}")
+    async def update_chat(slug: str, chat_id: str, request: Request):
+        body = await request.json()
+        return need_lib().update_chat(slug, chat_id, body.get("title"), body.get("favorite"))
+
+    @app.delete("/api/chats/{slug}/{chat_id}")
+    def delete_chat(slug: str, chat_id: str):
+        need_lib().delete_chat(slug, chat_id)
+        pipe.forget(f"{slug}/{chat_id}")
+        return {"deleted": chat_id}
+
+    @app.get("/api/search")
+    def search(q: str, project: str | None = None):
+        return need_lib().search(q, project or None)
+
+    @app.post("/api/chat")
+    async def project_chat(request: Request):
+        """One turn of a saved chat, as server-sent events: {"chat"} (meta, first), {"sources"}, the pipeline's
+        events, then {"title"} when the chat was just named."""
+        library = need_lib()
+        body = await request.json()
+        text = (body.get("text") or "").strip()
+        slug = str(body.get("project") or "")
+        if not text:
+            raise HTTPException(400, "text is required")
+        c = library.chat(slug, body["chat"]) if body.get("chat") else library.new_chat(slug)
+        conv = f"{slug}/{c['id']}"
+        pipe.restore(conv, [m for m in c["messages"] if "truncated" not in m.get("issues", [])])
+        mode = "panel" if body.get("panel") else None
+
+        def events():
+            def sse(ev):
+                return f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            yield sse({"chat": {k: v for k, v in c.items() if k != "messages"}})
+            try:
+                context, sources = library.context(slug, text, pipe.s.history_chars // 3)
+                if sources:
+                    yield sse({"sources": sources})
+                for ev in pipe.stream(conv, text, mode, context):
+                    if "done" in ev:
+                        d = ev["done"]
+                        now = time.time()
+                        library.update_chat(slug, c["id"], append=[
+                            {"role": "user", "content": text, "ts": now, "panel": bool(mode)},
+                            {"role": "assistant", "content": d["answer"], "ts": now, "model": d["model"],
+                             "seconds": d["seconds"], "tps": d["tps"], "issues": d["issues"], "ddx": d["ddx"],
+                             "sources": sources}])
+                    yield sse(ev)
+                    if "done" in ev and not c["title"] and ev["done"]["answer"]:
+                        try:
+                            title = pipe.title(text, ev["done"]["answer"])
+                        except (httpx.HTTPError, KeyError, IndexError) as e:
+                            yield sse({"trace": {"step": "title", "error": f"{type(e).__name__}: {str(e)[:200]}"}})
+                        else:
+                            if title:
+                                library.update_chat(slug, c["id"], title=title)
+                                yield sse({"title": title})
+            except Exception as e:
+                log.warning("chat failed: %s", type(e).__name__)
+                yield sse({"error": str(e)[:200]})
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     return app
 
 
@@ -108,8 +230,12 @@ def main() -> int:
         token = p.read_text().strip()
         print(f"salve-server: a token from {token_file} is required on every request, the page included")
     settings = Settings()
-    app = create_app(Pipeline(settings), token)
-    print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s, in memory only")
+    data_dir = Path(os.path.expanduser(os.environ.get("SALVE_DATA_DIR", "~/.local/share/salve")))
+    embed_url = os.environ.get("SALVE_EMBED_URL")
+    library = Library(data_dir, Embedder(embed_url) if embed_url else None)
+    app = create_app(Pipeline(settings), token, library)
+    print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "
+          f"the chat page saves to {data_dir}; embeddings {embed_url or 'off (no SALVE_EMBED_URL)'}")
     if sock:
         Path(sock).unlink(missing_ok=True)
         threading.Thread(target=uvicorn.Server(uvicorn.Config(app, uds=sock, log_level="warning")).run, daemon=True).start()
