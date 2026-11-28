@@ -1,9 +1,10 @@
-"""salve-server: POST /consult, GET /health, GET / (the chat page). Needs only the model server's URL and key file.
+"""salve-server: POST /consult, POST /consilium (with the panel), GET /health, GET / (the chat page). Needs only the model server's URL and key file.
 
 Env: SALVE_HOST (127.0.0.1), SALVE_PORT (8766), SALVE_SOCKET (optional Unix socket served as well),
 SALVE_TOKEN_FILE (required when SALVE_HOST is not loopback: every request needs `Authorization: Bearer <token>`
 or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_CTX, SALVE_MAX_TOKENS,
-SALVE_TTL_SEC, SALVE_SAMPLING.
+SALVE_TTL_SEC, SALVE_SAMPLING, and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
+SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC.
 """
 import hmac
 import json
@@ -50,9 +51,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None) -> Fa
         except Exception as e:  # the model server is down or sleeping hard
             return JSONResponse({"status": "model unreachable", "error": str(e)[:200]}, status_code=503)
 
-    @app.post("/consult")
-    async def consult(request: Request):
-        body = await request.json()
+    def answer(body: dict, mode: str | None):
         text = (body.get("text") or "").strip()
         conv = str(body.get("conversation") or "")
         if not text or not conv:
@@ -60,7 +59,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None) -> Fa
         if body.get("stream"):
             def events():
                 try:
-                    for ev in pipe.stream(conv, text):
+                    for ev in pipe.stream(conv, text, mode):
                         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
                 except Exception as e:
                     log.warning("consult failed: %s", type(e).__name__)
@@ -68,10 +67,19 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None) -> Fa
             return StreamingResponse(events(), media_type="text/event-stream",
                                      headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
         try:
-            return pipe.consult(conv, text)
+            return pipe.consult(conv, text, mode)
         except Exception as e:
             log.warning("consult failed: %s", type(e).__name__)
             raise HTTPException(502, str(e)[:200])
+
+    @app.post("/consult")
+    async def consult(request: Request):
+        return answer(await request.json(), None)
+
+    @app.post("/consilium")
+    async def consilium(request: Request):
+        """The ladder with the panel of loaded local models (second opinions)."""
+        return answer(await request.json(), "panel")
 
     @app.post("/forget")
     async def forget(request: Request):

@@ -15,8 +15,12 @@ from typing import Iterator
 
 import httpx
 
+from salve.consilium import Consilium, brief, load_calibration, parse_members
+
 log = logging.getLogger("salve")
 PROMPT_FILE = Path(__file__).resolve().parents[2] / "salve" / "prompt.md"
+CALIBRATION_FILE = Path(__file__).resolve().parents[2] / "salve" / "calibration.json"
+CASE_CHARS = 6000
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 CHARS_PER_TOKEN = 3.5  # conservative for English medical text; the budget is in characters
 
@@ -31,6 +35,11 @@ class Settings:
     sampling: dict = field(default_factory=lambda: json.loads(os.environ.get("SALVE_SAMPLING", '{"temperature":0.7,"top_p":0.8,"top_k":20,"min_p":0}')))
     timeout_sec: float = float(os.environ.get("SALVE_TIMEOUT_SEC", "300"))
     prompt_file: Path = Path(os.environ.get("SALVE_PROMPT_FILE", str(PROMPT_FILE)))
+    ddx: bool = os.environ.get("SALVE_DDX", "1") != "0"
+    calibration_file: Path = Path(os.environ.get("SALVE_CALIBRATION", str(CALIBRATION_FILE)))
+    merge_url: str | None = os.environ.get("SALVE_MERGE_URL")
+    panel: str = os.environ.get("SALVE_PANEL", "")
+    panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
 
     @property
     def key(self) -> str | None:
@@ -78,6 +87,9 @@ class Pipeline:
         self.lock = threading.Lock()
         self.client = httpx.Client(timeout=httpx.Timeout(self.s.timeout_sec, connect=10),
                                    headers={"Authorization": f"Bearer {self.s.key}"} if self.s.key else {})
+        self.consilium = Consilium(self.client, self.s.model_url, self.s.merge_url,
+                                   load_calibration(self.s.calibration_file), parse_members(self.s.panel),
+                                   self.s.panel_timeout_sec)
 
     def model_name(self) -> str:
         r = self.client.get(f"{self.s.model_url}/models", timeout=10)
@@ -109,9 +121,35 @@ class Pipeline:
                 conv.messages.append({"role": "assistant", "content": answer})
             conv.updated = time.monotonic()
 
-    def stream(self, conversation: str, text: str) -> Iterator[dict]:
-        """Yields {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps}}."""
+    def case_text(self, conversation: str, text: str) -> str:
+        """What the structured pass reads: every user turn of the conversation so far, the newest last."""
+        with self.lock:
+            conv = self.conversations.get(conversation)
+            turns = [m["content"] for m in conv.messages if m["role"] == "user"] if conv else []
+        return "\n\n".join(turns + [text])[-CASE_CHARS:]
+
+    def ladder(self, conversation: str, text: str, panel: bool) -> Iterator[dict]:
+        """Trace events, then {"ddx": result} (None when it is not a diagnostic question or the pass failed)."""
+        try:
+            yield from self.consilium.run(self.case_text(conversation, text), panel=panel)
+        except (httpx.HTTPError, RuntimeError) as e:
+            log.warning("ddx failed: %s: %s", type(e).__name__, str(e)[:200])
+            yield {"trace": {"step": "ddx", "error": f"{type(e).__name__}: {str(e)[:200]}"}}
+            yield {"ddx": None}
+
+    def stream(self, conversation: str, text: str, mode: str | None = None) -> Iterator[dict]:
+        """Yields the ladder's {"trace"} and {"ddx"} events (mode "ladder" or "panel"; "off" skips it), then
+        {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps, ddx}}."""
+        mode = mode or ("ladder" if self.s.ddx else "off")
+        result = None
+        if mode != "off":
+            for ev in self.ladder(conversation, text, panel=mode == "panel"):
+                if "ddx" in ev:
+                    result = ev["ddx"]
+                yield ev
         messages = self._prepare(conversation, text)
+        if result:
+            messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\n" + brief(result)}
         body = {"messages": messages, "stream": True, "max_tokens": self.s.max_tokens, **self.s.sampling}
         t0 = time.monotonic()
         parts: list[str] = []
@@ -157,10 +195,10 @@ class Pipeline:
         log.info("consult conv=%s in=%d out=%d tokens=%s tps=%s s=%.1f model=%s issues=%s",
                  conversation[:8], len(text), len(answer), tokens, f"{tps:.1f}" if tps else None, seconds, model, issues)
         yield {"done": {"answer": answer, "model": model, "seconds": round(seconds, 2), "issues": issues,
-                        "tokens": tokens, "tps": round(tps, 1) if tps else None}}
+                        "tokens": tokens, "tps": round(tps, 1) if tps else None, "ddx": result}}
 
-    def consult(self, conversation: str, text: str) -> dict:
-        for ev in self.stream(conversation, text):
+    def consult(self, conversation: str, text: str, mode: str | None = None) -> dict:
+        for ev in self.stream(conversation, text, mode):
             if "done" in ev:
                 return ev["done"]
         raise RuntimeError("stream ended without a result")

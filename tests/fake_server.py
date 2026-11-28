@@ -1,13 +1,16 @@
 """A fake OpenAI-compatible chat server for tests: answers from a callable, with llama-server style timings."""
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class FakeLLM:
-    def __init__(self, reply, model="fake-model", stream_chunks=None):
+    def __init__(self, reply, model="fake-model", stream_chunks=None, status=None, delay=0.0):
         self.reply = reply  # (messages, body) -> str
         self.model = model
+        self.status = status  # router-style model status ("loaded", "sleeping"); None = a plain server
+        self.delay = delay
         self.requests: list[dict] = []
         handler = self._handler()
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -33,7 +36,10 @@ class FakeLLM:
 
             def do_GET(self):
                 if self.path.endswith("/models"):
-                    self._json({"data": [{"id": fake.model}]})
+                    entry = {"id": fake.model}
+                    if fake.status:
+                        entry["status"] = {"value": fake.status}
+                    self._json({"data": [entry]})
                 elif self.path.endswith("/health"):
                     self._json({"status": "ok"})
                 else:
@@ -43,6 +49,8 @@ class FakeLLM:
                 n = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(n))
                 fake.requests.append(body)
+                if fake.delay:
+                    time.sleep(fake.delay)
                 text = fake.reply(body["messages"], body)
                 finish, logprobs = "stop", None
                 if isinstance(text, tuple):

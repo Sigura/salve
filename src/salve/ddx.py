@@ -27,8 +27,9 @@ SCHEMA = {
         "candidates": {
             "type": "array", "maxItems": 6,
             "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80},
-                                                     "why": {"type": "string", "maxLength": 140}},
-                      "required": ["name", "why"]},
+                                                     "why": {"type": "string", "maxLength": 140},
+                                                     "dangerous": {"type": "boolean"}},
+                      "required": ["name", "why", "dangerous"]},
         },
         "confidence": {"type": "integer", "minimum": 0, "maximum": 100},
         "needs": {"type": "string", "maxLength": 200},
@@ -40,7 +41,7 @@ SCHEMA = {
 }
 
 STRUCTURED_PROMPT = """You are an experienced physician. Read the case and return only a JSON object:
-- "candidates": the differential diagnosis, most likely first, at most 6, each {"name": the diagnosis as a clinician would name it, "why": one short line, under 20 words}. Include a dangerous diagnosis that must not be missed even when it is unlikely.
+- "candidates": the differential diagnosis, most likely first, at most 6, each {"name": the diagnosis as a clinician would name it, "why": one short line, under 20 words, "dangerous": true if missing it could kill or disable}. Include a dangerous diagnosis that must not be missed even when it is unlikely.
 - "confidence": how likely, 0-100, the first candidate is the right diagnosis.
 - "needs": the one question, sign or test that would best separate the top candidates.
 - "emergency": true if this needs emergency care now; "emergency_why": why, or "".

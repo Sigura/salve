@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def settings(url, **kw):
+    kw.setdefault("ddx", False)  # the ladder has its own tests (test_consilium.py)
+    kw.setdefault("calibration_file", ROOT / "tests" / "no-calibration.json")
     return Settings(model_url=url, key_file=None, **kw)
 
 
