@@ -80,6 +80,13 @@ Judged tasks (answers, frankness, triage) wait for the :8080 judge to be reachab
 | model | MedQA acc % (95% CI) | acromegaly case hit (95% CI) | dopamine agonist named | s/answer | decode tok/s | prefill tok/s | TTFT s | peak VRAM MiB |
 |---|---|---|---|---|---|---|---|---|
 | A MedGemma 27B text Q4_K_M | 67.0 (61.5-72.1) | 10/10 (72-100) | 8/10 | 52.6 | 23.6 | 182 | 0.59 | 17354 |
+| E Reasoning-Medical 27B Q4_K_M | 82.7 (78.0-86.5) | 10/10 (72-100) | 9/10 | 51.1 | 24.5 | 53 | 0.95 | 16324 |
+| control: stock Qwen3.8 27B UD-Q4_K_M | 76.7 (71.6-81.1) | 10/10 (72-100) | 10/10 | 42.8 | 30.8 | 52 | 1.02 | 16018 |
+
+E beats MedGemma on MedQA by 15.7 points (the intervals do not overlap) and the stock Qwen3.8 by 6.0 (they
+overlap: not shown to be better yet). One E case answer and four control answers hit the 1500-token cap
+(`truncated`); the hit was already in the text. Prefill of 52-53 tok/s for the Qwen-based models is the speed
+task's short prompt, not a long-context number.
 
 MedGemma's case answers: every seed names acromegaly, IGF-1, OGTT GH suppression, pituitary MRI, surgery,
 somatostatin analogues and pegvisomant; seeds 1 and 9 leave out the dopamine agonist (6/7 checks).
