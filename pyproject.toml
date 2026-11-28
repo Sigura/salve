@@ -1,5 +1,5 @@
 [project]
-name = "medic"
+name = "salve"
 version = "0.1.0"
 description = "Local medical assistant: a thin service over llama-server, with its eval and quant tooling"
 requires-python = ">=3.12"
@@ -14,14 +14,14 @@ dev = ["pytest==9.2.0"]
 quant = ["numpy==2.5.5"]
 
 [project.scripts]
-medic-server = "medic.server:main"
+salve-server = "salve.server:main"
 
 [build-system]
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/medic"]
+packages = ["src/salve"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

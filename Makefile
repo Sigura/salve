@@ -7,7 +7,7 @@ test:
 	python -m pytest -q
 
 run:
-	medic-server
+	salve-server
 
 # M=path/to/model.gguf [PORT=8087] [CTX=16384]
 serve:

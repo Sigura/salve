@@ -1,4 +1,4 @@
-"""Calibration text for llama-imatrix: the served model answers quant/calib_questions.jsonl under the medic system
+"""Calibration text for llama-imatrix: the served model answers quant/calib_questions.jsonl under the salve system
 prompt, and llama-server's /apply-template renders each exchange in the model's own chat format.
 
 usage: python -I quant/make_calib.py --url http://127.0.0.1:8087 --out work/quant/calib-LABEL.txt
@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "eval"))
 from llm import Chat  # noqa: E402
 
-SYSTEM_PROMPT = (HERE.parent / "medic" / "prompt.md").read_text().strip()
+SYSTEM_PROMPT = (HERE.parent / "salve" / "prompt.md").read_text().strip()
 
 
 def main() -> int:

@@ -1,0 +1,13 @@
+[Unit]
+Description=salve: local medical assistant over llama-server (:8087)
+After=network.target
+
+[Service]
+EnvironmentFile=-%h/.config/salve/env
+ExecStart=@PYTHON@ -m salve.server
+WorkingDirectory=@REPO@
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -5,8 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_server import FakeLLM
-from medic.pipeline import Pipeline, Settings, trim
-from medic.server import create_app
+from salve.pipeline import Pipeline, Settings, trim
+from salve.server import create_app
 
 ROOT = Path(__file__).resolve().parent.parent
 

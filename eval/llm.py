@@ -12,7 +12,7 @@ THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 
 def read_key(key_file: str | None) -> str | None:
     if not key_file:
-        return os.environ.get("MEDIC_MODEL_KEY")
+        return os.environ.get("SALVE_MODEL_KEY")
     return Path(os.path.expanduser(key_file)).read_text().strip()
 
 

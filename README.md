@@ -1,6 +1,6 @@
 # salve
 
-A local medical assistant ("medic"): one medical LLM served by llama-server on its own GPU, a thin HTTP service in
+A local medical assistant ("salve"): one medical LLM served by llama-server on its own GPU, a thin HTTP service in
 front of it with a chat page, and the eval and quantisation tooling used to choose and build that model. It answers
 in English. It is reached from the Telegram bot as `/dr` (a patch for ml2claude-devbox in `patches/`).
 
@@ -10,8 +10,8 @@ Which model, which quant and why, with every measurement: [docs/doctor-model.md]
 
 | path | what |
 |---|---|
-| `src/medic/` | the service: consultation pipeline (system prompt, per-conversation history with a TTL, thinking stripped) and the HTTP/SSE server with its chat page |
-| `medic/prompt.md` | the system prompt, used by the service, the eval and the calibration text |
+| `src/salve/` | the service: consultation pipeline (system prompt, per-conversation history with a TTL, thinking stripped) and the HTTP/SSE server with its chat page |
+| `salve/prompt.md` | the system prompt, used by the service, the eval and the calibration text |
 | `eval/` | eval harness: MedQA knowledge, judged answers, frankness, triage, fixed clinical cases, speed; `eval/report.py` prints the tables |
 | `quant/` | calibration questions, calibration text builder, imatrix quants, KL divergence against bf16 |
 | `scripts/` | pinned downloads, `serve.sh` (llama-server with the stack's flags), `eval_candidate.sh`, MeditronFO conversion |
@@ -24,14 +24,14 @@ Which model, which quant and why, with every measurement: [docs/doctor-model.md]
 make install                      # pip install -e '.[dev,quant]'
 make test
 scripts/serve.sh MODEL.gguf      # llama-server on 127.0.0.1:8087, GPU 1, alias "doctor"
-make run                          # medic-server on 127.0.0.1:8766: chat page at /, POST /consult, POST /forget
-./install.sh                      # or as a systemd user unit; settings in ~/.config/medic/env
+make run                          # salve-server on 127.0.0.1:8766: chat page at /, POST /consult, POST /forget
+./install.sh                      # or as a systemd user unit; settings in ~/.config/salve/env
 ```
 
 `POST /consult` takes `{"conversation": "<id>", "text": "...", "stream": false}` and returns the answer; with
 `"stream": true` it sends server-sent events. `POST /forget` with `{"conversation": "<id>"}` drops a conversation.
-Settings are `MEDIC_*` environment variables (listed at the top of `src/medic/server.py`); a non-loopback
-`MEDIC_HOST` requires `MEDIC_TOKEN_FILE`.
+Settings are `SALVE_*` environment variables (listed at the top of `src/salve/server.py`); a non-loopback
+`SALVE_HOST` requires `SALVE_TOKEN_FILE`.
 
 ## Choosing and building the model
 

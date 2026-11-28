@@ -38,8 +38,8 @@
   const token = new URLSearchParams(location.search).get('token');
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = 'Bearer ' + token;
-  let conv = sessionStorage.getItem('medic.conv');
-  function newConv() { conv = crypto.randomUUID(); sessionStorage.setItem('medic.conv', conv); log.innerHTML = ''; }
+  let conv = sessionStorage.getItem('salve.conv');
+  function newConv() { conv = crypto.randomUUID(); sessionStorage.setItem('salve.conv', conv); log.innerHTML = ''; }
   if (!conv) newConv();
   document.getElementById('new').onclick = function () {
     fetch('/forget', { method: 'POST', headers, body: JSON.stringify({ conversation: conv }) }).catch(function () {});

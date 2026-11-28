@@ -25,7 +25,7 @@ from stats import mean_ci, wilson  # noqa: E402
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 RESULTS = HERE / "results"
-SYSTEM_PROMPT = (HERE.parent / "medic" / "prompt.md").read_text().strip()
+SYSTEM_PROMPT = (HERE.parent / "salve" / "prompt.md").read_text().strip()
 LETTER_RE = re.compile(r"\b([ABCD])\b")
 
 
