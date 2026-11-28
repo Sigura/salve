@@ -9,6 +9,8 @@ report  rows on the test half (temperatures fitted on the calibration half): sin
 merges  50 merge verdicts drawn at random from a merge cache, for the hand check.
 panel-pool / panel-score / panel-report   the members' greedy differentials pooled and merged once; each member
         scores the pooled options while it is loaded; rows combine them (majority, weighted, max probability).
+export-calibration   the service's calibration file: temperature, thresholds for a target, reliability table.
+ladder  rung 1, then the panel when rung 1 is unsure, at the thresholds chosen for each target.
 medqa / medqa-report   MedQA with options: single, repeats, rotated scoring, panel (a wrong result there is a bug).
 
 usage: python -I eval/ddx_eval.py run --label L --url http://127.0.0.1:8087/v1 [--n 10] [--sampling JSON]
@@ -447,6 +449,109 @@ def cmd_medqa_report(args) -> int:
     return 0
 
 
+def doctor_view(rec: dict, t: float) -> tuple[float, float, bool]:
+    """(calibrated top probability, gap to the second, top answer right) of the doctor's scoring pass."""
+    sc = rec["score"]
+    probs = ddx.apply_temperature(sc["probs"], t)
+    order = sorted(range(len(probs)), key=lambda i: -probs[i])
+    o = sc["options"][order[0]]
+    right = o not in (ddx.NONE_OPT, ddx.CANT_OPT) and matched(rec, o)
+    return probs[order[0]], probs[order[0]] - probs[order[1]], right
+
+
+def choose_thresholds(views: list[tuple[float, float, bool]], target: float) -> dict:
+    """The (top, gap) pair that keeps the most cases confident while those are right at least `target` of the time."""
+    best = {"top": 1.01, "gap": 0.0, "coverage": 0.0, "accuracy": None}
+    for top in [x / 100 for x in range(20, 100, 2)]:
+        for gap in [x / 100 for x in range(0, 60, 5)]:
+            keep = [r for p, g, r in views if p >= top and g >= gap]
+            if len(keep) < 5:
+                continue
+            acc = sum(keep) / len(keep)
+            cov = len(keep) / len(views)
+            if acc >= target and cov > best["coverage"]:
+                best = {"top": top, "gap": gap, "coverage": cov, "accuracy": acc}
+    return best
+
+
+def cmd_export_calibration(args) -> int:
+    recs = [r for r in load(args.label).values() if r["score"]]
+    calib = [r for r in recs if r["split"] == "calib"]
+    test = [r for r in recs if r["split"] == "test"]
+    t = ddx.calibrate([r["score"]["probs"] for r in calib], [scoring_target(r) for r in calib])
+    th = choose_thresholds([doctor_view(r, t) for r in calib], args.target)
+    tv = [doctor_view(r, t) for r in test]
+    rel = []
+    for b in range(5):
+        lo, hi = b / 5, (b + 1) / 5
+        sel = [r for p, _, r in tv if lo <= p < hi or (b == 4 and p >= 1.0)]
+        if sel:
+            rel.append({"lo": lo, "hi": hi, "accuracy": sum(sel) / len(sel), "n": len(sel)})
+    confident = [r for p, g, r in tv if p >= th["top"] and g >= th["gap"]]
+    out = {"doctor": {"label": args.label, "temperature": t,
+                      "thresholds": {"top": th["top"], "gap": th["gap"],
+                                     "target": f"a top answer shown as likely is right {round(10 * args.target)} times in 10"},
+                      "calibration_half": {"n": len(calib), "coverage": th["coverage"], "accuracy": th["accuracy"]},
+                      "test_half": {"n": len(test), "coverage": len(confident) / len(test) if test else None,
+                                    "accuracy": sum(confident) / len(confident) if confident else None},
+                      "reliability": rel},
+           "members": {}}
+    if args.pool:
+        pool = load(f"panel-{args.pool}", ".pool")
+        members = next(iter(pool.values()))["members"]
+        pan = panel_rows(pool, {m: load(m, f".panel-{args.pool}") for m in members}, members, {m: load(m) for m in members})
+        for m in members:
+            entry = {"temperature": pan["temperatures"][m], "weight": pan["weights"][m]}
+            if m == args.label:
+                out["doctor"]["weight"] = entry["weight"]
+            else:
+                out["members"][m] = entry
+    Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out["doctor"], indent=1))
+    return 0
+
+
+def cmd_ladder(args) -> int:
+    """Rungs 1 and 3 on the test half: the doctor's scoring pass answers when confident; otherwise rung 2 would ask
+    the user (counted, not simulated) and rung 3 asks the panel. Thresholds from the calibration half."""
+    doc = load(args.doctor)
+    pool = load(f"panel-{args.pool}", ".pool")
+    members = next(iter(pool.values()))["members"]
+    scores = {m: load(m, f".panel-{args.pool}") for m in members}
+    recs = {m: load(m) for m in members}
+    calib = [r for r in doc.values() if r["split"] == "calib" and r["score"]]
+    t = ddx.calibrate([r["score"]["probs"] for r in calib], [scoring_target(r) for r in calib])
+    pan = panel_rows(pool, scores, members, recs)
+    out = {}
+    for target in args.targets:
+        th = choose_thresholds([doctor_view(r, t) for r in calib], target)
+        items, asked = [], 0
+        for cid in sorted(c for c in pool if pool[c]["split"] == "test" and doc.get(c, {}).get("score")):
+            r = doc[cid]
+            p, g, right = doctor_view(r, t)
+            sec = r["greedy"]["seconds"] + r["score"]["seconds"]
+            if p >= th["top"] and g >= th["gap"]:
+                items.append({"right": right, "right3": right, "conf": p, "seconds": sec})
+                continue
+            asked += 1
+            pr = pool[cid]
+            voters = [m for m in members if not pr["votes"][m]["refused"] and cid in scores[m]]
+            k = len(pr["clusters"])
+            tot = [0.0] * (k + 2)
+            wsum = sum(pan["weights"][m] for m in voters) or 1.0
+            for m in voters:
+                for i, v in enumerate(ddx.apply_temperature(scores[m][cid]["score"]["probs"], pan["temperatures"][m])):
+                    tot[i] += pan["weights"][m] * v / wsum
+            best = max(range(k + 2), key=tot.__getitem__)
+            extra = max((recs[m][cid]["greedy"]["seconds"] + scores[m][cid]["score"]["seconds"] for m in voters), default=0.0)
+            items.append({"right": best < k and pr["match"][best], "right3": best < k and pr["match"][best],
+                          "conf": tot[best], "seconds": sec + extra})
+        out[f"ladder, target {target:.2f}: top>={th['top']:.2f}, gap>={th['gap']:.2f}, panel on {asked} cases"] = summarise(items)
+    print(f"\n### ladder: doctor {args.doctor}, panel {args.pool}, test half\n")
+    print_rows(out, top3=False)
+    return 0
+
+
 def cmd_merges(args) -> int:
     cache = json.loads((OUT / f"merge-cache.{args.merge_label}.json").read_text())
     keys = sorted(cache)
@@ -502,8 +607,17 @@ def main() -> int:
     mq.add_argument("--workers", type=int, default=1)
     mr = sub.add_parser("medqa-report")
     mr.add_argument("labels", nargs="+")
+    ec = sub.add_parser("export-calibration")
+    ec.add_argument("label")
+    ec.add_argument("--pool")
+    ec.add_argument("--target", type=float, default=0.9)
+    ec.add_argument("--out", default=str(HERE.parent / "salve" / "calibration.json"))
+    ld = sub.add_parser("ladder")
+    ld.add_argument("--doctor", required=True)
+    ld.add_argument("--pool", required=True)
+    ld.add_argument("--targets", type=float, nargs="+", default=[0.8, 0.9])
     args = ap.parse_args()
-    return {"run": cmd_run, "report": cmd_report, "merges": cmd_merges, "panel-pool": cmd_panel_pool,
+    return {"export-calibration": cmd_export_calibration, "ladder": cmd_ladder, "run": cmd_run, "report": cmd_report, "merges": cmd_merges, "panel-pool": cmd_panel_pool,
             "panel-score": cmd_panel_score, "panel-report": cmd_panel_report, "medqa": cmd_medqa,
             "medqa-report": cmd_medqa_report}[args.cmd](args)
 

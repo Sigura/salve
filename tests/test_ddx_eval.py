@@ -97,3 +97,26 @@ def test_medqa(env, monkeypatch, capsys):
     ddx_eval.cmd_medqa_report(Namespace(labels=["good", "bad"]))
     out = capsys.readouterr().out
     assert re.search(r"\| good: scoring, rotated \| 100 ", out) and re.search(r"\| bad: single \| 0 ", out)
+
+
+def test_export_calibration_and_ladder(env, capsys):
+    many = [{**CASES[0], "id": f"c{i}", "split": "calib" if i % 2 == 0 else "test", "text": f"case {i}: toe"} for i in range(12)]
+    ddx_eval.DATA.write_text("".join(json.dumps(c) + "\n" for c in many))
+    with FakeLLM(model("Acute gout")) as good, FakeLLM(model("Pseudogout")) as bad:
+        run("good", good.url)
+        run("bad", bad.url)
+        ddx_eval.cmd_panel_pool(Namespace(pool="p", members=["good", "bad"], url=good.url, merge_label="good"))
+        ddx_eval.cmd_panel_score(Namespace(pool="p", label="good", url=good.url, workers=1))
+        ddx_eval.cmd_panel_score(Namespace(pool="p", label="bad", url=bad.url, workers=1))
+    out = env / "calibration.json"
+    ddx_eval.cmd_export_calibration(Namespace(label="good", pool="p", target=0.9, out=str(out)))
+    cal = json.loads(out.read_text())
+    assert cal["doctor"]["temperature"] < 1.0 and cal["doctor"]["weight"] == 1.0
+    assert cal["members"]["bad"]["weight"] == 0.0
+    assert cal["doctor"]["test_half"]["accuracy"] == 1.0 and cal["doctor"]["reliability"]
+    from salve.consilium import sentence
+    top = cal["doctor"]["reliability"][-1]
+    assert sentence(cal["doctor"], top["lo"]).startswith("on the test cases, a top answer at this level was right 10 times in 10")
+    capsys.readouterr()
+    ddx_eval.cmd_ladder(Namespace(doctor="good", pool="p", targets=[0.9]))
+    assert re.search(r"\| ladder, target 0\.90: .* panel on 0 cases \| 100 ", capsys.readouterr().out)
