@@ -64,8 +64,8 @@ def selective_accuracy(conf: list[float], right: list[bool], coverage: float = 0
     return sum(right[i] for i in keep) / len(keep)
 
 
-def bootstrap(fn, n_items: int, reps: int = 2000, seed: int = 0) -> tuple[float, float]:
-    """95% percentile interval of fn(indices) over resamples of the items."""
+def bootstrap(fn, n_items: int, reps: int = 2000, seed: int = 0) -> tuple[float, float] | None:
+    """95% percentile interval of fn(indices) over resamples of the items; None when fn is never defined."""
     import random
     rng = random.Random(seed)
     vals = []
@@ -73,5 +73,7 @@ def bootstrap(fn, n_items: int, reps: int = 2000, seed: int = 0) -> tuple[float,
         v = fn([rng.randrange(n_items) for _ in range(n_items)])
         if v is not None:
             vals.append(v)
+    if not vals:
+        return None
     vals.sort()
     return vals[int(0.025 * len(vals))], vals[min(len(vals) - 1, int(0.975 * len(vals)))]
