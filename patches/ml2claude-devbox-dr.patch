@@ -1,0 +1,485 @@
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/devbox /home/sigura/salve/work/telegram-dr/repo/devbox
+--- a/devbox	2026-11-28 17:10:36.596476072 +0300
++++ b/devbox	2026-11-28 21:46:10.363008802 +0300
+@@ -63,6 +63,8 @@
+ #                                               model for it)
+ #       --voice on|off                          Telegram voice messages reach Claude as text (TG_VOICE;
+ #                                               default off; on: Whisper's weights are downloaded)
++#       --doctor on|off                         Telegram's /dr, the doctor model at TG_DOCTOR_URL (TG_DOCTOR;
++#                                               default off)
+ #       --role ml|none|NAME                     kind of project (default ml): ml gets conda and a project
+ #                                               env, writable by Claude; other roles get no conda and no
+ #                                               samples questions; a role in ROLE_TEMPLATES also gets its template
+@@ -457,7 +459,11 @@
+                          # polished and you send it with a button. devbox tg up downloads the weights into
+                          # ~/.devbox/tg-models: Whisper, and /po's model for this machine's GPU when TG_POLISH is on
+                          # without TG_POLISH_MODELS or TG_POLISH_URL (telegram/README.md)
+-GIT_SIGNING=host         # host: your git config as is (signed commits fail in containers: no keys there);
++TG_DOCTOR=off            # on: Telegram's /dr asks the doctor model at TG_DOCTOR_URL; its answers never reach Claude.
++                         # off: no endpoint for the plugin, whatever TG_DOCTOR_URL says
++TG_DOCTOR_URL=""         # Telegram's /dr: the medic service (POST /consult, /forget, GET /health), e.g.
++                         # http://llm-local:8766 (telegram/README.md). Empty: no /dr
++GIT_SIGNING=host        # host: your git config as is (signed commits fail in containers: no keys there);
+                          # off: commit.gpgsign/tag.gpgSign false in containers only
+ DOTFILES=()              # your shell/editor config, read-only at the same path: paths relative to ~ (or absolute),
+                          # e.g. (.bashrc .inputrc .tmux.conf .oh-my-zsh); missing ones are skipped
+@@ -512,6 +518,7 @@
+ case "$JOB_MCP" in auto|off|restart|on) ;; *) die "JOB_MCP must be auto, off, restart or on" ;; esac
+ case "$TG_POLISH" in on) ;; off) TG_POLISH_MODELS="" TG_POLISH_URL="" ;; *) die "TG_POLISH must be on or off" ;; esac
+ case "$TG_VOICE" in on|off) ;; *) die "TG_VOICE must be on or off" ;; esac
++case "$TG_DOCTOR" in on) ;; off) TG_DOCTOR_URL="" ;; *) die "TG_DOCTOR must be on or off" ;; esac
+ apt_names() { local x; for x in "$@"; do [[ $x =~ ^[a-z0-9][a-z0-9+.:=~-]*$ ]] || die "$x isn't an apt package name (APT_PACKAGES, devbox install)"; done; }
+ apt_names ${APT_PACKAGES[@]+"${APT_PACKAGES[@]}"}
+ [ -n "$BASE" ] || BASE="$(. /etc/os-release; echo "${ID}:${VERSION_ID}")"
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/devbox.conf.example /home/sigura/salve/work/telegram-dr/repo/devbox.conf.example
+--- a/devbox.conf.example	2026-11-28 17:10:41.066505568 +0300
++++ b/devbox.conf.example	2026-11-28 21:47:10.044295709 +0300
+@@ -83,6 +83,9 @@
+ #                               # this machine's GPU; the text is then polished and you send it with a button (telegram/README.md)
+ # TG_POLISH_URL=http://llm-local:8080/v1   # Telegram's /po TEXT: this OpenAI-compatible model polishes the text and
+ #                               # you send it to Claude with a button (telegram/README.md); TG_POLISH_MODEL: its model name
++# TG_DOCTOR=on                  # Telegram's /dr QUESTION: the doctor model at TG_DOCTOR_URL answers, in a consultation that
++# TG_DOCTOR_URL=http://llm-local:8766   # a reply continues and /dr new forgets; its answers never reach Claude. Off by
++#                               # default (devbox up --doctor on writes it); devbox doctor says whether the service answers (telegram/README.md)
+ # GIT_SIGNING=off               # your git config signs commits: turn signing off in containers only
+ #                               # (keys never enter them); default host = your config as is
+ # ROLE=none                     # no env built without asking (--role on up). No ROLE line: ml, or web (no conda, rules for
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/docs/faq.md /home/sigura/salve/work/telegram-dr/repo/docs/faq.md
+--- a/docs/faq.md	2026-11-28 20:17:17.068632421 +0300
++++ b/docs/faq.md	2026-11-28 22:01:48.724025088 +0300
+@@ -193,6 +193,11 @@
+   under the name `default_config.toml` expects; a `polish.toml` in the bot's state folder names yours.
+ - *`made from an older environment.yml`*: `rm -rf ~/.devbox/tg-polish`, then `devbox tg restart`.
+ 
++*`/dr has no model`, or `devbox doctor`: `/dr: nothing answers at …/health`.* `/dr` asks the medic
++service at `TG_DOCTOR_URL` ([telegram/README.md](../telegram/README.md)); it is off by default:
++`devbox up --doctor on` (or `TG_DOCTOR=on` with `TG_DOCTOR_URL` in `.devbox.conf`), then `devbox
++restart`. `FAIL` from doctor means the service isn't listening there: start it, or `TG_DOCTOR=off`.
++
+ *A voice message reaches Claude as an attachment, or `🎙 voice, not transcribed`.* Voice as text is
+ `TG_VOICE=on` ([telegram/README.md](../telegram/README.md)); `devbox doctor` has a `voice:` line:
+ - *no `voice:` line, and no `🎙` answer in the chat*: it is off by default. `devbox up --voice on`,
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/docs/setup-flags.md /home/sigura/salve/work/telegram-dr/repo/docs/setup-flags.md
+--- a/docs/setup-flags.md	2026-11-22 01:36:57.946308265 +0300
++++ b/docs/setup-flags.md	2026-11-28 21:46:19.669053310 +0300
+@@ -31,6 +31,7 @@
+ | Editor extensions | `--ide project\|all\|none\|ID,ID` | no: `project` (those for the project's languages) | `IDE_EXTENSIONS`, project |
+ | Telegram's `/po` (`on`: the engine in the Telegram container with `TG_POLISH_MODELS`, or the endpoint of `TG_POLISH_URL`; `off`: neither, so no env download and no model loaded) | `--polish on\|off` (also `devbox tg up\|restart --polish …`) | no menu: flag only; `off` | `TG_POLISH`, project |
+ | Telegram voice messages as text (`on`: the engine in the Telegram container transcribes them with Whisper, whose weights `devbox tg up` downloads; `off`: Claude gets the audio as an attachment) | `--voice on\|off` (also `devbox tg up\|restart --voice …`) | no menu: flag only; `off` | `TG_VOICE`, project |
++| Telegram's `/dr` (`on`: questions go to the doctor model at `TG_DOCTOR_URL`, whose answers never reach Claude; `off`: no endpoint for the plugin) | `--doctor on\|off` | no menu: flag only; `off` | `TG_DOCTOR`, project |
+ 
+ The first run with nothing asked:
+ ```bash
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/lib/box.sh /home/sigura/salve/work/telegram-dr/repo/lib/box.sh
+--- a/lib/box.sh	2026-11-28 17:10:36.597476079 +0300
++++ b/lib/box.sh	2026-11-28 21:46:38.955145824 +0300
+@@ -434,6 +434,10 @@
+     llm_endpoint "$TG_POLISH_URL" TG_POLISH_URL
+     a+=(-e TG_POLISH_URL="$TG_POLISH_URL" -e TG_POLISH_MODEL="$TG_POLISH_MODEL")
+   fi
++  if [ -n "$TG_DOCTOR_URL" ]; then
++    llm_endpoint "$TG_DOCTOR_URL" TG_DOCTOR_URL
++    a+=(-e TG_DOCTOR_URL="$TG_DOCTOR_URL")
++  fi
+   [ "$TG_VOICE" != on ] || a+=(-e TG_VOICE=on -e TG_VOICE_POLISH="$TG_POLISH")
+   llm_allow
+ }
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/lib/setup.sh /home/sigura/salve/work/telegram-dr/repo/lib/setup.sh
+--- a/lib/setup.sh	2026-11-22 01:36:57.948308246 +0300
++++ b/lib/setup.sh	2026-11-28 21:46:32.931116888 +0300
+@@ -47,6 +47,7 @@
+       --telegram)        val "$1" "${2:-}"; ANS[telegram]="$(pick_word "$1" "$2" yes=yes no=no)" || exit 1; shift ;;
+       --polish)          val "$1" "${2:-}"; ANS[polish]="$(pick_word "$1" "$2" on=on off=off)" || exit 1; shift ;;
+       --voice)           val "$1" "${2:-}"; ANS[voice]="$(pick_word "$1" "$2" on=on off=off)" || exit 1; shift ;;
++      --doctor)          val "$1" "${2:-}"; ANS[doctor]="$(pick_word "$1" "$2" on=on off=off)" || exit 1; shift ;;
+       --siblings)        val "$1" "${2:-}" "all, none or repo names"; ANS[siblings]="$2"; shift ;;
+       --data)            val "$1" "${2:-}" "a folder"; A_DATA+=("$(dir_value "$1" "$2")") || exit 1; shift ;;
+       --rw)              val "$1" "${2:-}" "a folder"; A_RW+=("$(dir_value "$1" "$2")") || exit 1; shift ;;
+@@ -193,6 +194,7 @@
+   fi
+   [ -z "${ANS[polish]+x}" ] || [ "${ANS[polish]}" = "$TG_POLISH" ] || conf_put TG_POLISH "TG_POLISH=${ANS[polish]}"
+   [ -z "${ANS[voice]+x}" ] || [ "${ANS[voice]}" = "$TG_VOICE" ] || conf_put TG_VOICE "TG_VOICE=${ANS[voice]}"
++  [ -z "${ANS[doctor]+x}" ] || [ "${ANS[doctor]}" = "$TG_DOCTOR" ] || conf_put TG_DOCTOR "TG_DOCTOR=${ANS[doctor]}"
+   [ -z "${ANS[anon]+x}" ] || [ "${ANS[anon]}" = "$SAMPLES_ANONYMIZE" ] || conf_put SAMPLES_ANONYMIZE "$(printf 'SAMPLES_ANONYMIZE=%q' "${ANS[anon]}")"
+   if [ -n "${ANS[ide]+x}" ]; then
+     case "${ANS[ide]}" in
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/lib/tg.sh /home/sigura/salve/work/telegram-dr/repo/lib/tg.sh
+--- a/lib/tg.sh	2026-11-25 23:49:24.074261858 +0300
++++ b/lib/tg.sh	2026-11-28 21:47:03.121262254 +0300
+@@ -219,6 +219,20 @@
+     || d_note "$what: the engine's env in $TG_POLISH_HOME was made from an older environment.yml: rm -rf $TG_POLISH_HOME, then devbox tg restart makes it again"
+ }
+ 
++# /dr's model (TG_DOCTOR_URL): whether its service answers /health, asked from the host.
++tg_doctor_check() {
++  [ "$TG_DOCTOR" = on ] || { d_note "/dr: off (TG_DOCTOR=on and TG_DOCTOR_URL in .devbox.conf turn it on)"; return 0; }
++  [ -n "$TG_DOCTOR_URL" ] || { d_fail "/dr: TG_DOCTOR=on but TG_DOCTOR_URL is empty"; return 0; }
++  local url="${TG_DOCTOR_URL%/}/health" gw
++  # llm-local and host.docker.internal name this machine as a container sees it: at the network's gateway.
++  case "$TG_DOCTOR_URL" in *://llm-local[:/]*|*://llm-local|*://host.docker.internal[:/]*|*://host.docker.internal)
++    gw="$(net_gateway "$([ "$FIREWALL" = proxy ] && echo "$PROXY_NET" || echo bridge)")"
++    [ -z "$gw" ] || { url="${url/llm-local/$gw}"; url="${url/host.docker.internal/$gw}"; } ;;
++  esac
++  if curl -fsS -m 5 "$url" >/dev/null 2>&1; then d_ok "/dr: the doctor model answers at $TG_DOCTOR_URL"
++  else d_fail "/dr: nothing answers at $url (TG_DOCTOR_URL/health): start the medic service, or set TG_DOCTOR=off"; fi
++}
++
+ tg_check() {
+   local rc=0 token me n
+   echo "Telegram ${TG_BOT:+(TG_BOT=$TG_BOT) }in $TG_STATE:"
+@@ -263,6 +277,7 @@
+       || d_note "$c409 getUpdates 409s in the last 5 min, daemon up $((up / 60)) min: another program reads this bot (a host Claude with --channels, another machine, another TG_BOT's daemon): docs/faq.md: getUpdates 409"
+   else d_note "daemon container not running (devbox up starts it; or devbox tg up)"; fi
+   tg_polish_check
++  tg_doctor_check
+   [ $rc -eq 0 ] || echo "Fix: devbox tg setup (re-running is safe, done steps are skipped); more in $DEVBOX_DIR/telegram/README.md#troubleshooting"
+   return $rc
+ }
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/telegram/README.md /home/sigura/salve/work/telegram-dr/repo/telegram/README.md
+--- a/telegram/README.md	2026-11-22 01:36:57.949308237 +0300
++++ b/telegram/README.md	2026-11-28 22:01:13.880823613 +0300
+@@ -132,6 +132,38 @@
+ - `devbox doctor` (and `devbox tg check`) says whether the engine runs, is still being installed,
+   or the container was made with other settings.
+ 
++## `/dr`: a local doctor model (`TG_DOCTOR`)
++`/dr QUESTION` (or `/dr` in reply to a message) sends the question to the medic service at
++`TG_DOCTOR_URL` (`POST /consult`; salve's `medic` server) and posts its answer in the chat, with the
++model's name and the time it took under it. The answer is the model's, not Claude's: nothing of a
++consultation is sent to Claude or typed into its terminal (`doctorAsk` in `chat-core.ts` only
++replies). "Local" is the model: the questions and answers still pass through Telegram's servers like
++every other message in the chat.
++
++```bash
++TG_DOCTOR=on                    # in the project's .devbox.conf (devbox up --doctor on); off by default
++TG_DOCTOR_URL=http://llm-local:8766   # the service; llm-local is this machine, opened in the firewall as LLM_URL is
++```
++then `devbox restart` (the plugin runs in the project's container, which gets the URL as it gets
++`TG_POLISH_URL`).
++
++- **Continuing:** every chat has a current consultation: `/dr TEXT` again continues it, and so does
++  a plain text message sent in reply to one of its answers (the bot remembers which consultation each
++  answer belongs to, the last 500 answers). Replying to an older answer continues that one. The
++  service keeps the conversation under a random id; `/dr new` tells it to forget the current one
++  (`POST /forget`) and answers `New consultation.`.
++- **Voice:** with `TG_VOICE=on`, a voice message sent in reply to a `/dr` answer is transcribed as
++  usual, echoed as `🎙 Heard, sent to /dr:` and goes to the doctor, not to Claude; it is not polished.
++- **Long answers** are cut between paragraphs into messages of up to 4096 characters. `**bold**`
++  becomes bold; lists and headings stay text. An answer the model cut off ends with
++  `(the answer was cut off; ask it to continue)`.
++- **Loading:** the service may load the model on the first question after an idle time; after 10 s
++  the chat says so, and the answer follows (5 minutes at most).
++- **Checks:** `devbox doctor` asks `TG_DOCTOR_URL/health` from the host (`llm-local` resolved as a
++  container sees it) and says `ok`, `FAIL` (nothing answers), or `--` when `TG_DOCTOR` is off.
++- `TG_DOCTOR_TOKEN_FILE` (in the plugin's environment, normally unset) names a file whose content
++  goes as `Authorization: Bearer` to the service.
++
+ ## Voice messages as text (`TG_VOICE`)
+ A voice message, an audio file or a video note becomes text before Claude sees it: the plugin
+ downloads it from Telegram (`ours.ts`) and posts it to `/v1/audio/transcriptions` at `polish.sock`
+@@ -306,6 +338,10 @@
+   `polishPreview` taking a transcript; `ours.ts`: `hear`, passed to `handleInbound` by the voice,
+   audio and video-note handlers and run after the gate, as `readText` is). See
+   [its section](#voice-messages-as-text-tg_voice).
++- **`/dr QUESTION`** (`TG_DOCTOR_URL`; `chat-core.ts`: `doctorAsk`, `doctorForget`, `splitParagraphs`;
++  `ours.ts`: the command, and `handleInbound` handing a reply to one of its answers to `doctorAsk`
++  before anything reaches Claude; `voicePreview` takes where the text goes). See
++  [its section](#dr-a-local-doctor-model-tg_doctor).
+ 
+ `tests/test_telegram.sh` covers the daemon change. It also showed that the original starts a
+ second poller next to a live daemon in another container.
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/telegram/scripts/telegram-patch/chat-core.ts /home/sigura/salve/work/telegram-dr/repo/telegram/scripts/telegram-patch/chat-core.ts
+--- a/telegram/scripts/telegram-patch/chat-core.ts	2026-11-22 01:36:57.951308217 +0300
++++ b/telegram/scripts/telegram-patch/chat-core.ts	2026-11-28 21:48:09.239583489 +0300
+@@ -1574,6 +1574,99 @@
+   return action === 'send' ? p.text : action === 'orig' ? p.original : ''
+ }
+ 
++// /dr (TG_DOCTOR_URL): the medic service answers a question in a consultation of its own (POST /consult with
++// a conversation id; /forget drops one). The answer goes back to the user only: nothing of it reaches Claude.
++export const doctorOn = (): boolean => !!process.env.TG_DOCTOR_URL
++const DOCTOR_THREADS_KEPT = 500
++const doctorThreads = new Map<string, string>()   // `${chat_id}:${answer message id}` → conversation id
++const doctorCurrent = new Map<string, string>()   // chat_id → the consultation /dr TEXT continues
++
++// The consultation one of the bot's /dr answers (by its message id) belongs to.
++export function doctorThread(chat_id: string, id: MsgId): string | undefined {
++  return doctorThreads.get(`${chat_id}:${id}`)
++}
++
++async function doctorPost(path: string, body: object): Promise<Response> {
++  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
++  const tokenFile = process.env.TG_DOCTOR_TOKEN_FILE
++  if (tokenFile) headers.Authorization = `Bearer ${readFileSync(tokenFile, 'utf8').trim()}`
++  return fetch(`${process.env.TG_DOCTOR_URL!.replace(/\/+$/, '')}${path}`, {
++    method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(POLISH_TIMEOUT_MS),
++  })
++}
++
++// Telegram's HTML needs & < > escaped; **bold** becomes <b>, everything else (lists, headings) stays text.
++function doctorHtml(text: string): string {
++  return escapeHtml(text).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>')
++}
++
++// Pieces of at most max characters, cut between paragraphs where they fit, else between lines, else anywhere.
++export function splitParagraphs(text: string, max: number): string[] {
++  const out: string[] = []
++  let piece = ''
++  const push = (): void => { if (piece.trim()) out.push(piece.trim()); piece = '' }
++  for (const para of text.split(/\n{2,}/)) {
++    if (piece.length + para.length + 2 > max) push()
++    if (para.length > max) {
++      for (let line of para.split('\n')) {
++        if (piece.length + line.length + 1 > max) push()
++        for (; line.length > max; line = line.slice(max)) { piece = line.slice(0, max); push() }
++        piece += (piece ? '\n' : '') + line
++      }
++      continue
++    }
++    piece += (piece ? '\n\n' : '') + para
++  }
++  push()
++  return out
++}
++
++export async function doctorForget(chat_id: string, reply: Reply): Promise<void> {
++  const conversation = doctorCurrent.get(chat_id)
++  doctorCurrent.delete(chat_id)
++  let note = ''
++  if (conversation) {
++    await doctorPost('/forget', { conversation }).then(res => {
++      if (!res.ok) throw new Error(`the service answered ${res.status}`)
++    }).catch(err => { note = `\n⚠️ /dr: the model didn't forget the old one: ${escapeHtml(String(err instanceof Error ? err.message : err))}` })
++  }
++  await reply(`New consultation.${note}`, { html: true })
++}
++
++// replyTo: the message the question answers; one of /dr's own answers continues that consultation.
++export async function doctorAsk(chat_id: string, text: string, reply: Reply, replyTo?: MsgId): Promise<void> {
++  const thread = replyTo == null ? undefined : doctorThread(chat_id, replyTo)
++  const conversation = thread ?? doctorCurrent.get(chat_id) ?? randomBytes(8).toString('hex')
++  doctorCurrent.set(chat_id, conversation)
++  let body: { answer: string; model: string; seconds: number; issues?: string[] }
++  io.typing(chat_id, true)
++  const slow = setTimeout(() => {
++    void reply('⏳ /dr: the model is loading its weights (the first question after it idled); the answer follows.').catch(() => {})
++  }, POLISH_SLOW_MS)
++  try {
++    const res = await doctorPost('/consult', { conversation, text })
++    if (!res.ok) throw new Error(`the model answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
++    body = (await res.json()) as typeof body
++    if (!body.answer?.trim()) throw new Error('the model answered nothing; ask again')
++  } catch (err) {
++    await reply(`/dr: ${escapeHtml(String(err instanceof Error ? err.message : err))}`, { html: true })
++    return
++  } finally {
++    clearTimeout(slow)
++    io.typing(chat_id, false)
++  }
++  const foot = `<i>${escapeHtml(String(body.model))} · ${Number(body.seconds ?? 0).toFixed(1)} s</i>`
++  const cut = body.issues?.includes('truncated') ? '\n\n(the answer was cut off; ask it to continue)' : ''
++  const pieces = splitParagraphs(doctorHtml(body.answer) + cut, 4096 - foot.length - 2)
++  pieces[pieces.length - 1] += `\n\n${foot}`
++  for (const piece of pieces) {
++    const sent = await reply(piece, { html: true }) as { message_id?: MsgId } | undefined
++    if (sent?.message_id == null) continue
++    doctorThreads.set(`${chat_id}:${sent.message_id}`, conversation)
++    if (doctorThreads.size > DOCTOR_THREADS_KEPT) doctorThreads.delete(doctorThreads.keys().next().value!)
++  }
++}
++
+ // Voice (TG_VOICE=on): the engine of the Telegram daemon's container (polish/server.py, Whisper) turns a
+ // voice message, audio file or video note into text at the socket /po uses.
+ export const voiceOn = (): boolean => process.env.TG_VOICE === 'on'
+@@ -1596,8 +1689,10 @@
+ // What a voice message becomes: its text to send to Claude now (echoed to the user with a Copy button),
+ // '' when nothing is to be sent (no speech, or TG_POLISH is on: the user sends the polished text with
+ // /po's buttons), undefined when it couldn't be transcribed and goes to Claude as the attachment it is.
++// to: '/dr' when the message answers one of /dr's answers: the text goes to the doctor model as is.
+ export async function voicePreview(
+   chat_id: string, size: number | undefined, download: () => Promise<Uint8Array>, caption: string, reply: Reply,
++  to: 'Claude' | '/dr' = 'Claude',
+ ): Promise<string | undefined> {
+   let heard: string
+   let warning = ''
+@@ -1610,22 +1705,22 @@
+     if (!existsSync(polishSocket())) throw new Error("the Telegram container's engine isn't running (devbox doctor tells why)")
+     heard = await transcribe(await download(), w => { warning = `⚠️ ${escapeHtml(w)}\n` })
+   } catch (err) {
+-    await reply(`🎙 voice, not transcribed: ${err instanceof Error ? err.message : err}. Claude gets it as an attachment.`)
++    await reply(`🎙 voice, not transcribed: ${err instanceof Error ? err.message : err}. ${to === '/dr' ? 'Nothing goes to /dr.' : 'Claude gets it as an attachment.'}`)
+     return undefined
+   } finally {
+     clearTimeout(slow)
+     io.typing(chat_id, false)
+   }
+   if (!heard) {
+-    await reply('🎙 voice: no speech heard, so nothing is sent to Claude.')
++    await reply(`🎙 voice: no speech heard, so nothing is sent to ${to}.`)
+     return ''
+   }
+   const text = caption ? `${caption}\n\n${heard}` : heard
+-  if (process.env.TG_VOICE_POLISH === 'on' && polishModel()) {
++  if (to === 'Claude' && process.env.TG_VOICE_POLISH === 'on' && polishModel()) {
+     await polishPreview(chat_id, text, reply, warning)
+     return ''
+   }
+-  await reply(`${warning}🎙 Heard, sent to Claude:\n${quote(text)}`, {
++  await reply(`${warning}🎙 Heard, sent to ${to}:\n${quote(text)}`, {
+     html: true,
+     ...(text.length <= COPY_MAX ? { buttons: [[{ label: '📋 Copy', data: '', copy: text }]] } : {}),
+   })
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/telegram/scripts/telegram-patch/ours.ts /home/sigura/salve/work/telegram-dr/repo/telegram/scripts/telegram-patch/ours.ts
+--- a/telegram/scripts/telegram-patch/ours.ts	2026-11-22 01:36:57.952308208 +0300
++++ b/telegram/scripts/telegram-patch/ours.ts	2026-11-28 21:48:52.347794871 +0300
+@@ -27,7 +27,8 @@
+ import {
+   init, channelSession, startBridge, stopBridge, inbound, replied, waitingFor, answerAskText, hasAsk, askButton, typePrompt,
+   restart, newSession, opencodeNo, opencodeHelp, terminalCommand, costReport, resumeList, sessionStatus, TERMINAL_COMMANDS, TERMINAL_ONLY, SESSION_ID_RE,
+-  polishPreview, polishChoice, voiceOn, voicePreview, COPY_MAX, escapeHtml, quote, str, ago, type Button, type Out, type Reply,
++  polishPreview, polishChoice, voiceOn, voicePreview, doctorOn, doctorAsk, doctorForget, doctorThread,
++  COPY_MAX, escapeHtml, quote, str, ago, type Button, type Out, type Reply,
+ } from './chat-core.ts'
+ 
+ const STATE_DIR = process.env.TELEGRAM_STATE_DIR
+@@ -939,7 +940,8 @@
+     `/compact [instructions], /model NAME — typed into Claude's terminal; the screen's answer comes back\n` +
+     `/cost, /context — tokens and context use of this session\n` +
+     `/resume — pick a recent session in this directory to switch to\n` +
+-    `/po TEXT — a model polishes the text; you send it to Claude, or the original, with a button\n\n` +
++    `/po TEXT — a model polishes the text; you send it to Claude, or the original, with a button\n` +
++    `/dr QUESTION — ask the local doctor model (reply to its answer to continue, /dr new to forget)\n\n` +
+     `Permission prompts show the Bash command or the Edit/Write change; ` +
+     `tap the quote to expand, "See more" for the raw input.`
+   )
+@@ -1000,6 +1002,25 @@
+   await polishPreview(String(ctx.chat.id), ctx.match.trim() || ctx.message?.reply_to_message?.text || '', replier(ctx))
+ })
+ 
++// /dr QUESTION, or /dr in reply to a message: the doctor model's answer (chat-core's doctorAsk), never Claude's.
++bot.command('dr', async ctx => {
++  const gated = dmCommandGate(ctx)
++  if (!gated || !gated.access.allowFrom.includes(gated.senderId)) return
++  if (!doctorOn()) {
++    await ctx.reply('/dr has no model: set TG_DOCTOR=on and TG_DOCTOR_URL in .devbox.conf.')
++    return
++  }
++  const to = ctx.message?.reply_to_message
++  const text = ctx.match.trim() || to?.text || to?.caption || ''
++  if (text === 'new') {
++    await doctorForget(String(ctx.chat.id), replier(ctx))
++  } else if (!text) {
++    await ctx.reply('Usage: /dr QUESTION, /dr in reply to a message, or reply to one of its answers. /dr new forgets the consultation.')
++  } else {
++    await doctorAsk(String(ctx.chat.id), text, replier(ctx), to?.message_id)
++  }
++})
++
+ bot.command('status', async ctx => {
+   const gated = dmCommandGate(ctx)
+   if (!gated) return
+@@ -1191,13 +1212,14 @@
+ })
+ 
+ // TG_VOICE: the message's audio as text (chat-core's voicePreview), downloaded once the gate let the sender in.
+-function hear(ctx: Context, file: { file_id: string; file_size?: number }): (() => Promise<string | undefined>) | undefined {
++function hear(ctx: Context, file: { file_id: string; file_size?: number }): Hear | undefined {
+   if (!voiceOn()) return undefined
+-  return () => voicePreview(
++  return to => voicePreview(
+     String(ctx.chat!.id), file.file_size, async () => (await fetchTelegramFile(file.file_id)).buf,
+-    ctx.message?.caption ?? '', replier(ctx),
++    ctx.message?.caption ?? '', replier(ctx), to,
+   )
+ }
++type Hear = (to?: 'Claude' | '/dr') => Promise<string | undefined>
+ 
+ bot.on('message:voice', async ctx => {
+   const voice = ctx.message.voice
+@@ -1275,7 +1297,7 @@
+   downloadImage: (() => Promise<string | undefined>) | undefined,
+   attachment?: AttachmentMeta,
+   readText?: () => Promise<string | undefined>,
+-  hear?: () => Promise<string | undefined>,
++  hear?: Hear,
+ ): Promise<void> {
+   const result = gate(ctx)
+ 
+@@ -1294,13 +1316,24 @@
+   const chat_id = String(ctx.chat!.id)
+   const msgId = ctx.message?.message_id
+ 
++  // A text or voice reply to one of /dr's answers (DM, allowlisted, as the command) continues that
++  // consultation: nothing of it reaches Claude.
++  const replyTo = ctx.message?.reply_to_message
++  const consultation = replyTo && doctorOn() && ctx.chat?.type === 'private' && access.allowFrom.includes(String(from.id))
++    && !downloadImage && (!attachment || hear) ? doctorThread(chat_id, replyTo.message_id) : undefined
++
+   // Before the intercepts below, so that a spoken answer to a question of Claude's is one too.
+-  const heard = hear ? await hear() : undefined
++  const heard = hear ? await hear(consultation ? '/dr' : 'Claude') : undefined
+   if (heard === '') return
+   if (heard) {
+     text = heard
+     attachment = undefined
+   }
++  if (consultation) {
++    if (hear && !heard) return   // not transcribed: voicePreview said so
++    await doctorAsk(chat_id, text, replier(ctx), replyTo!.message_id)
++    return
++  }
+ 
+   // Permission-reply intercept: if this looks like "yes xxxxx" for a
+   // pending permission request, emit the structured event instead of
+@@ -1412,6 +1445,7 @@
+       { command: 'context', description: 'How full the context window is' },
+       { command: 'resume', description: 'Switch to a recent session' },
+       { command: 'po', description: 'Polish a message before sending it to Claude' },
++      { command: 'dr', description: 'Ask the local doctor model' },
+     ],
+     { scope: { type: 'all_private_chats' } },
+   ).catch(() => {})
+diff -ruN -x .git -x node_modules -x __pycache__ -x '*.pyc' /home/sigura/ml2claude-devbox/tests/test_telegram.sh /home/sigura/salve/work/telegram-dr/repo/tests/test_telegram.sh
+--- a/tests/test_telegram.sh	2026-11-22 01:36:57.954308189 +0300
++++ b/tests/test_telegram.sh	2026-11-28 21:50:19.217224934 +0300
+@@ -259,6 +259,40 @@
+ refused: the rewrite damaged protected code, a link or a path
+ send,orig,drop,Hello, world.
+ helo world undefined'
++# /dr: the answer comes back as HTML (bold kept, the rest escaped) with the model and the time under it; a
++# chat's questions share one conversation, a reply to an answer continues that answer's, /dr new starts
++# another; a long answer is cut between paragraphs into pieces a Telegram message holds.
++cat > "$T/dr.ts" <<TS
++import { init, doctorAsk, doctorForget, splitParagraphs, type ChatIO } from '$ROOT/telegram/scripts/telegram-patch/chat-core.ts'
++const seen: any[] = []
++const server = Bun.serve({ port: 0, async fetch(req) {
++  const path = new URL(req.url).pathname
++  seen.push({ path, ...(await req.json()) })
++  if (path === '/forget') return Response.json({})
++  return Response.json({ answer: 'Take **500 mg**.\\n\\nSecond paragraph.', model: 'm', seconds: 1.2, issues: [] })
++} })
++process.env.TG_DOCTOR_URL = \`http://127.0.0.1:\${server.port}/\`
++init({ typing() {} } as unknown as ChatIO, { name: 'telegram', label: 'Telegram', stateDir: '$T', restartFile: '$T/restart' })
++const sent: string[] = []
++const reply = async (t: string) => { sent.push(t); return { message_id: sent.length } }
++await doctorAsk('1', 'q1 <b>', reply)
++console.log(JSON.stringify(sent[0]), seen[0].path, JSON.stringify(seen[0].text))
++await doctorAsk('1', 'q2', reply)
++await doctorAsk('1', 'q3', reply, 1)
++await doctorForget('1', reply)
++await doctorAsk('1', 'q4', reply)
++await doctorAsk('1', 'q5', reply, 1)
++const c = seen.map(s => s.conversation)
++console.log(/^[0-9a-f]{16}$/.test(c[0]), c[1] === c[0], c[2] === c[0], seen[3].path, c[3] === c[0], sent[3], c[4] === c[0], c[5] === c[0])
++const long = Array.from({ length: 30 }, (_, i) => \`p\${i} \` + 'x'.repeat(290)).join('\\n\\n')
++const pieces = splitParagraphs(long, 4096)
++console.log(long.length, pieces.length, pieces.every(p => p.length <= 4096 && p.endsWith('x')), pieces.join('\\n\\n') === long)
++server.stop()
++TS
++eq "/dr: HTML answer, one conversation per chat, continued by reply, /dr new, long answers split" "$(bun "$T/dr.ts" 2>&1)" \
++'"Take <b>500 mg</b>.\n\nSecond paragraph.\n\n<i>m · 1.2 s</i>" /consult "q1 <b>"
++true true true /forget true New consultation. false true
++8868 3 true true'
+ # /po without TG_POLISH_URL: the engine of the Telegram container (polish/server.py) at its socket in the
+ # state folder, here with a fake llama: the tier's model loads on the first request, the timer that
+ # unloads it is set for an hour, and running it closes the model.
