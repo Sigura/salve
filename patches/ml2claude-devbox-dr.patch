@@ -143,10 +143,10 @@ index c27407b..c9f379e 100644
    return $rc
  }
 diff --git a/telegram/README.md b/telegram/README.md
-index 2a6c61f..11f5ac9 100644
+index 2a6c61f..33c0602 100644
 --- a/telegram/README.md
 +++ b/telegram/README.md
-@@ -132,6 +132,38 @@ then `devbox tg restart` (the daemon's container is shared by all projects and m
+@@ -132,6 +132,45 @@ then `devbox tg restart` (the daemon's container is shared by all projects and m
  - `devbox doctor` (and `devbox tg check`) says whether the engine runs, is still being installed,
    or the container was made with other settings.
  
@@ -172,6 +172,13 @@ index 2a6c61f..11f5ac9 100644
 +  (`POST /forget`) and answers `New consultation.`.
 +- **Voice:** with `TG_VOICE=on`, a voice message sent in reply to a `/dr` answer is transcribed as
 +  usual, echoed as `🎙 Heard, sent to /dr:` and goes to the doctor, not to Claude; it is not polished.
++- **Differential:** when the service sends one (`ddx`), it comes above the answer: an emergency first
++  (`🚨 Emergency, raised by <model>`), then the candidates, with bars and percentages only once the
++  model is calibrated on salve's test cases (else names, and `no numbers yet`), the separating question
++  when the model is unsure, and "who said what" folded.
++- **Second opinions:** the ⚖️ button under an answer asks the same question again through
++  `POST /consilium`, where the other loaded local models vote; `/drc QUESTION` does that directly, and
++  `/drc` alone asks about the chat's last `/dr` question. A button works once.
 +- **Long answers** are cut between paragraphs into messages of up to 4096 characters. `**bold**`
 +  becomes bold; lists and headings stay text. An answer the model cut off ends with
 +  `(the answer was cut off; ask it to continue)`.
@@ -185,11 +192,12 @@ index 2a6c61f..11f5ac9 100644
  ## Voice messages as text (`TG_VOICE`)
  A voice message, an audio file or a video note becomes text before Claude sees it: the plugin
  downloads it from Telegram (`ours.ts`) and posts it to `/v1/audio/transcriptions` at `polish.sock`
-@@ -306,6 +338,10 @@ Containers share `~/.claude` but each has its own pid namespace and loopback:
+@@ -306,6 +345,11 @@ Containers share `~/.claude` but each has its own pid namespace and loopback:
    `polishPreview` taking a transcript; `ours.ts`: `hear`, passed to `handleInbound` by the voice,
    audio and video-note handlers and run after the gate, as `readText` is). See
    [its section](#voice-messages-as-text-tg_voice).
-+- **`/dr QUESTION`** (`TG_DOCTOR_URL`; `chat-core.ts`: `doctorAsk`, `doctorForget`, `splitParagraphs`;
++- **`/dr QUESTION`, `/drc`** (`TG_DOCTOR_URL`; `chat-core.ts`: `doctorAsk`, `doctorForget`, `doctorSecond`,
++  `doctorDdxHtml`, `splitParagraphs`; `ours.ts`: the `drc:` button;
 +  `ours.ts`: the command, and `handleInbound` handing a reply to one of its answers to `doctorAsk`
 +  before anything reaches Claude; `voicePreview` takes where the text goes). See
 +  [its section](#dr-a-local-doctor-model-tg_doctor).
@@ -197,10 +205,10 @@ index 2a6c61f..11f5ac9 100644
  `tests/test_telegram.sh` covers the daemon change. It also showed that the original starts a
  second poller next to a live daemon in another container.
 diff --git a/telegram/scripts/telegram-patch/chat-core.ts b/telegram/scripts/telegram-patch/chat-core.ts
-index 4bc2a75..d179fcf 100644
+index 4bc2a75..ba86e26 100644
 --- a/telegram/scripts/telegram-patch/chat-core.ts
 +++ b/telegram/scripts/telegram-patch/chat-core.ts
-@@ -1574,6 +1574,99 @@ export function polishChoice(id: string, action: string): string | undefined {
+@@ -1574,6 +1574,155 @@ export function polishChoice(id: string, action: string): string | undefined {
    return action === 'send' ? p.text : action === 'orig' ? p.original : ''
  }
  
@@ -263,23 +271,70 @@ index 4bc2a75..d179fcf 100644
 +  await reply(`New consultation.${note}`, { html: true })
 +}
 +
++type DoctorDdx = {
++  candidates: { name: string; p: number | null; dangerous?: boolean; note?: string }[]
++  needs: string; emergency: { model: string; why: string }[]; unsure: boolean; calibrated: boolean; label: string
++  sentence: string | null; votes: { model: string; top: string; p: number }[]; dropped: { model: string; why: string }[]
++  abstained: string[]; panel: boolean
++}
++const DOCTOR_ASKED_KEPT = 200
++const doctorAsked = new Map<string, { conversation: string; text: string }>()   // ⚖️ button id → its question
++const doctorLast = new Map<string, string>()   // chat_id → the last /dr question (what /drc alone asks about)
++
++// The differential above an answer: an emergency first, bars only when the model is calibrated, who said what folded.
++export function doctorDdxHtml(x: DoctorDdx): string {
++  const lines: string[] = []
++  for (const e of x.emergency) lines.push(`🚨 <b>Emergency</b>, raised by ${escapeHtml(e.model)}${e.why ? `: ${escapeHtml(e.why)}` : ''}`)
++  for (const c of x.candidates) {
++    if (x.calibrated && c.p != null) {
++      const n = Math.round(c.p * 10)
++      lines.push(`<code>${'█'.repeat(n)}${'░'.repeat(10 - n)}</code> ${Math.round(c.p * 100)}% ${escapeHtml(c.name)}${c.note ? ` <i>(${escapeHtml(c.note)})</i>` : ''}`)
++    } else {
++      lines.push(`• ${escapeHtml(c.name)}${c.dangerous ? ' <i>(serious if missed)</i>' : ''}`)
++    }
++  }
++  lines.push(`<i>${escapeHtml(x.calibrated ? x.label : 'no numbers yet: the model is not calibrated on the test cases')}</i>`)
++  if (x.sentence) lines.push(`<i>${escapeHtml(x.sentence)}</i>`)
++  if (x.unsure && x.needs) lines.push(`<b>To tell these apart:</b> ${escapeHtml(x.needs)}`)
++  const who = x.votes.map(v => `${escapeHtml(v.model)}: ${escapeHtml(v.top)}${x.calibrated ? ` (${Math.round(v.p * 100)}%)` : ''}`)
++    .concat(x.dropped.map(d => `${escapeHtml(d.model)} did not vote (${escapeHtml(d.why)})`), x.abstained.map(a => `${escapeHtml(a)} abstained`))
++  if (who.length) lines.push(`<blockquote expandable>Who said what\n${who.join('\n')}</blockquote>`)
++  return lines.join('\n')
++}
++
++// The question a ⚖️ Second opinions button (callback data drc:<id>) asks again, with the panel; once.
++export function doctorSecond(id: string): { conversation: string; text: string } | undefined {
++  const q = doctorAsked.get(id)
++  doctorAsked.delete(id)
++  return q
++}
++
 +// replyTo: the message the question answers; one of /dr's own answers continues that consultation.
-+export async function doctorAsk(chat_id: string, text: string, reply: Reply, replyTo?: MsgId): Promise<void> {
++// panel: POST /consilium (the loaded local models vote) instead of /consult; text '' asks about the last question.
++export async function doctorAsk(chat_id: string, text: string, reply: Reply, replyTo?: MsgId,
++  opts: { panel?: boolean; conversation?: string } = {}): Promise<void> {
 +  const thread = replyTo == null ? undefined : doctorThread(chat_id, replyTo)
-+  const conversation = thread ?? doctorCurrent.get(chat_id) ?? randomBytes(8).toString('hex')
++  const conversation = opts.conversation ?? thread ?? doctorCurrent.get(chat_id) ?? randomBytes(8).toString('hex')
++  if (!text && opts.panel) text = doctorLast.get(chat_id) ?? ''
++  if (!text) {
++    await reply('Usage: /drc QUESTION, or /drc alone after a /dr question.')
++    return
++  }
 +  doctorCurrent.set(chat_id, conversation)
-+  let body: { answer: string; model: string; seconds: number; issues?: string[] }
++  if (!opts.panel) doctorLast.set(chat_id, text)
++  let body: { answer: string; model: string; seconds: number; issues?: string[]; ddx?: DoctorDdx | null }
 +  io.typing(chat_id, true)
 +  const slow = setTimeout(() => {
-+    void reply('⏳ /dr: the model is loading its weights (the first question after it idled); the answer follows.').catch(() => {})
++    void reply(opts.panel ? '⏳ /drc: asking the local models; the answer follows.'
++      : '⏳ /dr: the model is loading its weights (the first question after it idled); the answer follows.').catch(() => {})
 +  }, POLISH_SLOW_MS)
 +  try {
-+    const res = await doctorPost('/consult', { conversation, text })
++    const res = await doctorPost(opts.panel ? '/consilium' : '/consult', { conversation, text })
 +    if (!res.ok) throw new Error(`the model answered ${res.status}: ${(await res.text()).slice(0, 300)}`)
 +    body = (await res.json()) as typeof body
 +    if (!body.answer?.trim()) throw new Error('the model answered nothing; ask again')
 +  } catch (err) {
-+    await reply(`/dr: ${escapeHtml(String(err instanceof Error ? err.message : err))}`, { html: true })
++    await reply(`${opts.panel ? '/drc' : '/dr'}: ${escapeHtml(String(err instanceof Error ? err.message : err))}`, { html: true })
 +    return
 +  } finally {
 +    clearTimeout(slow)
@@ -287,10 +342,19 @@ index 4bc2a75..d179fcf 100644
 +  }
 +  const foot = `<i>${escapeHtml(String(body.model))} · ${Number(body.seconds ?? 0).toFixed(1)} s</i>`
 +  const cut = body.issues?.includes('truncated') ? '\n\n(the answer was cut off; ask it to continue)' : ''
-+  const pieces = splitParagraphs(doctorHtml(body.answer) + cut, 4096 - foot.length - 2)
++  const head = body.ddx ? `${doctorDdxHtml(body.ddx)}\n\n` : ''
++  const pieces = splitParagraphs(head + doctorHtml(body.answer) + cut, 4096 - foot.length - 2)
 +  pieces[pieces.length - 1] += `\n\n${foot}`
-+  for (const piece of pieces) {
-+    const sent = await reply(piece, { html: true }) as { message_id?: MsgId } | undefined
++  let buttons: Button[][] | undefined
++  if (body.ddx && !opts.panel) {
++    const id = randomBytes(4).toString('hex')
++    doctorAsked.set(id, { conversation, text })
++    if (doctorAsked.size > DOCTOR_ASKED_KEPT) doctorAsked.delete(doctorAsked.keys().next().value!)
++    buttons = [[{ label: '⚖️ Second opinions', data: `drc:${id}` }]]
++  }
++  for (const [i, piece] of pieces.entries()) {
++    const last = i === pieces.length - 1
++    const sent = await reply(piece, { html: true, ...(last && buttons ? { buttons } : {}) }) as { message_id?: MsgId } | undefined
 +    if (sent?.message_id == null) continue
 +    doctorThreads.set(`${chat_id}:${sent.message_id}`, conversation)
 +    if (doctorThreads.size > DOCTOR_THREADS_KEPT) doctorThreads.delete(doctorThreads.keys().next().value!)
@@ -300,7 +364,7 @@ index 4bc2a75..d179fcf 100644
  // Voice (TG_VOICE=on): the engine of the Telegram daemon's container (polish/server.py, Whisper) turns a
  // voice message, audio file or video note into text at the socket /po uses.
  export const voiceOn = (): boolean => process.env.TG_VOICE === 'on'
-@@ -1596,8 +1689,10 @@ export async function transcribe(audio: Uint8Array, warn?: (warning: string) =>
+@@ -1596,8 +1745,10 @@ export async function transcribe(audio: Uint8Array, warn?: (warning: string) =>
  // What a voice message becomes: its text to send to Claude now (echoed to the user with a Copy button),
  // '' when nothing is to be sent (no speech, or TG_POLISH is on: the user sends the polished text with
  // /po's buttons), undefined when it couldn't be transcribed and goes to Claude as the attachment it is.
@@ -311,7 +375,7 @@ index 4bc2a75..d179fcf 100644
  ): Promise<string | undefined> {
    let heard: string
    let warning = ''
-@@ -1610,22 +1705,22 @@ export async function voicePreview(
+@@ -1610,22 +1761,22 @@ export async function voicePreview(
      if (!existsSync(polishSocket())) throw new Error("the Telegram container's engine isn't running (devbox doctor tells why)")
      heard = await transcribe(await download(), w => { warning = `⚠️ ${escapeHtml(w)}\n` })
    } catch (err) {
@@ -339,7 +403,7 @@ index 4bc2a75..d179fcf 100644
      ...(text.length <= COPY_MAX ? { buttons: [[{ label: '📋 Copy', data: '', copy: text }]] } : {}),
    })
 diff --git a/telegram/scripts/telegram-patch/ours.ts b/telegram/scripts/telegram-patch/ours.ts
-index 15b83a9..b13bf57 100644
+index 15b83a9..dde1486 100644
 --- a/telegram/scripts/telegram-patch/ours.ts
 +++ b/telegram/scripts/telegram-patch/ours.ts
 @@ -27,7 +27,8 @@ import { join, extname, sep } from 'path'
@@ -347,22 +411,23 @@ index 15b83a9..b13bf57 100644
    init, channelSession, startBridge, stopBridge, inbound, replied, waitingFor, answerAskText, hasAsk, askButton, typePrompt,
    restart, newSession, opencodeNo, opencodeHelp, terminalCommand, costReport, resumeList, sessionStatus, TERMINAL_COMMANDS, TERMINAL_ONLY, SESSION_ID_RE,
 -  polishPreview, polishChoice, voiceOn, voicePreview, COPY_MAX, escapeHtml, quote, str, ago, type Button, type Out, type Reply,
-+  polishPreview, polishChoice, voiceOn, voicePreview, doctorOn, doctorAsk, doctorForget, doctorThread,
++  polishPreview, polishChoice, voiceOn, voicePreview, doctorOn, doctorAsk, doctorForget, doctorThread, doctorSecond,
 +  COPY_MAX, escapeHtml, quote, str, ago, type Button, type Out, type Reply,
  } from './chat-core.ts'
  
  const STATE_DIR = process.env.TELEGRAM_STATE_DIR
-@@ -939,7 +940,8 @@ bot.command('help', async ctx => {
+@@ -939,7 +940,9 @@ bot.command('help', async ctx => {
      `/compact [instructions], /model NAME — typed into Claude's terminal; the screen's answer comes back\n` +
      `/cost, /context — tokens and context use of this session\n` +
      `/resume — pick a recent session in this directory to switch to\n` +
 -    `/po TEXT — a model polishes the text; you send it to Claude, or the original, with a button\n\n` +
 +    `/po TEXT — a model polishes the text; you send it to Claude, or the original, with a button\n` +
-+    `/dr QUESTION — ask the local doctor model (reply to its answer to continue, /dr new to forget)\n\n` +
++    `/dr QUESTION — ask the local doctor model (reply to its answer to continue, /dr new to forget)\n` +
++    `/drc QUESTION — second opinions: the other loaded local models vote (/drc alone: the last /dr question)\n\n` +
      `Permission prompts show the Bash command or the Edit/Write change; ` +
      `tap the quote to expand, "See more" for the raw input.`
    )
-@@ -1000,6 +1002,25 @@ bot.command('po', async ctx => {
+@@ -1000,6 +1003,38 @@ bot.command('po', async ctx => {
    await polishPreview(String(ctx.chat.id), ctx.match.trim() || ctx.message?.reply_to_message?.text || '', replier(ctx))
  })
  
@@ -385,10 +450,42 @@ index 15b83a9..b13bf57 100644
 +  }
 +})
 +
++// /drc QUESTION, /drc in reply to a message, or /drc alone (the last /dr question): second opinions, the
++// doctor and the other loaded local models vote (POST /consilium).
++bot.command('drc', async ctx => {
++  const gated = dmCommandGate(ctx)
++  if (!gated || !gated.access.allowFrom.includes(gated.senderId)) return
++  if (!doctorOn()) {
++    await ctx.reply('/drc has no model: set TG_DOCTOR=on and TG_DOCTOR_URL in .devbox.conf.')
++    return
++  }
++  const to = ctx.message?.reply_to_message
++  await doctorAsk(String(ctx.chat.id), ctx.match.trim() || to?.text || to?.caption || '', replier(ctx), to?.message_id, { panel: true })
++})
++
  bot.command('status', async ctx => {
    const gated = dmCommandGate(ctx)
    if (!gated) return
-@@ -1191,13 +1212,14 @@ bot.on('message:document', async ctx => {
+@@ -1063,6 +1098,18 @@ bot.on('callback_query:data', async ctx => {
+     askButton(ask[1]!, ask[2]!)
+     return
+   }
++  const drc = /^drc:([0-9a-f]{8})$/.exec(data)
++  if (drc) {
++    if (!loadAccess().allowFrom.includes(String(ctx.from.id))) {
++      await ctx.answerCallbackQuery({ text: 'Not authorized.' }).catch(() => {})
++      return
++    }
++    const q = doctorSecond(drc[1]!)
++    await ctx.answerCallbackQuery({ text: q ? 'Asking the local models.' : 'No longer available.' }).catch(() => {})
++    await ctx.editMessageReplyMarkup().catch(() => {})
++    if (q) await doctorAsk(String(ctx.chat!.id), q.text, replier(ctx), undefined, { panel: true, conversation: q.conversation })
++    return
++  }
+   const po = /^po:(send|orig|drop):([0-9a-f]{8})$/.exec(data)
+   if (po) {
+     if (!loadAccess().allowFrom.includes(String(ctx.from.id))) {
+@@ -1191,13 +1238,14 @@ bot.on('message:document', async ctx => {
  })
  
  // TG_VOICE: the message's audio as text (chat-core's voicePreview), downloaded once the gate let the sender in.
@@ -406,7 +503,7 @@ index 15b83a9..b13bf57 100644
  
  bot.on('message:voice', async ctx => {
    const voice = ctx.message.voice
-@@ -1275,7 +1297,7 @@ async function handleInbound(
+@@ -1275,7 +1323,7 @@ async function handleInbound(
    downloadImage: (() => Promise<string | undefined>) | undefined,
    attachment?: AttachmentMeta,
    readText?: () => Promise<string | undefined>,
@@ -415,7 +512,7 @@ index 15b83a9..b13bf57 100644
  ): Promise<void> {
    const result = gate(ctx)
  
-@@ -1294,13 +1316,24 @@ async function handleInbound(
+@@ -1294,13 +1342,24 @@ async function handleInbound(
    const chat_id = String(ctx.chat!.id)
    const msgId = ctx.message?.message_id
  
@@ -441,19 +538,20 @@ index 15b83a9..b13bf57 100644
  
    // Permission-reply intercept: if this looks like "yes xxxxx" for a
    // pending permission request, emit the structured event instead of
-@@ -1412,6 +1445,7 @@ void (async () => {
+@@ -1412,6 +1471,8 @@ void (async () => {
        { command: 'context', description: 'How full the context window is' },
        { command: 'resume', description: 'Switch to a recent session' },
        { command: 'po', description: 'Polish a message before sending it to Claude' },
 +      { command: 'dr', description: 'Ask the local doctor model' },
++      { command: 'drc', description: 'Second opinions from the local models' },
      ],
      { scope: { type: 'all_private_chats' } },
    ).catch(() => {})
 diff --git a/tests/test_telegram.sh b/tests/test_telegram.sh
-index 1affdad..41939bb 100755
+index 1affdad..52603be 100755
 --- a/tests/test_telegram.sh
 +++ b/tests/test_telegram.sh
-@@ -259,6 +259,40 @@ eq "/po: masked, checked, sent on a button" "$(bun "$T/po.ts" 2>&1)" \
+@@ -259,6 +259,89 @@ eq "/po: masked, checked, sent on a button" "$(bun "$T/po.ts" 2>&1)" \
  refused: the rewrite damaged protected code, a link or a path
  send,orig,drop,Hello, world.
  helo world undefined'
@@ -491,6 +589,55 @@ index 1affdad..41939bb 100755
 +'"Take <b>500 mg</b>.\n\nSecond paragraph.\n\n<i>m · 1.2 s</i>" /consult "q1 <b>"
 +true true true /forget true New consultation. false true
 +8868 3 true true'
++# /dr with the service's differential: bars and percentages only when calibrated, an emergency first, who said
++# what folded; the ⚖️ button asks the same question once more through /consilium in the same conversation;
++# /drc alone asks about the chat's last /dr question.
++cat > "$T/drc.ts" <<TS
++import { init, doctorAsk, doctorSecond, type ChatIO } from '$ROOT/telegram/scripts/telegram-patch/chat-core.ts'
++const seen: any[] = []
++let calibrated = true
++const server = Bun.serve({ port: 0, async fetch(req) {
++  const path = new URL(req.url).pathname
++  seen.push({ path, ...(await req.json()) })
++  const ddx = { candidates: [{ name: 'Gout', p: calibrated ? 0.8 : null }, { name: 'Septic <arthritis>', p: calibrated ? 0.04 : null, dangerous: true, note: calibrated ? 'unlikely here, serious if missed' : '' }],
++    needs: 'joint aspirate', emergency: path === '/consilium' ? [{ model: 'qwen', why: 'sepsis' }] : [], unsure: true, calibrated,
++    label: 'agreement of the models', sentence: calibrated ? 'right 8 times in 10' : null,
++    votes: [{ model: 'doctor', top: 'Gout', p: 0.8 }], dropped: path === '/consilium' ? [{ model: 'deepseek', why: 'not loaded' }] : [], abstained: [], panel: path === '/consilium' }
++  return Response.json({ answer: 'Gout, most likely.', model: 'm', seconds: 2, issues: [], ddx })
++} })
++process.env.TG_DOCTOR_URL = \`http://127.0.0.1:\${server.port}\`
++init({ typing() {} } as unknown as ChatIO, { name: 'telegram', label: 'Telegram', stateDir: '$T', restartFile: '$T/restart' })
++const sent: { t: string; o: any }[] = []
++const reply = async (t: string, o?: any) => { sent.push({ t, o }); return { message_id: sent.length } }
++await doctorAsk('1', 'toe', reply)
++console.log(JSON.stringify(sent[0].t))
++const id = sent[0].o.buttons[0][0].data.split(':')[1]
++console.log(sent[0].o.buttons[0][0].label, /^[0-9a-f]{8}$/.test(id))
++const q = doctorSecond(id)!
++console.log(JSON.stringify(q.text), q.conversation === seen[0].conversation, doctorSecond(id))
++await doctorAsk('1', q.text, reply, undefined, { panel: true, conversation: q.conversation })
++console.log(seen[1].path, seen[1].conversation === seen[0].conversation, sent[1].o.buttons === undefined)
++console.log(sent[1].t.split('\\n')[0])
++console.log(sent[1].t.includes('deepseek did not vote (not loaded)'))
++await doctorAsk('1', '', reply, undefined, { panel: true })
++console.log(seen[2].path, JSON.stringify(seen[2].text))
++calibrated = false
++await doctorAsk('2', 'knee', reply)
++console.log(JSON.stringify(sent[3].t.split('\\n').slice(0, 3)))
++await doctorAsk('3', '', reply, undefined, { panel: true })
++console.log(sent[4].t, seen.length)
++server.stop()
++TS
++eq "/dr: differential bars when calibrated, ⚖️ second opinions once, /drc alone, no numbers uncalibrated" "$(bun "$T/drc.ts" 2>&1)" \
++'"<code>████████░░</code> 80% Gout\n<code>░░░░░░░░░░</code> 4% Septic &lt;arthritis&gt; <i>(unlikely here, serious if missed)</i>\n<i>agreement of the models</i>\n<i>right 8 times in 10</i>\n<b>To tell these apart:</b> joint aspirate\n<blockquote expandable>Who said what\ndoctor: Gout (80%)</blockquote>\n\nGout, most likely.\n\n<i>m · 2.0 s</i>"
++⚖️ Second opinions true
++"toe" true undefined
++/consilium true true
++🚨 <b>Emergency</b>, raised by qwen: sepsis
++true
++/consilium "toe"
++["• Gout","• Septic &lt;arthritis&gt; <i>(serious if missed)</i>","<i>no numbers yet: the model is not calibrated on the test cases</i>"]
++Usage: /drc QUESTION, or /drc alone after a /dr question. 4'
  # /po without TG_POLISH_URL: the engine of the Telegram container (polish/server.py) at its socket in the
  # state folder, here with a fake llama: the tier's model loads on the first request, the timer that
  # unloads it is set for an hour, and running it closes the model.
