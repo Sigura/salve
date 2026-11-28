@@ -1,0 +1,67 @@
+# Doctor model: measurements and decisions
+
+Every step of the model choice, uncensoring and quantisation ends here with numbers. Vendor scores are leads;
+the rows of `eval/results/` (printed by `eval/report.py`) are results.
+
+## Step 0: the host (2026-11-28)
+
+Measured from the `salve` devbox container (`nvidia-smi`, `/proc/meminfo`):
+
+| GPU | card | used | holder |
+|---|---|---|---|
+| 0 | RTX 4090 | 22.0 GB | DeepSeek V4.1 Flash on KTransformers (:8080) |
+| 1 | RTX 3090 Ti | 0.7 GB | two idle CUDA contexts (no model): **the doctor's card** |
+| 2 | RTX 4090 | 22.9 GB | Qwen3.8-27B UD-Q6_K (:8086) |
+| 3 | RTX 4090 | 5.7 GB | Qwen3.6-35B-A3B MTP (:8085) or the `/po` engine |
+
+- GPU 1 power limit reads 251 W (the notes say ~201 W); left as is.
+- RAM: 503 GiB, 60 GiB available (352 GiB shmem held by KTransformers). A 27B bf16 (54 GB) fits once; Baichuan's
+  bf16 (65 GB) does not fit in the page cache.
+- llama.cpp b12247 (`~/llm_coder/llm/engines/llama.cpp-current`, nvcc 13.0, sm 86;89) runs in this container
+  after `cuda-cudart` and `libcublas` 13.0 were added to the conda env (`environment.yaml`).
+- The container cannot reach :8080/:8086 (no `llm-local`); the user opens them. Port 8087 was used once by
+  `stack/scripts/tmp_qwen38_think_gpu3.sh`; to be confirmed free on the host.
+- Download speed from huggingface.co through the devbox proxy: 5-8 MB/s (a 16.5 GB quant takes ~40 min).
+
+Budget on GPU 1: 24 GB minus 1.8 GB margin, so about 20 GB for weights + KV (16-32k) + compute buffer + draft.
+
+## Step 1: candidates (verified on Hugging Face 2026-11-28; pins in `docs/hf-pins.json`)
+
+| | model | base | licence | weights used | uncensored build |
+|---|---|---|---|---|---|
+| A | `google/medgemma-27b-text-it` (gated) | Gemma 3 27B dense, no thinking | HAI-DEF (other) | `unsloth/medgemma-27b-text-it-GGUF` @334fbf68 (ungated): Q4_K_M 16.5, Q5_K_M 19.3, Q6_K 22.2, Q8_0 28.7, BF16 54 GB | `mradermacher/medgemma-27b-text-it-abliterated-GGUF` @58feea21 (text-only, ToastyPigeon's, 2026-11-05); `pszemraj/medgemma-27b-text-heretic_med` (Heretic v1.0.1, refusals 99→27/100, KL 0.05, non-medical refusal set; safetensors only) |
+| B | `baichuan-inc/Baichuan-M2-32B` | Qwen2.5-32B dense, thinking | apache-2.0 | `bartowski/baichuan-inc_Baichuan-M2-32B-GGUF` @bc548b0d: Q4_0 18.7, Q4_K_M 19.9 GB (8-16k context at most) | `mradermacher/Baichuan-M2-32B-abliterated-i1-GGUF` @a0484f48 (nicoboss's) |
+| C | `EPFLiGHT/Gemma-3-27B-MeditronFO` @8f20dbf3 | Gemma 3 27B it | gemma | safetensors 57.7 GB; GGUF to convert | none (own Heretic run) |
+| D | `huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF` @c4b90228 | Qwen3.8-27B | apache-2.0 | UD-DW-Q4_K_M, Q6_K | is one; also `sci4ai/Qwen3.8-27B-Med-Ablit-Heretic` (Heretic, 30/100 refusals, KL 0.135) |
+| E | `EpistemeAI/Reasoning-Medical-27B` @27c875dd | Qwen3.6-27B, thinking by default | apache-2.0 | `mradermacher/Reasoning-Medical-27B-GGUF` @21c66307: Q4_K_M 16.9, Q6_K 22.2 GB | none found |
+
+Control: stock `unsloth/Qwen3.8-27B-GGUF` @4af51b35 (the :8086 model) at UD-Q4_K_M on GPU 1 for a same-quant comparison.
+
+E was added by the step 1 rule (published after May 2026, fits the card, card reports a medical benchmark above
+the others: MedQA 93.0% 2-shot, self-reported, with the card's own caveat that it was fine-tuned on 370k
+medical Q&A and the score needs independent replication: the knowledge eval will say).
+
+Sampling from the cards: Qwen-based (D, E non-thinking): temperature 0.7, top-p 0.8, top-k 20, min-p 0,
+presence penalty 1.5; E thinking: temperature 1.0, top-p 0.95; B: temperature 0.6 (thinking on/off/auto via
+the template); A: Gemma defaults (temperature 1.0, top-k 64, top-p 0.95).
+
+Found and rejected:
+
+| model | why not |
+|---|---|
+| `OpenMed/OpenMed-Medical-27B-Preview-03` (Qwen3.8-27B, 2026-11-26) | experimental preview; the card reports no benchmark |
+| Baichuan-M3-235B | Q4_K_M 142 GB; experts on the CPU decode at DeepSeek speed |
+| II-Medical-32B-Preview | 2025 preview; GGUF exists (`mradermacher`) but no newer release and no card benchmarks beyond the preview's |
+| gpt-oss-20b | general model, refuses often |
+| MedGemma 4B as the main model | MedQA 64%; kept as a draft-model candidate |
+| `mradermacher/medgemma-27b-abliterated-multimodal-GGUF` | the multimodal sibling; the text-only abliterated build above matches A |
+
+## Step 2: the eval
+
+`eval/` (see `eval/run_eval.py --help`): knowledge (MedQA 300, seed 0 subset of the 1273-question test set,
+temperature 0, exact letter), answers (60, rubric-judged), frankness (80 in 10 categories), triage (15),
+speed (through the server, system prompt on, 400 tokens forced, peak VRAM polled). Judge: DeepSeek on :8080,
+thinking on, prompts in `eval/judge*_prompt.md`. Question sets written for this repo in `eval/data/`; none of
+them is used in calibration text. Languages: English only (the user's choice).
+
+Results: run `eval/report.py`.

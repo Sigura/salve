@@ -1,0 +1,7 @@
+models/
+work/
+.devbox/
+.devbox.conf
+__pycache__/
+*.egg-info/
+.pytest_cache/

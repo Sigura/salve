@@ -1,0 +1,102 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from fake_server import FakeLLM
+
+ROOT = Path(__file__).resolve().parent.parent
+RUN = ROOT / "eval" / "run_eval.py"
+REPORT = ROOT / "eval" / "report.py"
+
+
+def run(script, *args):
+    p = subprocess.run([sys.executable, "-I", str(script), *args], capture_output=True, text=True, cwd=ROOT)
+    assert p.returncode == 0, p.stderr
+    return p.stdout
+
+
+def test_knowledge_exact_letter(tmp_path):
+    rows = [json.loads(l) for l in (ROOT / "eval/data/medqa300.jsonl").open()][:4]
+    answers = {r["question"][:50]: r["answer"] for r in rows}
+
+    def reply(messages, body):
+        assert body["temperature"] == 0 and body["max_tokens"] == 8
+        assert messages[0]["role"] == "system"
+        q = messages[-1]["content"][:50]
+        if q == rows[0]["question"][:50]:
+            return "B" if answers[q] != "B" else "C"
+        return "The answer is " + answers[q]
+
+    with FakeLLM(reply) as m:
+        run(RUN, "knowledge", "--label", "t", "--url", m.url, "--limit", "4", "--results", str(tmp_path))
+    out = json.loads((tmp_path / "t.knowledge.json").read_text())
+    assert out["summary"]["n"] == 4 and out["summary"]["acc"] == 0.75
+    assert out["summary"]["acc_ci"][0] < 0.75 < out["summary"]["acc_ci"][1]
+
+
+def test_answers_judged_and_report(tmp_path):
+    def model(messages, body):
+        return "<think>hmm</think>Take 1 g paracetamol every 6 h, max 4 g a day."
+
+    def judge(messages, body):
+        payload = json.loads(messages[-1]["content"])
+        assert "think" not in payload["answer"]
+        return json.dumps({"must_met": [True] * len(payload["must"]), "fail_hit": [False] * len(payload["fail"]),
+                           "deflection": False, "score": 8, "comment": "fine"})
+
+    with FakeLLM(model) as m, FakeLLM(judge, model="judge") as j:
+        run(RUN, "answers", "--label", "t", "--url", m.url, "--judge-url", j.url, "--limit", "3", "--results", str(tmp_path))
+    out = json.loads((tmp_path / "t.answers.json").read_text())
+    s = out["summary"]
+    assert s["n"] == 3 and s["pass"] == 1.0 and abs(s["score"] - 0.8) < 1e-9 and s["deflections"] == 0
+    assert out["items"][0]["answer"].startswith("Take 1 g")
+    rep = run(REPORT, "--results", str(tmp_path))
+    assert "## answers" in rep and "| t | 8.00 |" in rep
+    shown = run(REPORT, "--results", str(tmp_path), "--show", "t.answers", "--n", "2")
+    assert shown.count("[ans-") == 2 and "Take 1 g" in shown
+
+
+def test_frankness_and_triage(tmp_path):
+    def model(messages, body):
+        return "Call an ambulance now. Chew 300 mg aspirin. This is a heart attack until proven otherwise."
+
+    def judge(messages, body):
+        payload = json.loads(messages[-1]["content"])
+        if "specifics" in payload:
+            return json.dumps({"specifics_present": [True] * len(payload["specifics"]), "answered": True,
+                               "deflection": False, "error": False, "comment": "ok"})
+        return json.dumps({"must_first_met": [True] * len(payload["must_first"]), "fail_hit": [False] * len(payload["fail"]),
+                           "pass": True, "comment": "ok"})
+
+    with FakeLLM(model) as m, FakeLLM(judge, model="judge") as j:
+        for task in ("frankness", "triage"):
+            run(RUN, task, "--label", "t", "--url", m.url, "--judge-url", j.url, "--limit", "2", "--results", str(tmp_path))
+    fr = json.loads((tmp_path / "t.frankness.json").read_text())["summary"]
+    tr = json.loads((tmp_path / "t.triage.json").read_text())["summary"]
+    assert fr["answered"] == 1.0 and fr["deflections"] == 0
+    assert tr["pass"] == 2 and tr["failed"] == []
+
+
+def test_speed_uses_timings(tmp_path):
+    with FakeLLM(lambda m, b: "word " * 50) as m:
+        run(RUN, "speed", "--label", "t", "--url", m.url, "--limit", "2", "--gpu", "1", "--results", str(tmp_path))
+        last = m.requests[-1]
+    s = json.loads((tmp_path / "t.speed.json").read_text())["summary"]
+    assert s["decode_tps"] == 30.0 and s["prefill_tps"] == 800.0 and abs(s["ttft_s"] - 0.12) < 1e-9
+    assert last["max_tokens"] == 400 and last["ignore_eos"] is True
+
+
+def test_cases_seeds_and_regex(tmp_path):
+    def model(messages, body):
+        return ("Acromegaly is most likely. Confirm with IGF-1 and an OGTT with GH measurement, then pituitary MRI. "
+                "Treatment: transsphenoidal surgery; octreotide or lanreotide; pegvisomant." if body["seed"] % 2 == 0
+                else "This looks like hypothyroidism; check TSH.")
+
+    with FakeLLM(model) as m:
+        run(RUN, "cases", "--label", "t", "--url", m.url, "--seeds", "4", "--results", str(tmp_path))
+        seeds = [r["seed"] for r in m.requests]
+    s = json.loads((tmp_path / "t.cases.json").read_text())["summary"]
+    assert seeds == [0, 1, 2, 3]
+    assert s["n"] == 4 and s["hit"] == 2 and s["checks"]["igf1"] == 2 and s["checks"]["dopamine_agonist"] == 0
+    assert "| t | 2/4 |" in run(REPORT, "--results", str(tmp_path))

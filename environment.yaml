@@ -1,0 +1,12 @@
+name: salve
+channels:
+  - conda-forge
+  - nvidia
+dependencies:
+  - python=3.15
+  - pip
+  # CUDA 13 runtime for the host's llama.cpp build (llm_coder/llm/engines/llama.cpp-current, nvcc 13.0)
+  - cuda-cudart=13.0
+  - libcublas=13.0
+  - pip:
+    - -e .[dev,quant]

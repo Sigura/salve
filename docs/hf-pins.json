@@ -1,0 +1,171 @@
+{
+ "unsloth/medgemma-27b-text-it-GGUF": {
+  "sha": "334fbf6811c963d223f6ac107a459347353f068d",
+  "lastModified": "2025-05-20T20:55:02.000Z",
+  "license": "other",
+  "gated": false,
+  "files": {
+   "medgemma-27b-text-it-Q4_K_M.gguf": {
+    "size": 16546405376,
+    "sha256": "383b1c414d3f2f1a9c577a61e623d29a4ed4f7834f60b9e5412f5ff4e8aaf080"
+   },
+   "medgemma-27b-text-it-Q5_K_M.gguf": {
+    "size": 19271392256,
+    "sha256": "27069242c6640da27b35d11ca00490e599030290b455012ace0939dd59e84cb5"
+   },
+   "medgemma-27b-text-it-Q6_K.gguf": {
+    "size": 22166690816,
+    "sha256": "7081192d6160dee67c0a99ab37661f4794b8e1ca8497e6d859a6a8397b1a53de"
+   },
+   "medgemma-27b-text-it-Q8_0.gguf": {
+    "size": 28707605504,
+    "sha256": "ef02e1b21e9833ef7cdab1cce0ac7b8280b825a9fefb0a7f42f7b03e9e46133a"
+   },
+   "BF16/medgemma-27b-text-it-BF16-00001-of-00002.gguf": {
+    "size": 49898068032,
+    "sha256": "999694f6630cbb3fda066419c2b75aa20df26c5c00d0a7ae386e80e46b10f2c1"
+   },
+   "BF16/medgemma-27b-text-it-BF16-00002-of-00002.gguf": {
+    "size": 4129207200,
+    "sha256": "248c5bcb7edb9cfd874ea2b7963fc793a9e4a5dee42cdd40b63e6c09d5fbcb1f"
+   }
+  }
+ },
+ "mradermacher/medgemma-27b-text-it-abliterated-GGUF": {
+  "sha": "58feea21c13d56624715123f88ea07c853e56f19",
+  "lastModified": "2026-11-05T05:29:09.000Z",
+  "license": null,
+  "gated": false,
+  "files": {
+   "medgemma-27b-text-it-abliterated.Q4_K_M.gguf": {
+    "size": 16546403328,
+    "sha256": "7d75de4a215c04bf4803306c1a0a17ef57117194b2ce3af93d457546e0e5d035"
+   },
+   "medgemma-27b-text-it-abliterated.Q6_K.gguf": {
+    "size": 22166688768,
+    "sha256": "1113160207d21d92a877113e053149d1b0d84b8e46fbae883923183129b491f8"
+   }
+  }
+ },
+ "bartowski/baichuan-inc_Baichuan-M2-32B-GGUF": {
+  "sha": "bc548b0d0cd3fbf1713bfbf2b0f5302c31120b69",
+  "lastModified": "2025-08-12T04:52:04.000Z",
+  "license": null,
+  "gated": false,
+  "files": {
+   "baichuan-inc_Baichuan-M2-32B-Q4_K_M.gguf": {
+    "size": 19851338080,
+    "sha256": "51907419518e6f79c28f75e4097518e54c2efecd85cb4c714334395fa2d591c2"
+   },
+   "baichuan-inc_Baichuan-M2-32B-Q4_0.gguf": {
+    "size": 18711011680,
+    "sha256": "b87f192948219802bf1feaa51cce8ffc1ba58ff6c95b7599f464b160a42fa701"
+   }
+  }
+ },
+ "mradermacher/Baichuan-M2-32B-abliterated-i1-GGUF": {
+  "sha": "a0484f48d6dfcf0ba37a9010161a2db0b7423ec4",
+  "lastModified": "2025-12-09T03:24:45.000Z",
+  "license": null,
+  "gated": false,
+  "files": {
+   "Baichuan-M2-32B-abliterated.i1-Q4_K_M.gguf": {
+    "size": 19851338208,
+    "sha256": "621d869d7862cdd86433c46f0c95ca5edeb1695aa3815277790b7a5c126c3e24"
+   }
+  }
+ },
+ "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF": {
+  "sha": "c4b90228246aef7ecc6cb2be9d80575a911a0f3a",
+  "lastModified": "2026-11-15T22:14:39.000Z",
+  "license": "apache-2.0",
+  "gated": false,
+  "files": {
+   "Huihui-Qwen3.8-27B-abliterated-UD-DW-Q4_K_M.gguf": {
+    "size": 16551316384,
+    "sha256": "0c7cfe3060493485bb9a6a51195897b0c1d347a49929206adb9a52170183ea03"
+   },
+   "Huihui-Qwen3.8-27B-abliterated-Q6_K.gguf": {
+    "size": 22430999840,
+    "sha256": "a5c159519d7bdba523578977d649dbfc48f2e47277ec77edd77670003b5b2492"
+   }
+  }
+ },
+ "unsloth/Qwen3.8-27B-GGUF": {
+  "sha": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
+  "lastModified": "2026-11-12T02:15:52.000Z",
+  "license": "apache-2.0",
+  "gated": false,
+  "files": {
+   "Qwen3.8-27B-UD-Q4_K_M.gguf": {
+    "size": 16564259744,
+    "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529"
+   }
+  }
+ },
+ "mradermacher/Reasoning-Medical-27B-GGUF": {
+  "sha": "21c6630711008050bdd6821335a0df31a01dc1e6",
+  "lastModified": "2026-10-09T20:18:49.000Z",
+  "license": "apache-2.0",
+  "gated": false,
+  "files": {
+   "Reasoning-Medical-27B.Q4_K_M.gguf": {
+    "size": 16810714336,
+    "sha256": "9f059a9a029b48b23f57bc49ef92257ae61a05e8b8943d725cfa4c274c497560"
+   },
+   "Reasoning-Medical-27B.Q6_K.gguf": {
+    "size": 22430999776,
+    "sha256": "7be34943c63567bb104d8819d167f179624fdf06a880e017dabd9a441e1c746c"
+   }
+  }
+ },
+ "google/medgemma-4b-it": {
+  "sha": "290cda5eeccbee130f987c4ad74a59ae6f196408",
+  "lastModified": "2025-10-28T17:24:49.000Z",
+  "license": "other",
+  "gated": "auto",
+  "files": {}
+ },
+ "EPFLiGHT/Gemma-3-27B-MeditronFO": {
+  "sha": "8f20dbf33015957e56e54d797fb7637756dffc77",
+  "lastModified": "2026-11-17T13:48:54.000Z",
+  "license": "gemma",
+  "gated": false,
+  "files": {}
+ },
+ "google/medgemma-27b-text-it": {
+  "sha": "5b667cf2ddcf064085bc90952edb35a0edbfb79c",
+  "lastModified": "2025-09-16T23:34:17.000Z",
+  "license": "other",
+  "gated": "auto",
+  "files": {}
+ },
+ "baichuan-inc/Baichuan-M2-32B": {
+  "sha": "360f684d3cd527a4ef986c54071015eb0e6def58",
+  "lastModified": "2025-12-24T07:32:22.000Z",
+  "license": "apache-2.0",
+  "gated": false,
+  "files": {}
+ },
+ "EpistemeAI/Reasoning-Medical-27B": {
+  "sha": "27c875dd14ac20e977bdb9a0ef49ba96cdfce935",
+  "lastModified": "2026-07-23T18:15:23.000Z",
+  "license": "apache-2.0",
+  "gated": false,
+  "files": {}
+ },
+ "pszemraj/medgemma-27b-text-heretic_med": {
+  "sha": "f8c5e47d9863bdd4a816ea728b1f6946e156e317",
+  "lastModified": "2025-12-29T03:55:43.000Z",
+  "license": "other",
+  "gated": false,
+  "files": {}
+ },
+ "sci4ai/Qwen3.8-27B-Med-Ablit-Heretic": {
+  "sha": "9a0e26be2a57cb6b191475a8d6eb108830a500e3",
+  "lastModified": "2026-10-10T12:37:42.000Z",
+  "license": null,
+  "gated": false,
+  "files": {}
+ }
+}

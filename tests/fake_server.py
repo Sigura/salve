@@ -1,0 +1,71 @@
+"""A fake OpenAI-compatible chat server for tests: answers from a callable, with llama-server style timings."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class FakeLLM:
+    def __init__(self, reply, model="fake-model", stream_chunks=None):
+        self.reply = reply  # (messages, body) -> str
+        self.model = model
+        self.requests: list[dict] = []
+        handler = self._handler()
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.httpd.server_port}/v1"
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.httpd.shutdown()
+
+    def _handler(self):
+        fake = self
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                if self.path.endswith("/models"):
+                    self._json({"data": [{"id": fake.model}]})
+                elif self.path.endswith("/health"):
+                    self._json({"status": "ok"})
+                else:
+                    self.send_error(404)
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(n))
+                fake.requests.append(body)
+                text = fake.reply(body["messages"], body)
+                if body.get("stream"):
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    for i in range(0, len(text), 7):
+                        chunk = {"choices": [{"delta": {"content": text[i:i + 7]}, "finish_reason": None}]}
+                        self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+                    last = {"choices": [{"delta": {}, "finish_reason": "stop"}],
+                            "timings": {"predicted_n": len(text.split()), "predicted_per_second": 30.0}}
+                    self.wfile.write(f"data: {json.dumps(last)}\n\ndata: [DONE]\n\n".encode())
+                    return
+                self._json({"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                            "usage": {"prompt_tokens": 100, "completion_tokens": 50},
+                            "timings": {"prompt_n": 100, "predicted_n": 50, "prompt_ms": 120.0,
+                                        "prompt_per_second": 800.0, "predicted_per_second": 30.0}})
+
+            def _json(self, obj):
+                data = json.dumps(obj).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+        return H

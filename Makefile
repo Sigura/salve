@@ -1,0 +1,26 @@
+.PHONY: install test run eval report serve download
+
+install:
+	pip install -e '.[dev,quant]'
+
+test:
+	python -m pytest -q
+
+run:
+	medic-server
+
+# M=path/to/model.gguf [PORT=8087] [CTX=16384]
+serve:
+	scripts/serve.sh $(M) $(PORT) $(CTX)
+
+# L=label URL=http://127.0.0.1:8087/v1 JUDGE=http://llm-local:8080/v1 JUDGE_KEY=~/llm_coder/llm/secrets/deepseek-v4.1-flash-1017.key
+eval:
+	for t in knowledge answers frankness triage speed; do \
+	  python -I eval/run_eval.py $$t --label $(L) --url $(URL) --judge-url $(JUDGE) --judge-key-file $(JUDGE_KEY) $(EVAL_ARGS) || exit 1; \
+	done
+
+report:
+	python -I eval/report.py
+
+download:
+	python -I scripts/download.py --list
