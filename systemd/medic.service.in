@@ -1,0 +1,13 @@
+[Unit]
+Description=medic: local medical assistant over llama-server (:8087)
+After=network.target
+
+[Service]
+EnvironmentFile=-%h/.config/medic/env
+ExecStart=@PYTHON@ -m medic.server
+WorkingDirectory=@REPO@
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

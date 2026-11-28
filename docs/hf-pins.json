@@ -131,7 +131,100 @@
   "lastModified": "2026-11-17T13:48:54.000Z",
   "license": "gemma",
   "gated": false,
-  "files": {}
+  "files": {
+   "added_tokens.json": {
+    "size": 35,
+    "sha256": null
+   },
+   "chat_template.jinja": {
+    "size": 1532,
+    "sha256": null
+   },
+   "config.json": {
+    "size": 3270,
+    "sha256": null
+   },
+   "generation_config.json": {
+    "size": 154,
+    "sha256": null
+   },
+   "model-00001-of-00012.safetensors": {
+    "size": 4854576328,
+    "sha256": "4e8057bf8e04f00659e93d4be5cef46e017202303d0060d2421fbabe92854d4d"
+   },
+   "model-00002-of-00012.safetensors": {
+    "size": 4954792944,
+    "sha256": "814d8d45687f3f1aa87037b203e3509adadc74420240a6a4604cc74f7c0b45fa"
+   },
+   "model-00003-of-00012.safetensors": {
+    "size": 4954792976,
+    "sha256": "2a4ab365038df2ccef55251a2449eedfb2ca3e33cb1480798b6ab9d214efab1a"
+   },
+   "model-00004-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "cdc9d130f555d6e34525b2cedf37b4e1dd098005003a9186c4d592c0ff03a29e"
+   },
+   "model-00005-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "c2432c10a798a97b39ea80f6c1f8a0854e9b0fefcdcbafd64952b57415d01928"
+   },
+   "model-00006-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "51174e7610c85e9da496284ae2748c14c752cc4d0905210ebfc5faa09ca9cbc4"
+   },
+   "model-00007-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "6686f20bdfbcf75088d865bf5ed3c9e51469d039b21082a3831818f0011abf5c"
+   },
+   "model-00008-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "581b64f7c13fa71b3e8359b19c007f63e080dba6bcd20d65447b6c4e16ffff24"
+   },
+   "model-00009-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "7a8cb06e54e1d4ff4800dcd9efb6823979a08957ef860de9f89315161d6f28ac"
+   },
+   "model-00010-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "a7ff2837e25c2e8160bf4b8dca06d483085b116aef906c53f45d31972883f762"
+   },
+   "model-00011-of-00012.safetensors": {
+    "size": 4954793016,
+    "sha256": "ceaa466f8b93533dfcdc62797a5e4b6bb095c300c526ec561d271578bf01dc87"
+   },
+   "model-00012-of-00012.safetensors": {
+    "size": 3281737224,
+    "sha256": "deba1c1cc7071150718999513ffb6a0f61a7c0122c22246b86a2d9314ee7dc36"
+   },
+   "model.safetensors.index.json": {
+    "size": 129380,
+    "sha256": null
+   },
+   "preprocessor_config.json": {
+    "size": 570,
+    "sha256": null
+   },
+   "processor_config.json": {
+    "size": 70,
+    "sha256": null
+   },
+   "special_tokens_map.json": {
+    "size": 662,
+    "sha256": null
+   },
+   "tokenizer.json": {
+    "size": 33384568,
+    "sha256": "4667f2089529e8e7657cfb6d1c19910ae71ff5f28aa7ab2ff2763330affad795"
+   },
+   "tokenizer.model": {
+    "size": 4689074,
+    "sha256": "1299c11d7cf632ef3b4e11937501358ada021bbdf7c47638d13c0ee982f2e79c"
+   },
+   "tokenizer_config.json": {
+    "size": 1155387,
+    "sha256": null
+   }
+  }
  },
  "google/medgemma-27b-text-it": {
   "sha": "5b667cf2ddcf064085bc90952edb35a0edbfb79c",
