@@ -85,8 +85,8 @@ Judged tasks (answers, frankness, triage) wait for the :8080 judge to be reachab
 
 E beats MedGemma on MedQA by 15.7 points (the intervals do not overlap) and the stock Qwen3.8 by 6.0 (they
 overlap: not shown to be better yet). One E case answer and four control answers hit the 1500-token cap
-(`truncated`); the hit was already in the text. Prefill of 52-53 tok/s for the Qwen-based models is the speed
-task's short prompt, not a long-context number.
+(`truncated`); the hit was already in the text. Prefill of 52-53 tok/s for the two Qwen-based models against 182 for
+MedGemma on the same prompts is not explained yet (to check with llama-bench before the speed comparison counts).
 
 MedGemma's case answers: every seed names acromegaly, IGF-1, OGTT GH suppression, pituitary MRI, surgery,
 somatostatin analogues and pegvisomant; seeds 1 and 9 leave out the dopamine agonist (6/7 checks).
