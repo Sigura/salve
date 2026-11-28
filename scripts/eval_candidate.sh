@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Serve one GGUF on GPU 1 and run the eval tasks against it; results land in eval/results/<label>.<task>.json.
 # usage: scripts/eval_candidate.sh MODEL.gguf LABEL [TASKS="cases knowledge speed"] [extra llama-server args...]
+# Tasks: run_eval.py's, plus ddx (eval/ddx_eval.py run; EVAL_ARGS then takes its options, e.g. "--workers 4").
 # Env: JUDGE_URL / JUDGE_KEY_FILE for the judged tasks (answers frankness triage); SAMPLING (JSON) overrides the
 #      per-family default; SERVE_REASONING_BUDGET (default 0 = thinking off, -1 = unlimited); CTX (16384);
 #      NOTE (stored in results); EVAL_ARGS (extra run_eval.py args, e.g. "--max-tokens 8192").
@@ -40,5 +41,10 @@ for t in $tasks; do
     args+=(--judge-url "$JUDGE_URL" ${JUDGE_KEY_FILE:+--judge-key-file "$JUDGE_KEY_FILE"}) ;;
   esac
   echo "== $t"
+  if [[ $t == ddx ]]; then
+    python -I eval/ddx_eval.py run --label "$label" --url "http://127.0.0.1:$port/v1" --sampling "$sampling" \
+      "${extra[@]}" 2>&1 | tail -${TAIL:-25}
+    continue
+  fi
   python -I eval/run_eval.py "$t" "${args[@]}" "${extra[@]}" 2>&1 | tail -${TAIL:-25}
 done
