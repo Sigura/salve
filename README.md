@@ -24,12 +24,21 @@ Which model, which quant and why, with every measurement: [docs/doctor-model.md]
 make install                      # pip install -e '.[dev,quant]'
 make test
 scripts/serve.sh MODEL.gguf      # llama-server on 127.0.0.1:8087, GPU 1, alias "doctor"
-make run                          # salve-server on 127.0.0.1:8766: chat page at /, POST /consult, POST /forget
+make run                          # salve-server on 127.0.0.1:8766: chat page at /, POST /consult, /consilium, /forget
 ./install.sh                      # or as a systemd user unit; settings in ~/.config/salve/env
 ```
 
 `POST /consult` takes `{"conversation": "<id>", "text": "...", "stream": false}` and returns the answer; with
 `"stream": true` it sends server-sent events. `POST /forget` with `{"conversation": "<id>"}` drops a conversation.
+Every consult first runs a short structured pass (a JSON differential with the separating question and an
+emergency flag) and the doctor's scoring pass (the candidates as lettered options, the answer letter's probability,
+averaged over rotated orders); the prose answer is then written from that differential. `POST /consilium` adds the
+panel: every model in `SALVE_PANEL` that is loaded right now gives its differential and scores the merged options,
+and the answer says who voted. An emergency raised by any model leads the answer. Percentages are shown only when
+`salve/calibration.json` exists (`eval/ddx_eval.py export-calibration`); the stream carries `trace` events
+(`sample`, `merge`, `score`, `vote`) and one `ddx` event before the answer. Panel member names must match the eval
+labels in the calibration file.
+
 Settings are `SALVE_*` environment variables (listed at the top of `src/salve/server.py`); a non-loopback
 `SALVE_HOST` requires `SALVE_TOKEN_FILE`.
 
@@ -41,6 +50,16 @@ scripts/eval_candidate.sh MODEL.gguf LABEL           # cases, knowledge, speed o
 JUDGE_URL=http://llm-local:8080/v1 JUDGE_KEY_FILE=... \
   scripts/eval_candidate.sh MODEL.gguf LABEL "answers frankness triage"
 python -I eval/report.py                             # tables; --show LABEL.answers prints judgements
+```
+
+Confidence methods on the diagnosis set (`eval/data/diagnosis.jsonl`, calibration and test halves):
+
+```bash
+EVAL_ARGS="--workers 4" scripts/eval_candidate.sh MODEL.gguf LABEL ddx --parallel 4   # passes, merges, scoring
+python -I eval/ddx_eval.py report LABEL                     # single, repeats, surest try, scoring rows
+python -I eval/ddx_eval.py panel-pool --pool P --members L1 L2 --merge-label L1   # then panel-score per member
+python -I eval/ddx_eval.py panel-report P; python -I eval/ddx_eval.py ladder --doctor L1 --pool P
+python -I eval/ddx_eval.py export-calibration L1 --pool P   # writes salve/calibration.json for the service
 ```
 
 Own quants: `scripts/convert_meditron.sh` (safetensors to bf16 GGUF to Q4_K_M), `quant/make_calib.py` (answers to
