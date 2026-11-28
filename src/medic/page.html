@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medic</title>
+<style>
+  :root { --bg: #f6f7f8; --fg: #1a1a1a; --me: #dbe9ff; --dr: #ffffff; --muted: #6b7280; --line: #e2e5e9; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #15171a; --fg: #ececec; --me: #243b5e; --dr: #1f2327; --muted: #9aa3ad; --line: #2b3036; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header b { font-size: 18px; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--dr); color: var(--fg); cursor: pointer; }
+  main { max-width: 820px; margin: 0 auto; padding: 16px; padding-bottom: 140px; }
+  .msg { margin: 10px 0; padding: 10px 14px; border-radius: 12px; white-space: normal; }
+  .me { background: var(--me); margin-left: 15%; }
+  .dr { background: var(--dr); border: 1px solid var(--line); margin-right: 10%; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .issue { color: #b45309; font-weight: 600; }
+  form { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px; }
+  .row { max-width: 820px; margin: 0 auto; display: flex; gap: 8px; }
+  textarea { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--dr); color: var(--fg); resize: vertical; min-height: 44px; }
+  p { margin: 0 0 8px; } ul, ol { margin: 0 0 8px 22px; }
+  .note { max-width: 820px; margin: 4px auto 0; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header><b>Medic</b><span id="model" class="meta"></span><button id="new" type="button">New consultation</button></header>
+<main id="log"></main>
+<form id="f">
+  <div class="row"><textarea id="t" placeholder="Describe the problem: age, what, since when, what you take..." rows="2"></textarea><button id="send" type="submit">Ask</button></div>
+  <div class="note">Private: the model runs on this machine; history stays in its memory for a few hours and is never written to disk. Enter sends, Shift+Enter is a new line.</div>
+</form>
+<script>
+(function () {
+  const log = document.getElementById('log'), form = document.getElementById('f'), ta = document.getElementById('t');
+  const send = document.getElementById('send'), modelEl = document.getElementById('model');
+  const token = new URLSearchParams(location.search).get('token');
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  let conv = sessionStorage.getItem('medic.conv');
+  function newConv() { conv = crypto.randomUUID(); sessionStorage.setItem('medic.conv', conv); log.innerHTML = ''; }
+  if (!conv) newConv();
+  document.getElementById('new').onclick = function () {
+    fetch('/forget', { method: 'POST', headers, body: JSON.stringify({ conversation: conv }) }).catch(function () {});
+    newConv(); ta.focus();
+  };
+  fetch('/health', { headers }).then(r => r.json()).then(h => { modelEl.textContent = h.model ? 'model: ' + h.model : h.status; }).catch(function () {});
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'); }
+  // paragraphs, bullet and numbered lists, bold: nothing else is interpreted
+  function render(text) {
+    const out = []; let list = null;
+    function closeList() { if (list) { out.push('</' + list + '>'); list = null; } }
+    for (const raw of text.split('\n')) {
+      const line = raw.replace(/^#+\s*/, '').trim();
+      let m;
+      if ((m = line.match(/^[-*•]\s+(.*)/))) { if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+      else if ((m = line.match(/^\d+[.)]\s+(.*)/))) { if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+      else if (line === '') closeList();
+      else { closeList(); out.push('<p>' + inline(line) + '</p>'); }
+    }
+    closeList();
+    return out.join('');
+  }
+  function add(cls, text) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = render(text); log.appendChild(d); d.scrollIntoView({ block: 'end' }); return d; }
+
+  async function ask(text) {
+    add('me', text);
+    const d = add('dr', '…'); let answer = '';
+    send.disabled = true;
+    try {
+      const r = await fetch('/consult', { method: 'POST', headers, body: JSON.stringify({ conversation: conv, text, stream: true }) });
+      if (!r.ok) throw new Error('server answered ' + r.status);
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+      while (true) {
+        const { value, done } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+          if (!line.startsWith('data: ')) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.delta) { answer += ev.delta; d.innerHTML = render(answer); }
+          if (ev.error) throw new Error(ev.error);
+          if (ev.done) {
+            d.innerHTML = render(ev.done.answer || answer);
+            const meta = document.createElement('div'); meta.className = 'meta';
+            meta.textContent = ev.done.model + ' · ' + ev.done.seconds + ' s' + (ev.done.tps ? ' · ' + ev.done.tps + ' tok/s' : '');
+            if (ev.done.issues.length) { const s = document.createElement('span'); s.className = 'issue'; s.textContent = ' · ' + ev.done.issues.join(', ') + (ev.done.issues.includes('truncated') ? ' (the answer was cut off; ask to continue)' : ''); meta.appendChild(s); }
+            d.appendChild(meta);
+          }
+        }
+      }
+    } catch (e) { d.innerHTML = render(answer) + '<p class="issue">' + esc(String(e.message || e)) + '</p>'; }
+    finally { send.disabled = false; d.scrollIntoView({ block: 'end' }); ta.focus(); }
+  }
+  form.onsubmit = function (e) { e.preventDefault(); const text = ta.value.trim(); if (!text || send.disabled) return; ta.value = ''; ask(text); };
+  ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } };
+})();
+</script>
+</body>
+</html>

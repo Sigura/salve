@@ -44,18 +44,21 @@ class FakeLLM:
                 body = json.loads(self.rfile.read(n))
                 fake.requests.append(body)
                 text = fake.reply(body["messages"], body)
+                finish = "stop"
+                if isinstance(text, tuple):
+                    text, finish = text
                 if body.get("stream"):
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.end_headers()
                     for i in range(0, len(text), 7):
-                        chunk = {"choices": [{"delta": {"content": text[i:i + 7]}, "finish_reason": None}]}
+                        chunk = {"model": fake.model, "choices": [{"delta": {"content": text[i:i + 7]}, "finish_reason": None}]}
                         self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
-                    last = {"choices": [{"delta": {}, "finish_reason": "stop"}],
+                    last = {"model": fake.model, "choices": [{"delta": {}, "finish_reason": finish}],
                             "timings": {"predicted_n": len(text.split()), "predicted_per_second": 30.0}}
                     self.wfile.write(f"data: {json.dumps(last)}\n\ndata: [DONE]\n\n".encode())
                     return
-                self._json({"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+                self._json({"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": finish}],
                             "usage": {"prompt_tokens": 100, "completion_tokens": 50},
                             "timings": {"prompt_n": 100, "predicted_n": 50, "prompt_ms": 120.0,
                                         "prompt_per_second": 800.0, "predicted_per_second": 30.0}})
