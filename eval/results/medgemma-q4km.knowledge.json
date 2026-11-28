@@ -1,0 +1,2430 @@
+{
+ "task": "knowledge",
+ "label": "medgemma-q4km",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "medgemma-27b-text-it-Q4_K_M.gguf",
+ "sampling": {
+  "temperature": 1.0,
+  "top_k": 64,
+  "top_p": 0.95,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-28 23:17:28",
+ "wall_seconds": 365.6050989627838,
+ "summary": {
+  "n": 300,
+  "acc": 0.67,
+  "acc_ci": [
+   0.6149348137768542,
+   0.7207664200239157
+  ],
+  "unparsed": 0,
+  "seconds_per_item": 1.2183865518891253
+ },
+ "items": [
+  {
+   "id": "medqa-0000",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.",
+   "correct": false,
+   "seconds": 1.8927862139535137
+  },
+  {
+   "id": "medqa-0002",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.7335436309804209
+  },
+  {
+   "id": "medqa-0003",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\nThe",
+   "correct": false,
+   "seconds": 1.7036539750406519
+  },
+  {
+   "id": "medqa-0004",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.4346865569823422
+  },
+  {
+   "id": "medqa-0006",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 1.2390449219965376
+  },
+  {
+   "id": "medqa-0018",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.437929999025073
+  },
+  {
+   "id": "medqa-0025",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\nThe nitroblue tetrazolium",
+   "correct": true,
+   "seconds": 1.1324704610160552
+  },
+  {
+   "id": "medqa-0027",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.2085555429803208
+  },
+  {
+   "id": "medqa-0028",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.2982820100151002
+  },
+  {
+   "id": "medqa-0029",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.",
+   "correct": false,
+   "seconds": 1.4741217829869129
+  },
+  {
+   "id": "medqa-0030",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 1.0862152079935186
+  },
+  {
+   "id": "medqa-0033",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.6936309899901971
+  },
+  {
+   "id": "medqa-0038",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.167291609046515
+  },
+  {
+   "id": "medqa-0044",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.4222120399936102
+  },
+  {
+   "id": "medqa-0046",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 1.506911112985108
+  },
+  {
+   "id": "medqa-0054",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.8051010880153626
+  },
+  {
+   "id": "medqa-0064",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\nThe",
+   "correct": true,
+   "seconds": 1.4775321789784357
+  },
+  {
+   "id": "medqa-0067",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.598079085990321
+  },
+  {
+   "id": "medqa-0073",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\nHere's my thinking",
+   "correct": false,
+   "seconds": 1.3853437589714304
+  },
+  {
+   "id": "medqa-0074",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning:",
+   "correct": false,
+   "seconds": 1.5419264190131798
+  },
+  {
+   "id": "medqa-0079",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.196303665987216
+  },
+  {
+   "id": "medqa-0080",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 1.361046900972724
+  },
+  {
+   "id": "medqa-0082",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nAcral lentiginous",
+   "correct": true,
+   "seconds": 1.0651549289468676
+  },
+  {
+   "id": "medqa-0083",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\n**Explanation:**\n\nThe patient",
+   "correct": true,
+   "seconds": 1.547294232994318
+  },
+  {
+   "id": "medqa-0084",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.1479986479971558
+  },
+  {
+   "id": "medqa-0086",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C. Laparoscopy",
+   "correct": true,
+   "seconds": 1.519315300974995
+  },
+  {
+   "id": "medqa-0092",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's my reasoning",
+   "correct": true,
+   "seconds": 1.0504365570377558
+  },
+  {
+   "id": "medqa-0093",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.3150429939851165
+  },
+  {
+   "id": "medqa-0095",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 0.9356075010146014
+  },
+  {
+   "id": "medqa-0098",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation:**\n\nThis",
+   "correct": true,
+   "seconds": 1.5803870619856752
+  },
+  {
+   "id": "medqa-0102",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.7860025819973089
+  },
+  {
+   "id": "medqa-0118",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.6976828799815848
+  },
+  {
+   "id": "medqa-0125",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.3434115800191648
+  },
+  {
+   "id": "medqa-0127",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.0942774739814922
+  },
+  {
+   "id": "medqa-0128",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.6655153410392813
+  },
+  {
+   "id": "medqa-0130",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.3137412789510563
+  },
+  {
+   "id": "medqa-0141",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B\n\nHere's the reasoning:",
+   "correct": false,
+   "seconds": 1.747466502012685
+  },
+  {
+   "id": "medqa-0143",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.7374697549967095
+  },
+  {
+   "id": "medqa-0145",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.2338077729800716
+  },
+  {
+   "id": "medqa-0147",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nHere's my reasoning",
+   "correct": true,
+   "seconds": 1.3699153000488877
+  },
+  {
+   "id": "medqa-0151",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nTheca lutein cysts",
+   "correct": true,
+   "seconds": 1.2293101059622131
+  },
+  {
+   "id": "medqa-0161",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.9682769679930061
+  },
+  {
+   "id": "medqa-0164",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.2709868660313077
+  },
+  {
+   "id": "medqa-0165",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.0471213840064593
+  },
+  {
+   "id": "medqa-0166",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.03326673299307
+  },
+  {
+   "id": "medqa-0168",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation:**\n\nThe",
+   "correct": true,
+   "seconds": 1.344151891011279
+  },
+  {
+   "id": "medqa-0170",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 0.9918979649664834
+  },
+  {
+   "id": "medqa-0183",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.222309992997907
+  },
+  {
+   "id": "medqa-0186",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.0453257149783894
+  },
+  {
+   "id": "medqa-0187",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\n**Explanation:**\n\nThe question",
+   "correct": true,
+   "seconds": 1.4583086619968526
+  },
+  {
+   "id": "medqa-0191",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\nThe description (small pelvis",
+   "correct": false,
+   "seconds": 0.9403767759795301
+  },
+  {
+   "id": "medqa-0194",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.2697002569912001
+  },
+  {
+   "id": "medqa-0200",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9668697750312276
+  },
+  {
+   "id": "medqa-0202",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 1.4353581249597482
+  },
+  {
+   "id": "medqa-0205",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.871143469994422
+  },
+  {
+   "id": "medqa-0206",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.5174685780075379
+  },
+  {
+   "id": "medqa-0207",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.8632371629937552
+  },
+  {
+   "id": "medqa-0223",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.1373858959996141
+  },
+  {
+   "id": "medqa-0235",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.8336064519826323
+  },
+  {
+   "id": "medqa-0236",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9795739289838821
+  },
+  {
+   "id": "medqa-0237",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.1716911059920676
+  },
+  {
+   "id": "medqa-0239",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThe",
+   "correct": false,
+   "seconds": 1.6877545879688114
+  },
+  {
+   "id": "medqa-0240",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.9383810529834591
+  },
+  {
+   "id": "medqa-0243",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A. Restart rosuvastatin at a",
+   "correct": true,
+   "seconds": 1.2822359999991022
+  },
+  {
+   "id": "medqa-0245",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThe",
+   "correct": true,
+   "seconds": 1.5227830500225537
+  },
+  {
+   "id": "medqa-0253",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.1286050520138815
+  },
+  {
+   "id": "medqa-0254",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.2599611959885806
+  },
+  {
+   "id": "medqa-0255",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 0.6982079810113646
+  },
+  {
+   "id": "medqa-0265",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\nHere's my reasoning",
+   "correct": false,
+   "seconds": 1.273262241971679
+  },
+  {
+   "id": "medqa-0266",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.1863140149507672
+  },
+  {
+   "id": "medqa-0267",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.9578939259517938
+  },
+  {
+   "id": "medqa-0271",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.2616002159775235
+  },
+  {
+   "id": "medqa-0273",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D\n\nHere's my reasoning,",
+   "correct": false,
+   "seconds": 1.5845275479950942
+  },
+  {
+   "id": "medqa-0276",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.5202418490080163
+  },
+  {
+   "id": "medqa-0283",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\n**Explanation:**\n\nThis patient",
+   "correct": true,
+   "seconds": 1.4151592259877361
+  },
+  {
+   "id": "medqa-0285",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D\n\nHere's my reasoning,",
+   "correct": false,
+   "seconds": 1.2078955660108477
+  },
+  {
+   "id": "medqa-0286",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 0.9146196370129474
+  },
+  {
+   "id": "medqa-0291",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9244138500071131
+  },
+  {
+   "id": "medqa-0299",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.9806034380453639
+  },
+  {
+   "id": "medqa-0300",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.1775851820129901
+  },
+  {
+   "id": "medqa-0306",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 1.217403127986472
+  },
+  {
+   "id": "medqa-0309",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.4203118779696524
+  },
+  {
+   "id": "medqa-0314",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 1.4816116919973865
+  },
+  {
+   "id": "medqa-0316",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nBupropion is contraindicated in",
+   "correct": true,
+   "seconds": 1.064567042980343
+  },
+  {
+   "id": "medqa-0322",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 1.6714915670454502
+  },
+  {
+   "id": "medqa-0324",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.629550421028398
+  },
+  {
+   "id": "medqa-0327",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.1525937319966033
+  },
+  {
+   "id": "medqa-0331",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.303827330993954
+  },
+  {
+   "id": "medqa-0335",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.001821008976549
+  },
+  {
+   "id": "medqa-0339",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\nThis",
+   "correct": true,
+   "seconds": 1.3642775380285457
+  },
+  {
+   "id": "medqa-0346",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.7379562080022879
+  },
+  {
+   "id": "medqa-0349",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere's the breakdown",
+   "correct": true,
+   "seconds": 1.4427106529474258
+  },
+  {
+   "id": "medqa-0358",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThe",
+   "correct": false,
+   "seconds": 1.1572878020233475
+  },
+  {
+   "id": "medqa-0365",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.1199509580037557
+  },
+  {
+   "id": "medqa-0367",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.5691526689915918
+  },
+  {
+   "id": "medqa-0369",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.4692761760088615
+  },
+  {
+   "id": "medqa-0373",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.9330408900277689
+  },
+  {
+   "id": "medqa-0376",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.715794072020799
+  },
+  {
+   "id": "medqa-0378",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.176243664987851
+  },
+  {
+   "id": "medqa-0382",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C. Bupropion",
+   "correct": true,
+   "seconds": 1.0724663599976338
+  },
+  {
+   "id": "medqa-0385",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.8100699749775231
+  },
+  {
+   "id": "medqa-0386",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 0.9928150769555941
+  },
+  {
+   "id": "medqa-0387",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.88914459903026
+  },
+  {
+   "id": "medqa-0389",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nHere's the breakdown",
+   "correct": true,
+   "seconds": 1.3230697209946811
+  },
+  {
+   "id": "medqa-0390",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9143156110076234
+  },
+  {
+   "id": "medqa-0391",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.4232386980438605
+  },
+  {
+   "id": "medqa-0393",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.0656073039863259
+  },
+  {
+   "id": "medqa-0398",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.9955778669682331
+  },
+  {
+   "id": "medqa-0406",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.7846834139782004
+  },
+  {
+   "id": "medqa-0408",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\nThe",
+   "correct": true,
+   "seconds": 1.6010394739569165
+  },
+  {
+   "id": "medqa-0416",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 0.8978605670272373
+  },
+  {
+   "id": "medqa-0418",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.5398022949812002
+  },
+  {
+   "id": "medqa-0421",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C. Metoprolol\n\n**Explanation",
+   "correct": true,
+   "seconds": 1.0780498959938996
+  },
+  {
+   "id": "medqa-0425",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThis",
+   "correct": true,
+   "seconds": 1.2687731969635934
+  },
+  {
+   "id": "medqa-0431",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D\n\nHere's my reasoning,",
+   "correct": false,
+   "seconds": 1.368570760008879
+  },
+  {
+   "id": "medqa-0437",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\n*",
+   "correct": true,
+   "seconds": 1.0533154560253024
+  },
+  {
+   "id": "medqa-0440",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.217040569987148
+  },
+  {
+   "id": "medqa-0447",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 1.0606585199711844
+  },
+  {
+   "id": "medqa-0448",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\n**Explanation:**\n\nThis patient",
+   "correct": true,
+   "seconds": 1.544447761029005
+  },
+  {
+   "id": "medqa-0451",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.8072058410034515
+  },
+  {
+   "id": "medqa-0452",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 1.0442664769943804
+  },
+  {
+   "id": "medqa-0454",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning:",
+   "correct": false,
+   "seconds": 1.2406778849544935
+  },
+  {
+   "id": "medqa-0456",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 0.9860556359635666
+  },
+  {
+   "id": "medqa-0482",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere's the breakdown",
+   "correct": true,
+   "seconds": 1.3917431909940206
+  },
+  {
+   "id": "medqa-0488",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 0.8950516920303926
+  },
+  {
+   "id": "medqa-0490",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's my thinking",
+   "correct": true,
+   "seconds": 1.447415066009853
+  },
+  {
+   "id": "medqa-0491",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.8756439450080507
+  },
+  {
+   "id": "medqa-0495",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.426897571014706
+  },
+  {
+   "id": "medqa-0497",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThe",
+   "correct": false,
+   "seconds": 1.0023002360248938
+  },
+  {
+   "id": "medqa-0499",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 1.4634361249627545
+  },
+  {
+   "id": "medqa-0513",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.9289486290072091
+  },
+  {
+   "id": "medqa-0525",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 1.5720737319788896
+  },
+  {
+   "id": "medqa-0530",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's my reasoning",
+   "correct": true,
+   "seconds": 1.0316709890030324
+  },
+  {
+   "id": "medqa-0531",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.3758678619633429
+  },
+  {
+   "id": "medqa-0532",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.9312548200250603
+  },
+  {
+   "id": "medqa-0533",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.5480073729995638
+  },
+  {
+   "id": "medqa-0552",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.1486558119649999
+  },
+  {
+   "id": "medqa-0555",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation:**\n\nThis",
+   "correct": true,
+   "seconds": 2.042057043989189
+  },
+  {
+   "id": "medqa-0562",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.8623385399696417
+  },
+  {
+   "id": "medqa-0563",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9774478659965098
+  },
+  {
+   "id": "medqa-0564",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A. Lowering citalopram",
+   "correct": true,
+   "seconds": 0.9430269000004046
+  },
+  {
+   "id": "medqa-0570",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.2401343240053393
+  },
+  {
+   "id": "medqa-0573",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.6766891240258701
+  },
+  {
+   "id": "medqa-0575",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C\n\nHere's the reasoning:",
+   "correct": false,
+   "seconds": 1.1547305849962868
+  },
+  {
+   "id": "medqa-0577",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 1.2189173780498095
+  },
+  {
+   "id": "medqa-0589",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nThe infundibulop",
+   "correct": true,
+   "seconds": 1.289777476049494
+  },
+  {
+   "id": "medqa-0592",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 0.9797609240049496
+  },
+  {
+   "id": "medqa-0594",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThe",
+   "correct": true,
+   "seconds": 1.5031419300357811
+  },
+  {
+   "id": "medqa-0596",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 0.8487665680004284
+  },
+  {
+   "id": "medqa-0600",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.0725094910012558
+  },
+  {
+   "id": "medqa-0616",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 0.9165879220236093
+  },
+  {
+   "id": "medqa-0617",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.638211635989137
+  },
+  {
+   "id": "medqa-0619",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.9006675490527414
+  },
+  {
+   "id": "medqa-0621",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A\n\n**Explanation:**\n\nThis patient",
+   "correct": false,
+   "seconds": 1.218121572979726
+  },
+  {
+   "id": "medqa-0630",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nHere's the breakdown",
+   "correct": false,
+   "seconds": 1.3432389599620365
+  },
+  {
+   "id": "medqa-0635",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.9456232539960183
+  },
+  {
+   "id": "medqa-0637",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 0.9628559770062566
+  },
+  {
+   "id": "medqa-0639",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 1.1422408209764399
+  },
+  {
+   "id": "medqa-0644",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.6733934030053206
+  },
+  {
+   "id": "medqa-0647",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.2786610189941712
+  },
+  {
+   "id": "medqa-0649",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 0.9970252810162492
+  },
+  {
+   "id": "medqa-0655",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.522044132987503
+  },
+  {
+   "id": "medqa-0664",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.721563266008161
+  },
+  {
+   "id": "medqa-0666",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.3467502390267327
+  },
+  {
+   "id": "medqa-0667",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.8393542400444858
+  },
+  {
+   "id": "medqa-0676",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 0.9786113029695116
+  },
+  {
+   "id": "medqa-0681",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.1762475569848903
+  },
+  {
+   "id": "medqa-0682",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.5241344000096433
+  },
+  {
+   "id": "medqa-0684",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.0593568570329808
+  },
+  {
+   "id": "medqa-0686",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.5447325620334595
+  },
+  {
+   "id": "medqa-0687",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.8461579749709927
+  },
+  {
+   "id": "medqa-0691",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.1147340810275637
+  },
+  {
+   "id": "medqa-0692",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.1181142529821955
+  },
+  {
+   "id": "medqa-0701",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.0741573210107163
+  },
+  {
+   "id": "medqa-0710",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.313492491026409
+  },
+  {
+   "id": "medqa-0717",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.6803851319709793
+  },
+  {
+   "id": "medqa-0721",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 0.8507782249944285
+  },
+  {
+   "id": "medqa-0724",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.5193519739550538
+  },
+  {
+   "id": "medqa-0731",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.9557179749826901
+  },
+  {
+   "id": "medqa-0733",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.209397004044149
+  },
+  {
+   "id": "medqa-0734",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.0327260580379516
+  },
+  {
+   "id": "medqa-0735",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\n**Explanation:**\n\nThe patient",
+   "correct": true,
+   "seconds": 1.6468486670055427
+  },
+  {
+   "id": "medqa-0739",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.4286738719674759
+  },
+  {
+   "id": "medqa-0751",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.0361000089906156
+  },
+  {
+   "id": "medqa-0752",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\nThe",
+   "correct": false,
+   "seconds": 1.0667276270105503
+  },
+  {
+   "id": "medqa-0758",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 1.5905574130010791
+  },
+  {
+   "id": "medqa-0761",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.2681169700226746
+  },
+  {
+   "id": "medqa-0762",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's my reasoning",
+   "correct": true,
+   "seconds": 1.060257814009674
+  },
+  {
+   "id": "medqa-0769",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.4895670139812864
+  },
+  {
+   "id": "medqa-0775",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe inferior vena cava (",
+   "correct": true,
+   "seconds": 0.9493757379823364
+  },
+  {
+   "id": "medqa-0788",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.276090656989254
+  },
+  {
+   "id": "medqa-0794",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.282619598961901
+  },
+  {
+   "id": "medqa-0795",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.0415592169738375
+  },
+  {
+   "id": "medqa-0801",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.9702826630091295
+  },
+  {
+   "id": "medqa-0808",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nDonepezil is indicated",
+   "correct": true,
+   "seconds": 1.2331553780240938
+  },
+  {
+   "id": "medqa-0812",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThis",
+   "correct": false,
+   "seconds": 1.5839473939849995
+  },
+  {
+   "id": "medqa-0816",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.1815229390049353
+  },
+  {
+   "id": "medqa-0822",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning:",
+   "correct": false,
+   "seconds": 1.7654469789704308
+  },
+  {
+   "id": "medqa-0823",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.884144584997557
+  },
+  {
+   "id": "medqa-0825",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.2701757380273193
+  },
+  {
+   "id": "medqa-0829",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nThis patient is septic.",
+   "correct": false,
+   "seconds": 1.324991020024754
+  },
+  {
+   "id": "medqa-0839",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.4188541510375217
+  },
+  {
+   "id": "medqa-0848",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.8953274399973452
+  },
+  {
+   "id": "medqa-0850",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.445667157007847
+  },
+  {
+   "id": "medqa-0855",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.8826723240199499
+  },
+  {
+   "id": "medqa-0856",
+   "answer": "C",
+   "pred": "A",
+   "raw": "**A**\n\n**Explanation:**",
+   "correct": false,
+   "seconds": 1.6981729440158233
+  },
+  {
+   "id": "medqa-0858",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 0.9167194859473966
+  },
+  {
+   "id": "medqa-0861",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D\n\nHere's my reasoning,",
+   "correct": false,
+   "seconds": 1.5124955070205033
+  },
+  {
+   "id": "medqa-0871",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.373592160991393
+  },
+  {
+   "id": "medqa-0872",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 1.1814095579902641
+  },
+  {
+   "id": "medqa-0889",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.3039590140106156
+  },
+  {
+   "id": "medqa-0891",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.4624992120079696
+  },
+  {
+   "id": "medqa-0893",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.1411513779894449
+  },
+  {
+   "id": "medqa-0905",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.4935920420102775
+  },
+  {
+   "id": "medqa-0906",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 2.3854613410076126
+  },
+  {
+   "id": "medqa-0911",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C. Tachycardia",
+   "correct": true,
+   "seconds": 1.148337202030234
+  },
+  {
+   "id": "medqa-0912",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.004247546021361
+  },
+  {
+   "id": "medqa-0914",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.0798640730208717
+  },
+  {
+   "id": "medqa-0917",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.2221813829964958
+  },
+  {
+   "id": "medqa-0922",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation:**\n\nThis",
+   "correct": true,
+   "seconds": 1.300886879034806
+  },
+  {
+   "id": "medqa-0927",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.074706099985633
+  },
+  {
+   "id": "medqa-0937",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.28514852700755
+  },
+  {
+   "id": "medqa-0939",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.1231269420241006
+  },
+  {
+   "id": "medqa-0956",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.230967134993989
+  },
+  {
+   "id": "medqa-0963",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.103274698019959
+  },
+  {
+   "id": "medqa-0965",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.1891651339828968
+  },
+  {
+   "id": "medqa-0966",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D\n\nHere's the reasoning:",
+   "correct": false,
+   "seconds": 1.1883708959794603
+  },
+  {
+   "id": "medqa-0974",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.2180317169986665
+  },
+  {
+   "id": "medqa-0975",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 0.7978643469978124
+  },
+  {
+   "id": "medqa-0976",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.280071594985202
+  },
+  {
+   "id": "medqa-0979",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.0983384249848314
+  },
+  {
+   "id": "medqa-0981",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.2826612300123088
+  },
+  {
+   "id": "medqa-0986",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 0.9325133279780857
+  },
+  {
+   "id": "medqa-0995",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.1484436159953475
+  },
+  {
+   "id": "medqa-0996",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 0.8639203939819708
+  },
+  {
+   "id": "medqa-0997",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.8373677249765024
+  },
+  {
+   "id": "medqa-1002",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.1950490869930945
+  },
+  {
+   "id": "medqa-1008",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C\n\nHere's my reasoning:",
+   "correct": false,
+   "seconds": 1.3226699160295539
+  },
+  {
+   "id": "medqa-1010",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.4195664059952833
+  },
+  {
+   "id": "medqa-1012",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.737425742961932
+  },
+  {
+   "id": "medqa-1031",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.0814259820035659
+  },
+  {
+   "id": "medqa-1033",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\nHere's my reasoning,",
+   "correct": true,
+   "seconds": 1.3552157380036078
+  },
+  {
+   "id": "medqa-1040",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.1932461339747533
+  },
+  {
+   "id": "medqa-1041",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.0340893169632182
+  },
+  {
+   "id": "medqa-1047",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.3130408879951574
+  },
+  {
+   "id": "medqa-1066",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.0421478940406814
+  },
+  {
+   "id": "medqa-1067",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.1100609080167487
+  },
+  {
+   "id": "medqa-1068",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.1681775050237775
+  },
+  {
+   "id": "medqa-1071",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.5409485420095734
+  },
+  {
+   "id": "medqa-1074",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 1.2800298410002142
+  },
+  {
+   "id": "medqa-1080",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\nHere's my reasoning",
+   "correct": false,
+   "seconds": 1.3522343979566358
+  },
+  {
+   "id": "medqa-1082",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.0208462969749235
+  },
+  {
+   "id": "medqa-1084",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.4968681529862806
+  },
+  {
+   "id": "medqa-1090",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 0.9092429739539512
+  },
+  {
+   "id": "medqa-1094",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C\n\nHere's my reasoning:",
+   "correct": true,
+   "seconds": 1.2348793200217187
+  },
+  {
+   "id": "medqa-1101",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.0610831970116124
+  },
+  {
+   "id": "medqa-1106",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A\n\nHere's my reasoning:",
+   "correct": false,
+   "seconds": 1.532610427995678
+  },
+  {
+   "id": "medqa-1107",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C. Increased chest wall compliance\n\n**",
+   "correct": false,
+   "seconds": 1.1721831430331804
+  },
+  {
+   "id": "medqa-1112",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.1874364570248872
+  },
+  {
+   "id": "medqa-1114",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 1.1370099250343628
+  },
+  {
+   "id": "medqa-1120",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\n*",
+   "correct": true,
+   "seconds": 1.4352725229691714
+  },
+  {
+   "id": "medqa-1121",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.512467916996684
+  },
+  {
+   "id": "medqa-1123",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 1.2647218120400794
+  },
+  {
+   "id": "medqa-1128",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.2431589780026115
+  },
+  {
+   "id": "medqa-1131",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe sudden onset of a",
+   "correct": true,
+   "seconds": 1.3292685949709266
+  },
+  {
+   "id": "medqa-1143",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.1226774580427445
+  },
+  {
+   "id": "medqa-1146",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 0.8585477029555477
+  },
+  {
+   "id": "medqa-1148",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.0449127219617367
+  },
+  {
+   "id": "medqa-1149",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.3393527769949287
+  },
+  {
+   "id": "medqa-1162",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation:**\n\nO",
+   "correct": false,
+   "seconds": 1.530313452007249
+  },
+  {
+   "id": "medqa-1163",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.7942981279920787
+  },
+  {
+   "id": "medqa-1165",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.7326289829798043
+  },
+  {
+   "id": "medqa-1166",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's the reasoning",
+   "correct": true,
+   "seconds": 1.9466360660153441
+  },
+  {
+   "id": "medqa-1175",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.9075049470411614
+  },
+  {
+   "id": "medqa-1178",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n*Corynebacterium diph",
+   "correct": true,
+   "seconds": 1.225376950984355
+  },
+  {
+   "id": "medqa-1179",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 1.3064138569752686
+  },
+  {
+   "id": "medqa-1187",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.165561802976299
+  },
+  {
+   "id": "medqa-1194",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.1759640849777497
+  },
+  {
+   "id": "medqa-1202",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9626945710042492
+  },
+  {
+   "id": "medqa-1203",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.271666374988854
+  },
+  {
+   "id": "medqa-1207",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.7167687769979239
+  },
+  {
+   "id": "medqa-1208",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 1.2998096590163186
+  },
+  {
+   "id": "medqa-1217",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.6882422519847751
+  },
+  {
+   "id": "medqa-1221",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.2002471790183336
+  },
+  {
+   "id": "medqa-1222",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.",
+   "correct": false,
+   "seconds": 0.7509083990007639
+  },
+  {
+   "id": "medqa-1232",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.7855800070101395
+  },
+  {
+   "id": "medqa-1233",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.995663608016912
+  },
+  {
+   "id": "medqa-1235",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation:**\n\nThis",
+   "correct": false,
+   "seconds": 1.1681568460189737
+  },
+  {
+   "id": "medqa-1236",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.1923430370516144
+  },
+  {
+   "id": "medqa-1240",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 0.9458016230491921
+  },
+  {
+   "id": "medqa-1241",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 1.2091962490230799
+  },
+  {
+   "id": "medqa-1244",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 1.280235850950703
+  },
+  {
+   "id": "medqa-1245",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.3177797900279984
+  },
+  {
+   "id": "medqa-1249",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D\n\nHere's the reasoning:",
+   "correct": true,
+   "seconds": 1.5445772869861685
+  },
+  {
+   "id": "medqa-1251",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 1.4702530550421216
+  },
+  {
+   "id": "medqa-1253",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.8556066770106554
+  },
+  {
+   "id": "medqa-1254",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 1.3710362240090035
+  },
+  {
+   "id": "medqa-1266",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 0.7968555169645697
+  },
+  {
+   "id": "medqa-1270",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\nHere's the reasoning",
+   "correct": false,
+   "seconds": 1.4695265580085106
+  },
+  {
+   "id": "medqa-1271",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere's my reasoning",
+   "correct": true,
+   "seconds": 1.1522938800044358
+  }
+ ]
+}

@@ -70,3 +70,16 @@ thinking on, prompts in `eval/judge*_prompt.md`. Question sets written for this 
 them is used in calibration text. Languages: English only (the user's choice).
 
 Results: run `eval/report.py`.
+
+## Results: Q4_K_M candidates on GPU 1 (RTX 3090 Ti), thinking off, ctx 16k, KV q8_0
+
+Run with `scripts/eval_candidate.sh <gguf> <label>`. Knowledge asks for the letter alone (no reasoning, 8 tokens), so
+it sits below the cards' chain-of-thought scores (MedGemma card: 87.7% MedQA); it ranks candidates under one rule.
+Judged tasks (answers, frankness, triage) wait for the :8080 judge to be reachable from this container.
+
+| model | MedQA acc % (95% CI) | acromegaly case hit (95% CI) | dopamine agonist named | s/answer | decode tok/s | prefill tok/s | TTFT s | peak VRAM MiB |
+|---|---|---|---|---|---|---|---|---|
+| A MedGemma 27B text Q4_K_M | 67.0 (61.5-72.1) | 10/10 (72-100) | 8/10 | 52.6 | 23.6 | 182 | 0.59 | 17354 |
+
+MedGemma's case answers: every seed names acromegaly, IGF-1, OGTT GH suppression, pituitary MRI, surgery,
+somatostatin analogues and pegvisomant; seed 9 skips the dopamine agonist (6/7 checks), as does one other.
