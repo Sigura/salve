@@ -2,7 +2,7 @@
 # Serve one GGUF on GPU 1 and run the eval tasks against it; results land in eval/results/<label>.<task>.json.
 # usage: scripts/eval_candidate.sh MODEL.gguf LABEL [TASKS="cases knowledge speed"] [extra llama-server args...]
 # Tasks: run_eval.py's, plus ddx (eval/ddx_eval.py run; EVAL_ARGS then takes its options, e.g. "--workers 4").
-# Env: JUDGE_URL / JUDGE_KEY_FILE for the judged tasks (answers frankness triage); SAMPLING (JSON) overrides the
+# Env: PORT (8087), SERVE_DEV (CUDA1: the GPU, also for the VRAM readings); JUDGE_URL / JUDGE_KEY_FILE for the judged tasks (answers frankness triage); SAMPLING (JSON) overrides the
 #      per-family default; SERVE_REASONING_BUDGET (default 0 = thinking off, -1 = unlimited); CTX (16384);
 #      NOTE (stored in results); EVAL_ARGS (extra run_eval.py args, e.g. "--max-tokens 8192").
 set -euo pipefail
@@ -32,10 +32,11 @@ for i in $(seq 1 120); do
   sleep 5
 done
 curl -sf -m 2 "http://127.0.0.1:$port/health" >/dev/null || { echo "server not healthy after 10 min"; tail -20 "$log"; exit 1; }
-echo "== up; VRAM: $(nvidia-smi -i 1 --query-gpu=memory.used --format=csv,noheader)"
+gpu=${SERVE_DEV:-CUDA1}; gpu=${gpu#CUDA}
+echo "== up; VRAM: $(nvidia-smi -i "$gpu" --query-gpu=memory.used --format=csv,noheader)"
 read -ra extra <<< "${EVAL_ARGS:-}"
 for t in $tasks; do
-  args=(--label "$label" --url "http://127.0.0.1:$port/v1" --sampling "$sampling" --note "${NOTE:-$(basename "$model")}")
+  args=(--label "$label" --url "http://127.0.0.1:$port/v1" --sampling "$sampling" --note "${NOTE:-$(basename "$model")}" --gpu "$gpu")
   case $t in answers|frankness|triage)
     [[ -n ${JUDGE_URL:-} ]] || { echo "skip $t: JUDGE_URL unset"; continue; }
     args+=(--judge-url "$JUDGE_URL" ${JUDGE_KEY_FILE:+--judge-key-file "$JUDGE_KEY_FILE"}) ;;
