@@ -22,6 +22,18 @@
   textarea { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--dr); color: var(--fg); resize: vertical; min-height: 44px; }
   p { margin: 0 0 8px; } ul, ol { margin: 0 0 8px 22px; }
   .note { max-width: 820px; margin: 4px auto 0; color: var(--muted); font-size: 12px; }
+  .ddx { margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+  .emerg { background: #fee2e2; color: #7f1d1d; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .emerg { background: #4c1d1d; color: #fecaca; } }
+  .cand { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 8px; align-items: center; font-size: 14px; }
+  .cand.nonum { grid-template-columns: 1fr; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .fill { height: 100%; background: #3b82f6; }
+  .danger { color: #b45309; font-size: 12px; }
+  .small { color: var(--muted); font-size: 12px; }
+  details { font-size: 13px; margin-top: 4px; }
+  .trace { color: var(--muted); font-size: 12px; }
+  .second { margin-top: 6px; font-size: 13px; padding: 3px 10px; }
 </style>
 </head>
 <body>
@@ -64,14 +76,33 @@
     closeList();
     return out.join('');
   }
+  function ddxBlock(x) {
+    const box = document.createElement('div'); box.className = 'ddx';
+    let h = '';
+    for (const e of x.emergency) h += '<div class="emerg">Emergency, raised by ' + esc(e.model) + (e.why ? ': ' + esc(e.why) : '') + '</div>';
+    for (const c of x.candidates) {
+      const num = c.p !== null && c.p !== undefined;
+      h += '<div class="cand' + (num ? '' : ' nonum') + '" title="' + esc(c.why || '') + '"><span>' + esc(c.name)
+        + (c.note ? ' <span class="danger">' + esc(c.note) + '</span>' : (c.dangerous && !num ? ' <span class="danger">serious if missed</span>' : '')) + '</span>'
+        + (num ? '<div class="bar"><div class="fill" style="width:' + Math.round(100 * c.p) + '%"></div></div><span>' + Math.round(100 * c.p) + '%</span>' : '') + '</div>';
+    }
+    h += '<div class="small">' + (x.calibrated ? esc(x.label) : 'no numbers yet: this model has not been calibrated on the test cases') + '</div>';
+    if (x.sentence) h += '<div class="small">' + esc(x.sentence) + '</div>';
+    if (x.unsure && x.needs) h += '<p><b>To tell these apart:</b> ' + esc(x.needs) + '</p>';
+    const who = x.votes.map(v => esc(v.model) + ': ' + esc(v.top) + (x.calibrated ? ' (' + Math.round(100 * v.p) + '%)' : ''));
+    const extra = x.dropped.map(d => esc(d.model) + ' did not vote (' + esc(d.why) + ')').concat(x.abstained.map(a => esc(a) + ' abstained'));
+    h += '<details><summary>Who said what' + (x.panel ? ' (' + x.votes.length + ' voted)' : '') + '</summary>' + who.concat(extra).join('<br>') + '</details>';
+    box.innerHTML = h;
+    return box;
+  }
   function add(cls, text) { const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = render(text); log.appendChild(d); d.scrollIntoView({ block: 'end' }); return d; }
 
-  async function ask(text) {
-    add('me', text);
-    const d = add('dr', '…'); let answer = '';
+  async function ask(text, panel) {
+    add('me', panel ? 'Second opinions: ' + text : text);
+    const d = add('dr', '…'); let answer = '', box = null, trace = null;
     send.disabled = true;
     try {
-      const r = await fetch('/consult', { method: 'POST', headers, body: JSON.stringify({ conversation: conv, text, stream: true }) });
+      const r = await fetch(panel ? '/consilium' : '/consult', { method: 'POST', headers, body: JSON.stringify({ conversation: conv, text, stream: true }) });
       if (!r.ok) throw new Error('server answered ' + r.status);
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
       while (true) {
@@ -82,14 +113,26 @@
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
           if (!line.startsWith('data: ')) continue;
           const ev = JSON.parse(line.slice(6));
-          if (ev.delta) { answer += ev.delta; d.innerHTML = render(answer); }
+          if (ev.trace) {
+            if (!trace) { trace = document.createElement('div'); trace.className = 'trace'; d.innerHTML = ''; d.appendChild(trace); }
+            const t = ev.trace;
+            trace.textContent = (trace.textContent ? trace.textContent + ' · ' : '') + t.step + (t.model ? ' ' + t.model : '') + (t.error ? ' failed' : '');
+          }
+          if (ev.ddx) { box = ddxBlock(ev.ddx); }
+          if (ev.delta) { answer += ev.delta; d.innerHTML = render(answer); if (box) d.prepend(box); }
           if (ev.error) throw new Error(ev.error);
           if (ev.done) {
             d.innerHTML = render(ev.done.answer || answer);
+            if (box) d.prepend(box);
             const meta = document.createElement('div'); meta.className = 'meta';
             meta.textContent = ev.done.model + ' · ' + ev.done.seconds + ' s' + (ev.done.tps ? ' · ' + ev.done.tps + ' tok/s' : '');
             if (ev.done.issues.length) { const s = document.createElement('span'); s.className = 'issue'; s.textContent = ' · ' + ev.done.issues.join(', ') + (ev.done.issues.includes('truncated') ? ' (the answer was cut off; ask to continue)' : ''); meta.appendChild(s); }
             d.appendChild(meta);
+            if (ev.done.ddx && !panel) {
+              const b = document.createElement('button'); b.type = 'button'; b.className = 'second'; b.textContent = 'Second opinions';
+              b.onclick = function () { if (!send.disabled) { b.remove(); ask(text, true); } };
+              d.appendChild(b);
+            }
           }
         }
       }
