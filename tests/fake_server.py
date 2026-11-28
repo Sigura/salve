@@ -44,9 +44,11 @@ class FakeLLM:
                 body = json.loads(self.rfile.read(n))
                 fake.requests.append(body)
                 text = fake.reply(body["messages"], body)
-                finish = "stop"
+                finish, logprobs = "stop", None
                 if isinstance(text, tuple):
                     text, finish = text
+                elif isinstance(text, dict):  # {"content", "logprobs"?, "finish"?}
+                    text, finish, logprobs = text["content"], text.get("finish", "stop"), text.get("logprobs")
                 if body.get("stream"):
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
@@ -58,7 +60,10 @@ class FakeLLM:
                             "timings": {"predicted_n": len(text.split()), "predicted_per_second": 30.0}}
                     self.wfile.write(f"data: {json.dumps(last)}\n\ndata: [DONE]\n\n".encode())
                     return
-                self._json({"choices": [{"message": {"role": "assistant", "content": text}, "finish_reason": finish}],
+                choice = {"message": {"role": "assistant", "content": text}, "finish_reason": finish}
+                if logprobs is not None:
+                    choice["logprobs"] = logprobs
+                self._json({"choices": [choice],
                             "usage": {"prompt_tokens": 100, "completion_tokens": 50},
                             "timings": {"prompt_n": 100, "predicted_n": 50, "prompt_ms": 120.0,
                                         "prompt_per_second": 800.0, "predicted_per_second": 30.0}})

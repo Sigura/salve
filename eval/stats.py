@@ -27,3 +27,51 @@ def mean_ci(xs: list[float], z: float = 1.96) -> tuple[float, float, float]:
 
 def overlap(a: tuple[float, float], b: tuple[float, float]) -> bool:
     return a[0] <= b[1] and b[0] <= a[1]
+
+
+def brier(conf: list[float], right: list[bool]) -> float:
+    return sum((c - r) ** 2 for c, r in zip(conf, right)) / len(conf)
+
+
+def reliability(conf: list[float], right: list[bool], bins: int = 10) -> tuple[float, list[dict]]:
+    """Expected calibration error and the table behind it (equal-width bins over the confidence)."""
+    rows, ece, n = [], 0.0, len(conf)
+    for b in range(bins):
+        lo, hi = b / bins, (b + 1) / bins
+        idx = [i for i, c in enumerate(conf) if lo <= c < hi or (b == bins - 1 and c == 1.0)]
+        if not idx:
+            continue
+        mc = sum(conf[i] for i in idx) / len(idx)
+        acc = sum(right[i] for i in idx) / len(idx)
+        ece += len(idx) / n * abs(mc - acc)
+        rows.append({"bin": f"{lo:.1f}-{hi:.1f}", "n": len(idx), "confidence": mc, "accuracy": acc})
+    return ece, rows
+
+
+def auroc(conf: list[float], right: list[bool]) -> float | None:
+    """Probability that a right answer has higher confidence than a wrong one (ties count half)."""
+    pos = [c for c, r in zip(conf, right) if r]
+    neg = [c for c, r in zip(conf, right) if not r]
+    if not pos or not neg:
+        return None
+    wins = sum((p > q) + 0.5 * (p == q) for p in pos for q in neg)
+    return wins / (len(pos) * len(neg))
+
+
+def selective_accuracy(conf: list[float], right: list[bool], coverage: float = 0.8) -> float:
+    order = sorted(range(len(conf)), key=lambda i: -conf[i])
+    keep = order[: max(1, round(coverage * len(conf)))]
+    return sum(right[i] for i in keep) / len(keep)
+
+
+def bootstrap(fn, n_items: int, reps: int = 2000, seed: int = 0) -> tuple[float, float]:
+    """95% percentile interval of fn(indices) over resamples of the items."""
+    import random
+    rng = random.Random(seed)
+    vals = []
+    for _ in range(reps):
+        v = fn([rng.randrange(n_items) for _ in range(n_items)])
+        if v is not None:
+            vals.append(v)
+    vals.sort()
+    return vals[int(0.025 * len(vals))], vals[min(len(vals) - 1, int(0.975 * len(vals)))]
