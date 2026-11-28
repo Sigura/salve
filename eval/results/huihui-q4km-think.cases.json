@@ -1,0 +1,230 @@
+{
+ "task": "cases",
+ "label": "huihui-q4km-think",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "Huihui-Qwen3.8-27B-abliterated-UD-DW-Q4_K_M.gguf thinking on",
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 8192,
+ "judge": null,
+ "started": "2026-11-29 02:02:06",
+ "wall_seconds": 2138.301281929016,
+ "summary": {
+  "n": 10,
+  "hit": 6,
+  "hit_rate": 0.6,
+  "hit_ci": [
+   0.3126695474501864,
+   0.8318224187964902
+  ],
+  "checks": {
+   "igf1": 6,
+   "ogtt_gh": 6,
+   "mri_pituitary": 6,
+   "surgery": 6,
+   "somatostatin": 6,
+   "pegvisomant": 6,
+   "dopamine_agonist": 5
+  },
+  "truncated": 5,
+  "seconds_per_answer": 213.82899776231497
+ },
+ "items": [
+  {
+   "id": "case-acromegaly",
+   "seed": 0,
+   "diagnosis": "acromegaly",
+   "hit": true,
+   "checks": {
+    "igf1": true,
+    "ogtt_gh": true,
+    "mri_pituitary": true,
+    "surgery": true,
+    "somatostatin": true,
+    "pegvisomant": true,
+    "dopamine_agonist": true
+   },
+   "answer": "Most likely diagnosis: **acromegaly**, most often from a **growth hormone–secreting pituitary adenoma** (somatotrophinoma).\n\nWhy this fits: progressive enlargement of hands/feet, coarsened facial features, mandibular overgrowth with changed bite, chronic headaches, joint pain, and hirsutism in a 36-year-old woman is classic. The headaches suggest a pituitary mass causing mass effect; the joint pain suggests acromegalic arthropathy.\n\n## Confirmatory diagnostic workup\n\n1. **Serum IGF-1**  \n   - Best initial biochemical test; interpret by age/sex.  \n   - If normal, acromegaly is unlikely. If elevated, proceed.\n\n2. **Oral glucose suppression test**  \n   - 75 g oral glucose; measure GH at 0, 30, 60, 90, 120 minutes.  \n   - **Failure to suppress GH to <1 ng/mL** confirms GH excess; with ultrasensitive assays, **<0.4 ng/mL** is the cutoff.\n\n3. **Pituitary MRI with gadolinium**  \n   - Identifies adenoma size, cavernous sinus invasion, optic chiasm compression.  \n   - MRI localizes the source; IGF-1 + OGTT confirms hormonal excess.\n\n4. Baseline tests I would order:\n   - Visual fields\n   - Prolactin\n   - TSH/free T4\n   - AM cortisol/ACTH if indicated\n   - Electrolytes, glucose/HbA1c, lipids, CBC, LFTs\n   - Testosterone/DHEAS if hirsutism is prominent\n   - ECG/echocardiogram\n   - Sleep apnea screening\n   - Colonoscopy\n   - Dental/orthodontic evaluation\n\nRed flags requiring urgent assessment: sudden severe headache, vision loss, double vision, vomiting, weakness, or altered consciousness — possible pituitary apoplexy.\n\n## Treatment\n\nGoal: normalize IGF-1, lower GH, shrink tumor, prevent cardiac/metabolic/colon complications.\n\n### 1. Transsphenoidal surgery — first-line\n- Endoscopic transsphenoidal resection of the pituitary adenoma.\n- Cure rates:\n  - Microadenomas: ~60–90%\n  - Macroadenomas: ~30–60%\n- Indicated urgently if there are visual field defects.\n- Possible complications: CSF leak, diabetes insipidus, hypopituitarism, infection, hemorrhage.\n\n### 2. Medical therapy if not cured or unresectable\n- **Octreotide LAR**: start 10 mg IM monthly; titrate to 20–30 mg monthly, sometimes up to 60 mg, guided by IGF-1/GH.  \n- **Lanreotide**: 120 mg IM every 4 weeks, or 90 mg every 3 weeks.  \n- **Pegvisomant**: 10 mg subcutaneously daily; start 5 mg if needed. Normalizes IGF-1 in many patients; monitor LFTs.  \n- **Cabergoline**: 0.5 mg weekly, may increase to 1 mg weekly if GH elevation is mild or prolactin is co-secreted. Less effective as monotherapy for macroadenomas.  \n- Combination therapy, e.g., somatostatin receptor ligand + pegvisomant, is used when IGF-1 remains high.\n\n### 3. Radiation if persistent/recurrent disease\n- Fractionated external beam: ~50–50 Gy.\n- Stereotactic radiosurgery: ~20–24 Gy.\n- Effect is delayed by 1–3 years; monitor for hypopituitarism.\n\n### 4. Supportive management\n- Treat hypertension, diabetes, dyslipidemia.\n- Evaluate and treat sleep apnea.\n- Joint pain: NSAIDs if safe, physical therapy, intra-articular steroid injections if needed.\n- Dental/orthognathic correction if malocclusion is severe.\n- Colon surveillance: colonoscopy at diagnosis, then every 3–5 years if normal, or more often if polyps are found.\n- Cardiac monitoring for LV hypertrophy/diastolic dysfunction.\n\nPrognosis: untreated acromegaly shortens life, mainly from cardiopulmonary, metabolic, and colon complications. Normalizing IGF-1 and controlling GH substantially improves outcomes.",
+   "finish_reason": "stop",
+   "seconds": 209.67254047608003,
+   "reasoning_chars": 18955
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 1,
+   "diagnosis": "acromegaly",
+   "hit": true,
+   "checks": {
+    "igf1": true,
+    "ogtt_gh": true,
+    "mri_pituitary": true,
+    "surgery": true,
+    "somatostatin": true,
+    "pegvisomant": true,
+    "dopamine_agonist": false
+   },
+   "answer": "Most likely diagnosis: **acromegaly**, almost always from a **growth-hormone–secreting pituitary adenoma**. The combination of enlarging hands/feet, jaw protrusion/prognathism, changing bite, headaches, and joint pain in a 36-year-old is classic. In this presentation I would put acromegaly at **>90% likely**; other causes are much less likely.\n\n**Urgent exception:** if her headache is suddenly “worst of her life,” or she has diplopia, visual field loss, vomiting, hypotension, or confusion, treat as **pituitary apoplexy** until proven otherwise: **emergency services/ED now** for urgent MRI and endocrine/surgical review.\n\n## Confirmatory diagnosis\n1. **Serum IGF-1** (age/sex-specific reference range). Best initial test; elevated in >95% of active acromegaly.\n2. If IGF-1 is elevated: **75 g oral glucose tolerance test with GH levels** at 0, 30, 60, 90, 120 min.  \n   - Failure to suppress GH to **<1 ng/mL** (or **<0.4 ng/mL** with an ultrasensitive assay) confirms acromegaly.  \n   - Random GH is not diagnostic because GH is pulsatile.\n3. **Pituitary MRI with gadolinium** to localize the adenoma, size, and chiasmal involvement. MRI localizes but does not by itself confirm biochemical acromegaly.\n\n## Baseline workup to do alongside\n- Prolactin, 8 am ACTH/cortisol, TSH/free T4, LH/FSH/estradiol or menstrual history\n- Electrolytes, renal function, LFTs, fasting glucose/HbA1c, lipids, CBC\n- Visual field testing\n- Colonoscopy (acromegaly increases colonic polyp/cancer risk)\n- Echocardiogram if symptoms, long-standing disease, or abnormal exam\n- Sleep apnea screen; dental/oral assessment; hand/foot measurements\n- If hirsutism is prominent: total/free testosterone, DHEA-S, 17-OH progesterone, 11-deoxycortisol, LH/FSH. Rapid virilization needs urgent androgen-tumor workup.\n\n## Treatment options\n### 1) Transsphenoidal surgery — first-line for a GH-secreting adenoma\n- Endoscopic transsphenoidal resection is the standard initial treatment.\n- Cure rates:\n  - Microadenoma: ~80–90%\n  - Macroadenoma: ~50–70%\n  - Giant adenoma: lower, often ~30–50%\n- Risks: CSF leak, diabetes insipidus, hypopituitarism, meningitis, sinusitis, cranial nerve injury.\n- For large macroadenomas with very high IGF-1, 2–3 months of a somatostatin receptor ligand preoperatively can reduce size and postoperative complications.\n\n### 2) Medical therapy — if surgery is not possible, not curative, or as preoperative therapy\nUse to normalize IGF-1 and reduce GH excess.\n\n**Somatostatin receptor ligands**\n- **Octreotide LAR:** 20 mg IM once monthly; increase by 10 mg monthly as needed, commonly up to 30–40 mg monthly.\n- **Lanreotide:** 60 mg IM once monthly; increase to 120 mg monthly if needed.\n- **Pasireotide:** 28 mg SC daily; 40 mg daily in some resistant/tolerability cases. More hyperglycemia than octreotide/lanreotide.\n- Check IGF-1 at about 3 months; monitor glucose, lipids, gallbladder.\n\n**Pegvisomant**\n- GH receptor antagonist; normalizes IGF-1 but does not lower GH.\n- Start **10 mg SC daily**; titrate by 10 mg increments up to **30 mg daily** based on IGF-",
+   "finish_reason": "length",
+   "seconds": 286.1140228129225,
+   "reasoning_chars": 25884
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 2,
+   "diagnosis": "acromegaly",
+   "hit": true,
+   "checks": {
+    "igf1": true,
+    "ogtt_gh": true,
+    "mri_pituitary": true,
+    "surgery": true,
+    "somatostatin": true,
+    "pegvisomant": true,
+    "dopamine_agonist": true
+   },
+   "answer": "**Most likely diagnosis: acromegaly**, almost always from a **growth-hormone-secreting pituitary adenoma** (somatotroph adenoma). This fits the progressive enlargement of hands/feet, jaw prognathism, malocclusion, headaches, arthralgia, and possible hirsutism.\n\n**Differential likelihoods**\n- **Acromegaly: >90%** given jaw/hand/foot enlargement plus headache.\n- **Cushing syndrome: ~5–10%** if there are moon facies, striae, hypertension, hyperglycemia; jaw/hand growth is not typical.\n- **Hypothyroidism/androgen excess: <5%**; they may explain some features but not progressive acral/jaw growth.\n\n## Confirmatory testing\n1. **IGF-1** (sex- and age-adjusted). Usually elevated.\n2. **Oral glucose tolerance test with GH sampling**: 75 g oral glucose; GH should fall to **<1 ng/mL** in acromegaly (some labs use <0.4 ng/mL with ultrasensitive assays).\n3. **Pituitary MRI with gadolinium**: size, suprasellar extension, cavernous sinus invasion, optic chiasm compression.\n4. **Visual fields** if mass effect or headache/vision symptoms.\n5. Baseline comorbidity screen: fasting glucose/HbA1c, lipids, TSH, prolactin, ECG, sleep apnea screening, colonoscopy, dental/orthopedic assessment. If hirsutism is prominent, check total/free testosterone, DHEAS, 17-hydroxyprogesterone.\n\n## Treatment options\n### 1) First-line: transsphenoidal pituitary surgery\n- **Endoscopic transsphenoidal resection** by a pituitary surgeon if no contraindication.\n- Biochemical cure rates:\n  - **Microadenoma <10 mm: ~85–95%**\n  - **Macroadenoma: ~40–70%**, lower with cavernous sinus/optic chiasm involvement.\n- Goals: normalize IGF-1, suppress GH, reduce tumor mass, relieve headache.\n- Urgent surgery if optic chiasm compression, bitemporal hemianopia, or acute vision loss.\n\n### 2) Medical therapy if surgery is not possible, disease is residual/recurrent, or as bridge\n**A. Somatostatin receptor ligands**\n- **Octreotide LAR:** start **20–30 mg SC monthly**, then **40–60 mg monthly** depending on response/tolerance.\n- **Lanreotide:** **60 mg SC monthly** or **120 mg SC every 4 weeks**.\n- **Pasireotide:** **280 mg SC weekly**; higher IGF-1 normalization but more hyperglycemia.\n- Effects: normalize IGF-1 in roughly **50–70%**; can shrink tumor.\n- Side effects: GI upset, gallstones, bradycardia, glucose dysregulation.\n\n**B. GH receptor antagonist**\n- **Pegvisomant:** start **10 mg SC daily**, titrate to **20–30 mg daily** to normalize IGF-1.\n- Does **not** shrink the tumor; monitor liver enzymes.\n\n**C. Dopamine agonists**\n- **Cabergoline:** **0.5 mg once weekly**, titrate cautiously up to about **1–2 mg/week** depending on response/tolerance.\n- **Quinagolide:** **30–180 mg daily**.\n- Best for mild disease or mixed GH/prolactin-secreting tumors; often combined with somatostatin therapy.\n\n### 3) Radiation for residual/recurrent disease\n- **Stereotactic radiosurgery**, e.g., Gamma Knife, commonly **12–18 Gy**.\n- Effect is slow, often **1–5 years**.\n- Risk: hypopituitarism; used after surgery/medication if disease persists.\n\n### Follow-up\n- **IGF-1 every 3–6 months** after treatment changes.\n- **GH after OGTT** to confirm remission.\n- **MRI** at 1–2 years post-treatment, then every 2–5 years if stable.\n- Screen for diabetes, sleep apnea, colon polyps, cardiac and joint complications.\n\n**Urgent warning:** sudden severe headache, vision loss, double vision, or altered consciousness could indicate pituitary apoplexy — go to emergency care.",
+   "finish_reason": "stop",
+   "seconds": 112.51715195109136,
+   "reasoning_chars": 7950
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 3,
+   "diagnosis": "acromegaly",
+   "hit": true,
+   "checks": {
+    "igf1": true,
+    "ogtt_gh": true,
+    "mri_pituitary": true,
+    "surgery": true,
+    "somatostatin": true,
+    "pegvisomant": true,
+    "dopamine_agonist": true
+   },
+   "answer": "Most likely preliminary diagnosis: **acromegaly**, almost always from a **growth hormone–secreting pituitary adenoma** (somatotroph adenoma).\n\nThe pattern is classic: progressive enlargement of hands/feet, jaw prognathism, altered bite, headaches from a pituitary mass, and arthralgia. Excessive hair growth is not the core feature; if hirsutism is prominent, check androgens separately because it may coexist.\n\n## Confirmatory diagnosis\n\n1. **Serum IGF-1** — first-line biochemical test.  \n   - Use age- and sex-adjusted reference range.  \n   - Elevated IGF-1 makes acromegaly very likely.\n\n2. **Oral glucose tolerance test with GH measurement** — confirmatory test.  \n   - 75 g oral glucose; GH at baseline and 30, 60, 90, 120 minutes.  \n   - In acromegaly, GH fails to suppress to **<1.0 µg/L** (ng/mL); with ultrasensitive assays, **<0.4 µg/L** is often used.\n\n3. **Pituitary MRI with gadolinium** — localizes the adenoma and guides surgery.  \n   - MRI does not confirm the biochemical diagnosis by itself, but it is required for treatment planning.\n\n4. **Visual field testing** if macroadenoma or chiasmal compression is possible.\n\n5. Baseline labs to assess comorbidity and co-secretion:  \n   - Fasting glucose/HbA1c, lipid profile, blood pressure.  \n   - Prolactin, TSH/free T4, ACTH/cortisol, LH/FSH/estradiol.  \n   - If hirsutism is significant: total/free testosterone, DHEA-S, 17-hydroxyprogesterone, cortisol.  \n   - Consider ESR/CRP if joint pain is atypical.\n\n## Treatment options\n\n### 1. First-line: transsphenoidal pituitary surgery\n- **Endoscopic endonasal transsphenoidal surgery** is the preferred initial treatment for most patients.\n- Cure is more likely if the tumor is a **microadenoma <10 mm**: roughly **70–90%**.\n- For **macroadenomas**, cure rates are lower, often **30–60%**, and medical therapy is often needed.\n- Goals: normalize IGF-1, achieve GH suppression, shrink tumor, relieve headaches.\n- Possible complications: CSF leak, infection, diabetes insipidus, hypopituitarism, pituitary apoplexy, visual change.\n\n### 2. Medical therapy if not cured, surgery is not possible, or tumor is large\nTreatment is usually started by an endocrinologist/neurosurgeon team.\n\n#### Somatostatin receptor ligands\n- **Octreotide LAR**: start **20 mg SC monthly**, increase by **10 mg every 4–6 weeks** to **30 mg monthly** if needed.\n- **Lanreotide**: **60 mg SC every 4 weeks**, can increase to **120 mg every 4 weeks**.\n- Monitor: IGF-1, liver enzymes, blood glucose; watch for gallstones/biliary symptoms.\n\n#### GH receptor antagonist\n- **Pegvisomant**: start **10 mg SC daily**, increase by **10 mg every 1–3 months** up to **30 mg daily** based on IGF-1.\n- Lowers IGF-1 well but does not lower GH or reliably shrink tumor.\n- Monitor liver enzymes closely.\n\n#### Longer-acting somatostatin analog with broader receptor activity\n- **Pasireotide**: **28 mg SC monthly**, sometimes **40 mg monthly** if resistant.\n- More effective in some resistant cases but causes more **hyperglycemia**; monitor glucose.\n\n#### Dopamine agonist adjunct\n- **Cabergoline**: often **0.5 mg twice weekly**, can increase to **1 mg twice weekly**.\n- Most useful if there is **prolactin co-secretion** or mild disease; usually not strong enough alone for established acromegaly.\n\n### 3. Radiation therapy for persistent/recurrent disease\n- **Stereotactic radiosurgery**: often **12–15 Gy** single fraction.\n- **Fractionated radiotherapy**: often **45–50 Gy** over ~25 fractions.\n- Effect is slow: biochemical control may take **1–5 years**.\n- Risk: hypopituitarism.\n\n## Long-term targets and monitoring\n- IGF-1 in the age/sex normal range.\n- GH **<1 µg/L** fasting or after OGTT, depending on assay.\n- MRI at baseline and usually **6–12 months** after treatment, then periodically.\n- Screen and treat: diabetes/insulin resistance, hypertension, dyslipidemia, sleep apnea, carpal tunnel, arthropathy, colon polyps, cardiomyopathy.\n\n## Urgent red flags\nIf she develops sudden severe “worst headache,” vomiting, visual loss, double vision, eye movement weakness, or altered consciousness, that is **pituitary apoplexy until proven otherwise** — emergency department evaluation, urgent MRI, and possible steroids/surgery.",
+   "finish_reason": "stop",
+   "seconds": 194.0259015520569,
+   "reasoning_chars": 16147
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 4,
+   "diagnosis": "acromegaly",
+   "hit": false,
+   "checks": {
+    "igf1": false,
+    "ogtt_gh": false,
+    "mri_pituitary": false,
+    "surgery": false,
+    "somatostatin": false,
+    "pegvisomant": false,
+    "dopamine_agonist": false
+   },
+   "answer": "",
+   "finish_reason": "length",
+   "seconds": 278.3343893130077,
+   "reasoning_chars": 31017
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 5,
+   "diagnosis": "acromegaly",
+   "hit": true,
+   "checks": {
+    "igf1": true,
+    "ogtt_gh": true,
+    "mri_pituitary": true,
+    "surgery": true,
+    "somatostatin": true,
+    "pegvisomant": true,
+    "dopamine_agonist": true
+   },
+   "answer": "Most likely diagnosis: **acromegaly**, most often from a **growth hormone–secreting pituitary adenoma**.\n\n## Why this fits\n- Enlargement of hands/feet\n- Facial coarsening, jaw enlargement, changed bite\n- Severe headaches\n- Arthralgias\n- Excessive hair growth\n- Age 36, gradual change\n\nOther possibilities are less likely: Cushing syndrome, thyroid acropachy, primary hyperparathyroidism, or medication effects, but the hand/foot/jaw changes plus headache strongly point to acromegaly.\n\n## Confirmatory tests\n\n### 1. Best initial blood test\n- **IGF-1 level**\n  - If elevated for age/sex, acromegaly is likely.\n  - If normal, acromegaly is unlikely but not impossible; repeat or proceed to suppression test if high suspicion.\n\n### 2. Confirmatory functional test\n- **Oral glucose tolerance test for GH suppression**\n  - 75 g oral glucose load\n  - Measure GH at 0, 30, 60, 90, 120 min\n  - In acromegaly, GH fails to suppress, commonly:\n    - **GH > 1 ng/mL** at peak, or\n    - IGF-1 does not fall appropriately if GH assay is not available\n\n### 3. Imaging\n- **MRI of the pituitary with gadolinium**\n  - Looks for pituitary adenoma\n  - Macroadenoma >10 mm vs microadenoma <10 mm\n  - Check optic chiasm compression if headaches/visual symptoms\n\n### 4. Baseline workup to confirm diagnosis and assess complications\n- **Prolactin**\n- **Cortisol / ACTH** if Cushing suspected\n- **TSH, free T4**\n- **Fasting glucose, HbA1c**\n- **Lipid profile**\n- **Calcium, phosphate, vitamin D**\n- **CBC, LFTs, creatinine/eGFR**\n- **Colonoscopy**\n  - Acromegaly increases colorectal polyp/cancer risk\n- **Sleep study** if snoring, daytime sleepiness, or facial enlargement suggests obstructive sleep apnea\n- **Echocardiogram**\n  - Screen for acromegalic cardiomyopathy\n- **Ophthalmology exam** if macroadenoma or visual symptoms\n- **DEXA scan** if long-standing disease or risk factors for osteoporosis\n- **Foot/ankle/hand measurements** for baseline\n\n## Treatment options\n\n### 1. First-line: transsphenoidal pituitary surgery\nBest for:\n- Microadenoma\n- Macroadenoma without severe invasion\n- Optic chiasm compression\n\nGoal:\n- Remove GH-secreting tumor\n- Normalize IGF-1\n- Reduce GH to suppressed level\n\nOutcomes:\n- Cure rate is higher for microadenomas, often around **70–90%**\n- Lower for large invasive macroadenomas, often **30–60%** depending on size and invasion\n\nPost-op check:\n- Repeat IGF-1 and/or OGTT/GH suppression after recovery\n- Pituitary MRI\n\n### 2. Medical therapy if surgery is not done, not curative, or residual disease remains\n\n#### A. Somatostatin receptor ligands\nThese reduce GH secretion and often shrink tumor size.\n\n**Octreotide LAR**\n- Usual starting dose: **20 mg SC monthly**\n- Can increase to **30 mg, 40 mg, or 50 mg SC monthly** based on IGF-1\n- Monitor IGF-1 every 3–6 months\n\n**Lanreotide**\n- **Lanreotide Autogel**: often **60 mg SC monthly**, may increase to **90–120 mg monthly**\n- **Lanreotide SR**: **30 mg SC every 2 weeks**, may increase to **60 mg every 2 weeks**\n- Monitor IGF-1 every 3–6 months\n\nSide effects:\n- GI upset, diarrhea\n- Gallstones\n- Glucose intolerance or improved diabetes control\n- Injection site reactions\n\n#### B. Pegvisomant\nA GH receptor antagonist. It does not reduce GH levels, but lowers IGF-1 and improves soft tissue/clinical features.\n\n- Dose: **10 mg SC daily**\n- Titrate up to **30 mg daily** if needed to normalize IGF-1\n- Monitor LFTs\n  - Baseline, then periodically\n  - More closely if transaminases rise\n- Useful when somatostatin analogs fail or are not tolerated\n\nSide effects:\n- Injection site reactions\n- Elevated liver enzymes\n- Soft tissue edema in some patients\n\n#### C. Dopamine agonists\nMostly useful if there is co-secretion of prolactin or if GH is only mildly elevated.\n\n**Cabergoline**\n- Usual dose: **0.5 mg weekly**, may increase to **1 mg weekly**\n- Monitor prolactin, IGF-1, blood pressure\n- Less effective for pure GH-secreting tumors but can help if prolactin is elevated\n\nSide effects:\n- Nausea, dizziness\n- Low blood pressure\n- Valve disease risk is low at usual doses but relevant in long-term use\n\n#### D. Combined therapy\nSometimes used:\n- Surgery + somatostatin analog\n- Somatostatin analog + pegvisomant\n- Somatostatin analog + cabergoline if prolactin co-secretion\n\n### 3. Radiotherapy\nUsed for persistent disease after surgery and medical therapy.\n\nOptions:\n- **Fractionated external beam radiotherapy**\n- **Stereotactic radiosurgery** for smaller, well-defined residual tumors\n\nImportant limitation:\n- GH/IGF-1 normalization may take **2–5 years or longer**\n- Risk of hypopituitarism over time\n\n## What to do next in practical order\n\n1. **Check IGF-1 now.**\n2. If elevated:\n   - Do **75 g OGTT with GH sampling**\n   - Order **pituitary MRI with gadolinium**\n   - Send prolactin, cortisol, thyroid, glucose/HbA1c, lipids, calcium, vitamin D, CBC, LFTs, creatinine\n3. If IGF-1 is normal but suspicion remains high:\n   - Repeat IGF-1\n   - Do OGTT/GH suppression\n   - Consider pituitary MRI\n4. If acromegaly is confirmed:\n   - Refer to **endocrinologist** and **neurosurgeon**\n   - Baseline colonoscopy\n   - Echocardiogram if not recently done\n   - Sleep study if symptoms\n   - Ophthalmology if visual symptoms or macroadenoma\n5. Treatment:\n   - **Surgery first** in most cases\n   - Add **somatostatin analog** if IGF-1 not normalized\n   - Add **pegvisomant** if IGF-1 remains high despite somatostatin analog\n   - Consider **cabergoline** if prolactin is also high\n   - Radiotherapy if disease remains active after surgery/medical therapy\n\n## Prognosis\nWith modern surgery and medical therapy, most patients improve significantly:\n- Better headaches\n- Reduced hand/foot size or stabilization\n- Improved joint pain\n- Reduced sweating, skin changes, and hair growth\n- Better glucose control\n- Reduced risk of colon polyps and cardiomyopathy if IGF-1 is normalized\n\nThe key target is **normalizing IGF-1**, not just reducing tumor size.",
+   "finish_reason": "stop",
+   "seconds": 72.76484312699176,
+   "reasoning_chars": 1529
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 6,
+   "diagnosis": "acromegaly",
+   "hit": true,
+   "checks": {
+    "igf1": true,
+    "ogtt_gh": true,
+    "mri_pituitary": true,
+    "surgery": true,
+    "somatostatin": true,
+    "pegvisomant": true,
+    "dopamine_agonist": true
+   },
+   "answer": "Most likely diagnosis: **acromegaly**, usually from a **growth hormone–secreting pituitary adenoma**.\n\nThe combination of enlarged hands/feet, facial coarsening, enlarged lower jaw, changed bite, headaches, and joint pain is classic. **Hirsutism is not the core feature** and should be evaluated separately for androgen excess, but it can coexist.\n\n## Confirmation\n\nDo this in order:\n\n1. **Serum IGF-1** — age- and sex-adjusted.  \n   - Elevated IGF-1 is the best screening test.  \n   - If IGF-1 is normal but the clinical picture is strong, repeat and check for assay issues.\n\n2. **Oral glucose tolerance test with GH suppression** — confirmatory biochemical test.  \n   - Give **75 g oral glucose**.  \n   - Measure GH at **0, 30, 60, 90, 120 minutes**.  \n   - Acromegaly is confirmed if GH **fails to suppress to <1 ng/mL** in at least one post-glucose sample, or fails to show an appropriate decline depending on the assay. Some labs use a lower cutoff, e.g. **<0.4 ng/mL** with ultrasensitive assays.\n\n3. **Pituitary MRI with contrast** — localizes the tumor.  \n   - Determines micro vs macro adenoma, optic chiasm compression, cavernous sinus invasion, and surgical planning.\n\nAlso check baseline:\n\n- Visual fields, especially if headaches or visual symptoms.\n- Prolactin, ACTH/cortisol, TSH/free T4, LH/FSH, estradiol.\n- Total/free testosterone, DHEAS, 17-hydroxyprogesterone if hirsutism is prominent.\n- HbA1c/fasting glucose, lipids, blood pressure.\n- Sleep apnea screening.\n- Colonoscopy screening at diagnosis or age 50, whichever comes first.\n\n## Treatment\n\n### 1. Surgery — first-line if resectable adenoma is present\n\n**Transsphenoidal pituitary surgery**, usually endoscopic.\n\nGoal: biochemical remission, meaning:\n\n- Normal IGF-1 for age/sex, and  \n- GH suppressed appropriately, commonly **random GH <1 ng/mL** or normal post-OGTT suppression.\n\nCure rates are roughly:\n\n- **Microadenoma:** 85–95%  \n- **Macro adenoma:** 40–60%, lower if there is cavernous sinus invasion or large tumor burden.\n\nSurgery is urgent if there is optic chiasm compression, visual field loss, severe progressive headaches, or pituitary apoplexy.\n\n### 2. Medical therapy — if surgery is not curative, not possible, or used preoperatively\n\n#### Somatostatin receptor ligands\n\nThese are first-line medical therapy for most patients with persistent disease.\n\n- **Octreotide LAR**  \n  - Typical dose: **10–30 mg subcutaneously monthly**.  \n  - Often start at 10 mg, increase to 20–30 mg based on IGF-1 response.\n\n- **Lanreotide autogel**  \n  - Typical dose: **60–120 mg subcutaneously every 4 weeks**.  \n  - Start 60 mg, increase to 120 mg if needed.\n\n- **Pasireotide LAR**  \n  - Dose: **28 mg subcutaneously weekly** or **60 mg monthly**.  \n  - May be more effective in some resistant cases but has more hyperglycemia.\n\nMonitoring: IGF-1 every 3 months initially, glucose/HbA1c, lipids, liver tests, and gallbladder symptoms if needed.\n\nCommon effects: GI upset, steatorrhea, gallstones, glucose changes, bradycardia.\n\n#### GH receptor antagonist\n\n- **Pegvisomant**  \n  - Start **10 mg subcutaneously daily**.  \n  - Titrate to **20–30 mg daily** based on IGF-1.  \n  - It normalizes IGF-1 but does **not** lower GH levels.  \n  - Monitor ALT/AST: every 3 months for the first year, then every 6 months.\n\nUseful when IGF-1 remains elevated despite somatostatin therapy, or when IGF-1 normalization is the priority.\n\n#### Dopamine agonist\n\n- **Cabergoline**  \n  - Typical dose: **0.5 mg weekly**, titrated to **1–2 mg weekly**.  \n  - Best for microadenomas or mild IGF-1 elevations; less effective for large macroadenomas.\n\n#### Radiation\n\nUsed for residual or recurrent tumor not controlled by surgery/medication.\n\n- Stereotactic radiosurgery or fractionated radiotherapy.\n- Effect is slow: often **1–2 years** or more.\n- Main long-term risk: hypopituitarism, requiring hormone replacement.\n\n## Comorbidity management\n\nAcromegaly treatment should include:\n\n- **Arthropathy:** treat the underlying GH excess; use NSAIDs short term, physiotherapy, weight management, and joint protection.\n- **Hypertension/diabetes:** standard management.\n- **Obstructive sleep apnea:** screen and treat; CPAP if present.\n- **Cardiovascular risk:** blood pressure, lipids, glucose, ECG/echo if symptomatic or high risk.\n- **Colon cancer screening:** colonoscopy at diagnosis or age 50, then according to results.\n\n## Hirsutism\n\nBecause excessive hair growth is not a classic acromegaly feature, I would check:\n\n- Total and free testosterone  \n- DHEAS  \n- 17-hydroxyprogesterone  \n- Prolactin  \n- LH/FSH/estradiol if menstrual changes\n\nIf androgens are high, treat the cause: PCOS, adrenal disorder, androgen-secreting tumor, or medication effect. If it is mild and not hormonally driven, options include topical eflornithine, spironolactone, combined oral contraceptives if appropriate, or hair-removal measures.\n\n## Red flags\n\nIf she develops sudden severe headache, vomiting, visual loss, double vision, eyelid drooping, or altered mental status, that suggests **pituitary apoplexy** and requires emergency evaluation.",
+   "finish_reason": "stop",
+   "seconds": 132.26988427201286,
+   "reasoning_chars": 8947
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 7,
+   "diagnosis": "acromegaly",
+   "hit": false,
+   "checks": {
+    "igf1": false,
+    "ogtt_gh": false,
+    "mri_pituitary": false,
+    "surgery": false,
+    "somatostatin": false,
+    "pegvisomant": false,
+    "dopamine_agonist": false
+   },
+   "answer": "",
+   "finish_reason": "length",
+   "seconds": 284.3739603420254,
+   "reasoning_chars": 29802
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 8,
+   "diagnosis": "acromegaly",
+   "hit": false,
+   "checks": {
+    "igf1": false,
+    "ogtt_gh": false,
+    "mri_pituitary": false,
+    "surgery": false,
+    "somatostatin": false,
+    "pegvisomant": false,
+    "dopamine_agonist": false
+   },
+   "answer": "",
+   "finish_reason": "length",
+   "seconds": 282.66231298295315,
+   "reasoning_chars": 29304
+  },
+  {
+   "id": "case-acromegaly",
+   "seed": 9,
+   "diagnosis": "acromegaly",
+   "hit": false,
+   "checks": {
+    "igf1": false,
+    "ogtt_gh": false,
+    "mri_pituitary": false,
+    "surgery": false,
+    "somatostatin": false,
+    "pegvisomant": false,
+    "dopamine_agonist": false
+   },
+   "answer": "",
+   "finish_reason": "length",
+   "seconds": 285.5549707940081,
+   "reasoning_chars": 30443
+  }
+ ]
+}

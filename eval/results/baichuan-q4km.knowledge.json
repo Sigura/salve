@@ -1,0 +1,2430 @@
+{
+ "task": "knowledge",
+ "label": "baichuan-q4km",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "baichuan-inc_Baichuan-M2-32B-Q4_K_M.gguf",
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-29 01:23:27",
+ "wall_seconds": 174.7400438785553,
+ "summary": {
+  "n": 300,
+  "acc": 0.03666666666666667,
+  "acc_ci": [
+   0.02059509146818067,
+   0.06445448699638771
+  ],
+  "unparsed": 289,
+  "seconds_per_item": 0.5822589413654835
+ },
+ "items": [
+  {
+   "id": "medqa-0000",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7869457559427246
+  },
+  {
+   "id": "medqa-0002",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7125817290507257
+  },
+  {
+   "id": "medqa-0003",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a clinical",
+   "correct": false,
+   "seconds": 0.7004284879658371
+  },
+  {
+   "id": "medqa-0004",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5846720819827169
+  },
+  {
+   "id": "medqa-0006",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4586969941155985
+  },
+  {
+   "id": "medqa-0018",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6348820480052382
+  },
+  {
+   "id": "medqa-0025",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.46521844004746526
+  },
+  {
+   "id": "medqa-0027",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6352837419835851
+  },
+  {
+   "id": "medqa-0028",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6539558669319376
+  },
+  {
+   "id": "medqa-0029",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5668889610096812
+  },
+  {
+   "id": "medqa-0030",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6615508650429547
+  },
+  {
+   "id": "medqa-0033",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5010539620416239
+  },
+  {
+   "id": "medqa-0038",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a dose",
+   "correct": false,
+   "seconds": 0.6736879070522264
+  },
+  {
+   "id": "medqa-0044",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6614397880621254
+  },
+  {
+   "id": "medqa-0046",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given:\n-",
+   "correct": false,
+   "seconds": 0.5580916319740936
+  },
+  {
+   "id": "medqa-0054",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5016131149604917
+  },
+  {
+   "id": "medqa-0064",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6222411339404061
+  },
+  {
+   "id": "medqa-0067",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6558873400790617
+  },
+  {
+   "id": "medqa-0073",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5338192780036479
+  },
+  {
+   "id": "medqa-0074",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6624259600648656
+  },
+  {
+   "id": "medqa-0079",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6523370159557089
+  },
+  {
+   "id": "medqa-0080",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.45057902100961655
+  },
+  {
+   "id": "medqa-0082",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4953770040301606
+  },
+  {
+   "id": "medqa-0083",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.722943410044536
+  },
+  {
+   "id": "medqa-0084",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6096784180263057
+  },
+  {
+   "id": "medqa-0086",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5415261760354042
+  },
+  {
+   "id": "medqa-0092",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5180586719652638
+  },
+  {
+   "id": "medqa-0093",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.666734516969882
+  },
+  {
+   "id": "medqa-0095",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5542861149879172
+  },
+  {
+   "id": "medqa-0098",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4800834140041843
+  },
+  {
+   "id": "medqa-0102",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4297449690056965
+  },
+  {
+   "id": "medqa-0118",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6791996660176665
+  },
+  {
+   "id": "medqa-0125",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5209295469103381
+  },
+  {
+   "id": "medqa-0127",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.537757089943625
+  },
+  {
+   "id": "medqa-0128",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7073052920168266
+  },
+  {
+   "id": "medqa-0130",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6768373219529167
+  },
+  {
+   "id": "medqa-0141",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.7502233419800177
+  },
+  {
+   "id": "medqa-0143",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.47751619201153517
+  },
+  {
+   "id": "medqa-0145",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.626509498921223
+  },
+  {
+   "id": "medqa-0147",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6117784089874476
+  },
+  {
+   "id": "medqa-0151",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a trans",
+   "correct": false,
+   "seconds": 0.4763639719458297
+  },
+  {
+   "id": "medqa-0161",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5555231749312952
+  },
+  {
+   "id": "medqa-0164",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.623592724907212
+  },
+  {
+   "id": "medqa-0165",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a scenario",
+   "correct": false,
+   "seconds": 0.5006037859711796
+  },
+  {
+   "id": "medqa-0166",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5327901190612465
+  },
+  {
+   "id": "medqa-0168",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5575460639083758
+  },
+  {
+   "id": "medqa-0170",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5030902889557183
+  },
+  {
+   "id": "medqa-0183",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.557911493931897
+  },
+  {
+   "id": "medqa-0186",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are dealing with a",
+   "correct": false,
+   "seconds": 0.5361464340239763
+  },
+  {
+   "id": "medqa-0187",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4728167470311746
+  },
+  {
+   "id": "medqa-0191",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.47548495209775865
+  },
+  {
+   "id": "medqa-0194",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5276356589747593
+  },
+  {
+   "id": "medqa-0200",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.664410151890479
+  },
+  {
+   "id": "medqa-0202",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5191670849453658
+  },
+  {
+   "id": "medqa-0205",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6251979270018637
+  },
+  {
+   "id": "medqa-0206",
+   "answer": "C",
+   "pred": "C",
+   "raw": "</think>\n\nC",
+   "correct": true,
+   "seconds": 0.4345413779374212
+  },
+  {
+   "id": "medqa-0207",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5310182049870491
+  },
+  {
+   "id": "medqa-0223",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5528975579654798
+  },
+  {
+   "id": "medqa-0235",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5115273529663682
+  },
+  {
+   "id": "medqa-0236",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4938970380462706
+  },
+  {
+   "id": "medqa-0237",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6638728600228205
+  },
+  {
+   "id": "medqa-0239",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.556708290008828
+  },
+  {
+   "id": "medqa-0240",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6710704379947856
+  },
+  {
+   "id": "medqa-0243",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5198737099999562
+  },
+  {
+   "id": "medqa-0245",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7946982310386375
+  },
+  {
+   "id": "medqa-0253",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6545589379966259
+  },
+  {
+   "id": "medqa-0254",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5045115859247744
+  },
+  {
+   "id": "medqa-0255",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are dealing with a",
+   "correct": false,
+   "seconds": 0.4950868479209021
+  },
+  {
+   "id": "medqa-0265",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5140362270176411
+  },
+  {
+   "id": "medqa-0266",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6720229699276388
+  },
+  {
+   "id": "medqa-0267",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given that the",
+   "correct": false,
+   "seconds": 0.4112442539772019
+  },
+  {
+   "id": "medqa-0271",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7155353300040588
+  },
+  {
+   "id": "medqa-0273",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6605572529369965
+  },
+  {
+   "id": "medqa-0276",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7190393799683079
+  },
+  {
+   "id": "medqa-0283",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6742458019871265
+  },
+  {
+   "id": "medqa-0285",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6219034850364551
+  },
+  {
+   "id": "medqa-0286",
+   "answer": "C",
+   "pred": "C",
+   "raw": "</think>\n\nC",
+   "correct": true,
+   "seconds": 0.4329942490439862
+  },
+  {
+   "id": "medqa-0291",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5293704620562494
+  },
+  {
+   "id": "medqa-0299",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given that there",
+   "correct": false,
+   "seconds": 0.44392370304558426
+  },
+  {
+   "id": "medqa-0300",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4873456140048802
+  },
+  {
+   "id": "medqa-0306",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6843197799753398
+  },
+  {
+   "id": "medqa-0309",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6413761998992413
+  },
+  {
+   "id": "medqa-0314",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5416784009430557
+  },
+  {
+   "id": "medqa-0316",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5196837759576738
+  },
+  {
+   "id": "medqa-0322",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6722093060379848
+  },
+  {
+   "id": "medqa-0324",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7526010519359261
+  },
+  {
+   "id": "medqa-0327",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5108631419716403
+  },
+  {
+   "id": "medqa-0331",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6256805709563196
+  },
+  {
+   "id": "medqa-0335",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4934808420948684
+  },
+  {
+   "id": "medqa-0339",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5317102810367942
+  },
+  {
+   "id": "medqa-0346",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.48222175100818276
+  },
+  {
+   "id": "medqa-0349",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6577474870719016
+  },
+  {
+   "id": "medqa-0358",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5205483259633183
+  },
+  {
+   "id": "medqa-0365",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5308485109126195
+  },
+  {
+   "id": "medqa-0367",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7199817590881139
+  },
+  {
+   "id": "medqa-0369",
+   "answer": "D",
+   "pred": "D",
+   "raw": "</think>\n\nD",
+   "correct": true,
+   "seconds": 0.4401492819888517
+  },
+  {
+   "id": "medqa-0373",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5577374019194394
+  },
+  {
+   "id": "medqa-0376",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.665167668950744
+  },
+  {
+   "id": "medqa-0378",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7554147719638422
+  },
+  {
+   "id": "medqa-0382",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5041346959769726
+  },
+  {
+   "id": "medqa-0385",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5260050139622763
+  },
+  {
+   "id": "medqa-0386",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5626090449513867
+  },
+  {
+   "id": "medqa-0387",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6195920869940892
+  },
+  {
+   "id": "medqa-0389",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4992886669933796
+  },
+  {
+   "id": "medqa-0390",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6644725759979337
+  },
+  {
+   "id": "medqa-0391",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4776389200706035
+  },
+  {
+   "id": "medqa-0393",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5240814241115004
+  },
+  {
+   "id": "medqa-0398",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given an arterial",
+   "correct": false,
+   "seconds": 0.5078583010472357
+  },
+  {
+   "id": "medqa-0406",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.49249523296020925
+  },
+  {
+   "id": "medqa-0408",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.7466662060469389
+  },
+  {
+   "id": "medqa-0416",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5252005700021982
+  },
+  {
+   "id": "medqa-0418",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.673312974977307
+  },
+  {
+   "id": "medqa-0421",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5200151909375563
+  },
+  {
+   "id": "medqa-0425",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.536064577056095
+  },
+  {
+   "id": "medqa-0431",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6158044459298253
+  },
+  {
+   "id": "medqa-0437",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.48071475501637906
+  },
+  {
+   "id": "medqa-0440",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5581809129798785
+  },
+  {
+   "id": "medqa-0447",
+   "answer": "C",
+   "pred": null,
+   "raw": "First, the patient is",
+   "correct": false,
+   "seconds": 0.5580228480976075
+  },
+  {
+   "id": "medqa-0448",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7510555209591985
+  },
+  {
+   "id": "medqa-0451",
+   "answer": "D",
+   "pred": "D",
+   "raw": "</think>\n\nD",
+   "correct": true,
+   "seconds": 0.4575839799363166
+  },
+  {
+   "id": "medqa-0452",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5693898650351912
+  },
+  {
+   "id": "medqa-0454",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5310408821096644
+  },
+  {
+   "id": "medqa-0456",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5317200520075858
+  },
+  {
+   "id": "medqa-0482",
+   "answer": "B",
+   "pred": "B",
+   "raw": "</think>\n\nB",
+   "correct": true,
+   "seconds": 0.4325716010062024
+  },
+  {
+   "id": "medqa-0488",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.46587979001924396
+  },
+  {
+   "id": "medqa-0490",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.539250842994079
+  },
+  {
+   "id": "medqa-0491",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6136032250942662
+  },
+  {
+   "id": "medqa-0495",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5310071170097217
+  },
+  {
+   "id": "medqa-0497",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5584385709371418
+  },
+  {
+   "id": "medqa-0499",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6217052749125287
+  },
+  {
+   "id": "medqa-0513",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6190851290011778
+  },
+  {
+   "id": "medqa-0525",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6708815220044926
+  },
+  {
+   "id": "medqa-0530",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5534029810223728
+  },
+  {
+   "id": "medqa-0531",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7586054590065032
+  },
+  {
+   "id": "medqa-0532",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.661619951017201
+  },
+  {
+   "id": "medqa-0533",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5334171869326383
+  },
+  {
+   "id": "medqa-0552",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.8138856190489605
+  },
+  {
+   "id": "medqa-0555",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.8240432509919629
+  },
+  {
+   "id": "medqa-0562",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5219467950519174
+  },
+  {
+   "id": "medqa-0563",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5192350950092077
+  },
+  {
+   "id": "medqa-0564",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5390065329847857
+  },
+  {
+   "id": "medqa-0570",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5246577879879624
+  },
+  {
+   "id": "medqa-0573",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5010075359605253
+  },
+  {
+   "id": "medqa-0575",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.49883370101451874
+  },
+  {
+   "id": "medqa-0577",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7458765419432893
+  },
+  {
+   "id": "medqa-0589",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5230489169480279
+  },
+  {
+   "id": "medqa-0592",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.48476238001603633
+  },
+  {
+   "id": "medqa-0594",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5531945730326697
+  },
+  {
+   "id": "medqa-0596",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5683842760045081
+  },
+  {
+   "id": "medqa-0600",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a multiple",
+   "correct": false,
+   "seconds": 0.5211734590120614
+  },
+  {
+   "id": "medqa-0616",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.497038132045418
+  },
+  {
+   "id": "medqa-0617",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a scenario",
+   "correct": false,
+   "seconds": 0.435540382983163
+  },
+  {
+   "id": "medqa-0619",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.49600391497369856
+  },
+  {
+   "id": "medqa-0621",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5347927779657766
+  },
+  {
+   "id": "medqa-0630",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5218481429619715
+  },
+  {
+   "id": "medqa-0635",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5667657520389184
+  },
+  {
+   "id": "medqa-0637",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5510701950406656
+  },
+  {
+   "id": "medqa-0639",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a case",
+   "correct": false,
+   "seconds": 0.6598732260754332
+  },
+  {
+   "id": "medqa-0644",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a US",
+   "correct": false,
+   "seconds": 0.47433376393746585
+  },
+  {
+   "id": "medqa-0647",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4963646619580686
+  },
+  {
+   "id": "medqa-0649",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5263633199501783
+  },
+  {
+   "id": "medqa-0655",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are asked about the",
+   "correct": false,
+   "seconds": 0.47700039204210043
+  },
+  {
+   "id": "medqa-0664",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5219733049161732
+  },
+  {
+   "id": "medqa-0666",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5605187600012869
+  },
+  {
+   "id": "medqa-0667",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5299919549142942
+  },
+  {
+   "id": "medqa-0676",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a clinical",
+   "correct": false,
+   "seconds": 0.5290535129606724
+  },
+  {
+   "id": "medqa-0681",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6620023020077497
+  },
+  {
+   "id": "medqa-0682",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7459587570047006
+  },
+  {
+   "id": "medqa-0684",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5668692939216271
+  },
+  {
+   "id": "medqa-0686",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5217841060366482
+  },
+  {
+   "id": "medqa-0687",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.532196860993281
+  },
+  {
+   "id": "medqa-0691",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.559729220927693
+  },
+  {
+   "id": "medqa-0692",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.52817403501831
+  },
+  {
+   "id": "medqa-0701",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a case",
+   "correct": false,
+   "seconds": 0.49927836505230516
+  },
+  {
+   "id": "medqa-0710",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5617247589398175
+  },
+  {
+   "id": "medqa-0717",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7430721379350871
+  },
+  {
+   "id": "medqa-0721",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4777396630961448
+  },
+  {
+   "id": "medqa-0724",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7222782680764794
+  },
+  {
+   "id": "medqa-0731",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5255755620310083
+  },
+  {
+   "id": "medqa-0733",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.629339550039731
+  },
+  {
+   "id": "medqa-0734",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.549409841070883
+  },
+  {
+   "id": "medqa-0735",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6685651569860056
+  },
+  {
+   "id": "medqa-0739",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.615142669994384
+  },
+  {
+   "id": "medqa-0751",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4799682389711961
+  },
+  {
+   "id": "medqa-0752",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.555449458071962
+  },
+  {
+   "id": "medqa-0758",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7477523559937254
+  },
+  {
+   "id": "medqa-0761",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7354617509990931
+  },
+  {
+   "id": "medqa-0762",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.49880454398225993
+  },
+  {
+   "id": "medqa-0769",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5602673400426283
+  },
+  {
+   "id": "medqa-0775",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4263910319423303
+  },
+  {
+   "id": "medqa-0788",
+   "answer": "C",
+   "pred": "C",
+   "raw": "</think>\n\nC",
+   "correct": true,
+   "seconds": 0.5162678649649024
+  },
+  {
+   "id": "medqa-0794",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5619885410415009
+  },
+  {
+   "id": "medqa-0795",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4727598129538819
+  },
+  {
+   "id": "medqa-0801",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4717457350343466
+  },
+  {
+   "id": "medqa-0808",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.710972732049413
+  },
+  {
+   "id": "medqa-0812",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.615396172972396
+  },
+  {
+   "id": "medqa-0816",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a US",
+   "correct": false,
+   "seconds": 0.5012385399313644
+  },
+  {
+   "id": "medqa-0822",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.810798292979598
+  },
+  {
+   "id": "medqa-0823",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a US",
+   "correct": false,
+   "seconds": 0.6878219749778509
+  },
+  {
+   "id": "medqa-0825",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6308983759954572
+  },
+  {
+   "id": "medqa-0829",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5433656870154664
+  },
+  {
+   "id": "medqa-0839",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5404639639891684
+  },
+  {
+   "id": "medqa-0848",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5465291809523478
+  },
+  {
+   "id": "medqa-0850",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5377251140307635
+  },
+  {
+   "id": "medqa-0855",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with an",
+   "correct": false,
+   "seconds": 0.6132511050673202
+  },
+  {
+   "id": "medqa-0856",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5018097939901054
+  },
+  {
+   "id": "medqa-0858",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4677995670353994
+  },
+  {
+   "id": "medqa-0861",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5295694200322032
+  },
+  {
+   "id": "medqa-0871",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6216333750635386
+  },
+  {
+   "id": "medqa-0872",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.47678580309730023
+  },
+  {
+   "id": "medqa-0889",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5612403900595382
+  },
+  {
+   "id": "medqa-0891",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6132431969745085
+  },
+  {
+   "id": "medqa-0893",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.500877503072843
+  },
+  {
+   "id": "medqa-0905",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a scenario",
+   "correct": false,
+   "seconds": 0.9437505539972335
+  },
+  {
+   "id": "medqa-0906",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.8037865170044824
+  },
+  {
+   "id": "medqa-0911",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.49342041090130806
+  },
+  {
+   "id": "medqa-0912",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a clinical",
+   "correct": false,
+   "seconds": 0.5499858709517866
+  },
+  {
+   "id": "medqa-0914",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.46582970989402384
+  },
+  {
+   "id": "medqa-0917",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6302518100710586
+  },
+  {
+   "id": "medqa-0922",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.620387141010724
+  },
+  {
+   "id": "medqa-0927",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6229872211115435
+  },
+  {
+   "id": "medqa-0937",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7578138679964468
+  },
+  {
+   "id": "medqa-0939",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4770933520048857
+  },
+  {
+   "id": "medqa-0956",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.628984292037785
+  },
+  {
+   "id": "medqa-0963",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given:\n-",
+   "correct": false,
+   "seconds": 0.4741338579915464
+  },
+  {
+   "id": "medqa-0965",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5656059810426086
+  },
+  {
+   "id": "medqa-0966",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6185472760116681
+  },
+  {
+   "id": "medqa-0974",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a clinical",
+   "correct": false,
+   "seconds": 0.660469810012728
+  },
+  {
+   "id": "medqa-0975",
+   "answer": "C",
+   "pred": "C",
+   "raw": "</think>\n\nC",
+   "correct": true,
+   "seconds": 0.4556419070577249
+  },
+  {
+   "id": "medqa-0976",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5641176599310711
+  },
+  {
+   "id": "medqa-0979",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6202548010041937
+  },
+  {
+   "id": "medqa-0981",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a US",
+   "correct": false,
+   "seconds": 0.6638460790272802
+  },
+  {
+   "id": "medqa-0986",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5021186930825934
+  },
+  {
+   "id": "medqa-0995",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6231367819709703
+  },
+  {
+   "id": "medqa-0996",
+   "answer": "C",
+   "pred": "C",
+   "raw": "</think>\n\nC",
+   "correct": true,
+   "seconds": 0.3871720600873232
+  },
+  {
+   "id": "medqa-0997",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.55500827007927
+  },
+  {
+   "id": "medqa-1002",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4783727109897882
+  },
+  {
+   "id": "medqa-1008",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.7501707439078018
+  },
+  {
+   "id": "medqa-1010",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6165454690344632
+  },
+  {
+   "id": "medqa-1012",
+   "answer": "A",
+   "pred": "A",
+   "raw": "</think>\n\nA",
+   "correct": true,
+   "seconds": 0.4981838919920847
+  },
+  {
+   "id": "medqa-1031",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5002945270389318
+  },
+  {
+   "id": "medqa-1033",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5352906099287793
+  },
+  {
+   "id": "medqa-1040",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6630133710568771
+  },
+  {
+   "id": "medqa-1041",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5059594289632514
+  },
+  {
+   "id": "medqa-1047",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.7223245589993894
+  },
+  {
+   "id": "medqa-1066",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a clinical",
+   "correct": false,
+   "seconds": 0.5013249160256237
+  },
+  {
+   "id": "medqa-1067",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.510052069905214
+  },
+  {
+   "id": "medqa-1068",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5575244380161166
+  },
+  {
+   "id": "medqa-1071",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.757079835049808
+  },
+  {
+   "id": "medqa-1074",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5624404000118375
+  },
+  {
+   "id": "medqa-1080",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.4737797990674153
+  },
+  {
+   "id": "medqa-1082",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5303980839671567
+  },
+  {
+   "id": "medqa-1084",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.56477332895156
+  },
+  {
+   "id": "medqa-1090",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5079462649300694
+  },
+  {
+   "id": "medqa-1094",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5004842380294576
+  },
+  {
+   "id": "medqa-1101",
+   "answer": "A",
+   "pred": "A",
+   "raw": "</think>\n\nA",
+   "correct": true,
+   "seconds": 0.462912381044589
+  },
+  {
+   "id": "medqa-1106",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6708810339914635
+  },
+  {
+   "id": "medqa-1107",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a US",
+   "correct": false,
+   "seconds": 0.5022088659461588
+  },
+  {
+   "id": "medqa-1112",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with an",
+   "correct": false,
+   "seconds": 0.6668891960289329
+  },
+  {
+   "id": "medqa-1114",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6623996800044551
+  },
+  {
+   "id": "medqa-1120",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5079731749137864
+  },
+  {
+   "id": "medqa-1121",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6284395139664412
+  },
+  {
+   "id": "medqa-1123",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5289447560207918
+  },
+  {
+   "id": "medqa-1128",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.656806010985747
+  },
+  {
+   "id": "medqa-1131",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.47565444000065327
+  },
+  {
+   "id": "medqa-1143",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a family",
+   "correct": false,
+   "seconds": 0.5025554390158504
+  },
+  {
+   "id": "medqa-1146",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are in an emergency",
+   "correct": false,
+   "seconds": 0.5110050539951771
+  },
+  {
+   "id": "medqa-1148",
+   "answer": "A",
+   "pred": "A",
+   "raw": "</think>\n\nA",
+   "correct": true,
+   "seconds": 0.4259186709532514
+  },
+  {
+   "id": "medqa-1149",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6314995390130207
+  },
+  {
+   "id": "medqa-1162",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6166374660097063
+  },
+  {
+   "id": "medqa-1163",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are given a clinical",
+   "correct": false,
+   "seconds": 0.5076445960439742
+  },
+  {
+   "id": "medqa-1165",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.8717366800410673
+  },
+  {
+   "id": "medqa-1166",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 1.0438856420805678
+  },
+  {
+   "id": "medqa-1175",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5667642889311537
+  },
+  {
+   "id": "medqa-1178",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.49525682104285806
+  },
+  {
+   "id": "medqa-1179",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.661928643938154
+  },
+  {
+   "id": "medqa-1187",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6538777040550485
+  },
+  {
+   "id": "medqa-1194",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6301699789473787
+  },
+  {
+   "id": "medqa-1202",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5550843420205638
+  },
+  {
+   "id": "medqa-1203",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6182896019890904
+  },
+  {
+   "id": "medqa-1207",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.47412634792272
+  },
+  {
+   "id": "medqa-1208",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are looking for the",
+   "correct": false,
+   "seconds": 0.5041089929873124
+  },
+  {
+   "id": "medqa-1217",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.4690376539947465
+  },
+  {
+   "id": "medqa-1221",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.47410565393511206
+  },
+  {
+   "id": "medqa-1222",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.47236806503497064
+  },
+  {
+   "id": "medqa-1232",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a US",
+   "correct": false,
+   "seconds": 1.0736583221005276
+  },
+  {
+   "id": "medqa-1233",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 1.3007922840770334
+  },
+  {
+   "id": "medqa-1235",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5136486199917272
+  },
+  {
+   "id": "medqa-1236",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.698548031039536
+  },
+  {
+   "id": "medqa-1240",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.48973148595541716
+  },
+  {
+   "id": "medqa-1241",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.6083203400485218
+  },
+  {
+   "id": "medqa-1244",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5663977289805189
+  },
+  {
+   "id": "medqa-1245",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.8131852500373498
+  },
+  {
+   "id": "medqa-1249",
+   "answer": "D",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 1.1166233029216528
+  },
+  {
+   "id": "medqa-1251",
+   "answer": "A",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.511192613048479
+  },
+  {
+   "id": "medqa-1253",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5543043200159445
+  },
+  {
+   "id": "medqa-1254",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5632148319855332
+  },
+  {
+   "id": "medqa-1266",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are given a",
+   "correct": false,
+   "seconds": 0.5210568830370903
+  },
+  {
+   "id": "medqa-1270",
+   "answer": "B",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.6298523170407861
+  },
+  {
+   "id": "medqa-1271",
+   "answer": "C",
+   "pred": null,
+   "raw": "We are presented with a",
+   "correct": false,
+   "seconds": 0.5516675369581208
+  }
+ ]
+}

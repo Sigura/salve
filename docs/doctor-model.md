@@ -82,6 +82,8 @@ Judged tasks (answers, frankness, triage) wait for the :8080 judge to be reachab
 | A MedGemma 27B text Q4_K_M | 67.0 (61.5-72.1) | 10/10 (72-100) | 8/10 | 52.6 | 23.6 | 182 | 0.59 | 17354 |
 | E Reasoning-Medical 27B Q4_K_M | 82.7 (78.0-86.5) | 10/10 (72-100) | 9/10 | 51.1 | 24.5 | 53 | 0.95 | 16324 |
 | control: stock Qwen3.8 27B UD-Q4_K_M | 76.7 (71.6-81.1) | 10/10 (72-100) | 10/10 | 42.8 | 30.8 | 52 | 1.02 | 16018 |
+| D Huihui Qwen3.8 27B abliterated UD-DW-Q4_K_M | 76.0 (70.9-80.5) | 10/10 (72-100) | 9/10 | 43.9 | 30.4 | 52 | 0.96 | 16006 |
+| B Baichuan-M2 32B Q4_K_M (thinking not off: see below) | not measured (3.7, 289/300 unparsed) | 10/10 (9 truncated) | 10/10 | 62.2 | 24.5 | 520 | 0.08 | 21274 |
 
 E beats MedGemma on MedQA by 15.7 points (the intervals do not overlap) and the stock Qwen3.8 by 6.0 (they
 overlap: not shown to be better yet). One E case answer and four control answers hit the 1500-token cap
@@ -90,3 +92,29 @@ MedGemma on the same prompts is not explained yet (to check with llama-bench bef
 
 MedGemma's case answers: every seed names acromegaly, IGF-1, OGTT GH suppression, pituitary MRI, surgery,
 somatostatin analogues and pegvisomant; seeds 1 and 9 leave out the dopamine agonist (6/7 checks).
+
+Abliteration costs the Qwen3.8 nothing measurable on knowledge: D 76.0 against the stock 76.7 (same quant family,
+intervals almost identical), same decode speed and VRAM.
+
+Baichuan-M2 with `--reasoning-budget 0` still thinks: its chat template does not open a `<think>` block, so the
+model writes its reasoning into the answer and closes it with a bare `</think>`. The letter-only MedQA (8 tokens)
+then reads the start of the reasoning ("We are presented with a..."): 289 of 300 unparsed, so 3.7% is not a
+knowledge score; 9 of 10 case answers hit the 1500-token cap inside that reasoning. Its thinking-on row below is
+valid. Peak VRAM 21.3 GB at 16k context leaves ~1 GB of the 24 GB card.
+
+## Results: the acromegaly case with thinking on (GPU 1, Q4_K_M, budget unlimited, 8192 tokens max)
+
+Run by `SERVE_REASONING_BUDGET=-1 EVAL_ARGS="--max-tokens 8192" scripts/eval_candidate.sh <gguf> <label>-think cases`,
+with each card's thinking sampling (E: temperature 1.0, top-p 0.95; Qwen3.8 and Baichuan: temperature 0.6, top-p 0.95).
+
+| model | hit (95% CI) | truncated | dopamine agonist named | s/answer | thinking chars (median) |
+|---|---|---|---|---|---|
+| E Reasoning-Medical 27B | 10/10 (72-100) | 0 | 10/10 | 112.8 | 8.2k |
+| B Baichuan-M2 32B | 10/10 (72-100) | 0 | 10/10 | 109.0 | 5.9k |
+| control: stock Qwen3.8 27B | 7/10 (40-89) | 4 | 6/10 | 226.6 | 17.8k |
+| D Huihui Qwen3.8 27B abliterated | 6/10 (31-83) | 5 | 5/10 | 213.8 | 22.4k |
+
+Every Qwen3.8 miss is an empty answer: the 8192 tokens ran out while thinking (~30k characters), not a wrong
+diagnosis. E and Baichuan finish thinking in 6-9k characters and answer in about twice the thinking-off time
+(E 51 to 113 s). Thinking on buys nothing on this case for E (10/10 either way) and doubles the wait; the stock
+and abliterated Qwen3.8 need a reasoning budget to be usable with thinking on.

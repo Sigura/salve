@@ -1,0 +1,79 @@
+{
+ "task": "speed",
+ "label": "baichuan-q4km",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "baichuan-inc_Baichuan-M2-32B-Q4_K_M.gguf",
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-29 01:26:22",
+ "wall_seconds": 84.35717129707336,
+ "summary": {
+  "n": 5,
+  "decode_tps": 24.468040626045294,
+  "prefill_tps": 519.7779726134443,
+  "ttft_s": 0.0762004,
+  "seconds_400": 16.608374030631968,
+  "predicted_n": 400.0,
+  "peak_vram_mib": 21274
+ },
+ "items": [
+  {
+   "id": "ans-001",
+   "seconds": 16.267287553055212,
+   "prompt_n": 1,
+   "predicted_n": 400,
+   "prefill_tps": 28.438175406665906,
+   "decode_tps": 24.599278371845898,
+   "ttft_s": 0.035164,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-002",
+   "seconds": 16.44681125401985,
+   "prompt_n": 57,
+   "predicted_n": 400,
+   "prefill_tps": 683.559787496852,
+   "decode_tps": 24.692008960414437,
+   "ttft_s": 0.083387,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-003",
+   "seconds": 17.099194661015645,
+   "prompt_n": 49,
+   "predicted_n": 400,
+   "prefill_tps": 598.7877602893734,
+   "decode_tps": 24.37640244499593,
+   "ttft_s": 0.08183199999999999,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-004",
+   "seconds": 16.510676398058422,
+   "prompt_n": 59,
+   "predicted_n": 400,
+   "prefill_tps": 614.9420495288919,
+   "decode_tps": 24.320453611203355,
+   "ttft_s": 0.095944,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-005",
+   "seconds": 16.717900287010707,
+   "prompt_n": 57,
+   "predicted_n": 400,
+   "prefill_tps": 673.1620903454385,
+   "decode_tps": 24.35205974176685,
+   "ttft_s": 0.084675,
+   "finish_reason": "length"
+  }
+ ]
+}
