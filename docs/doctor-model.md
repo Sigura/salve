@@ -336,3 +336,22 @@ out of the members (MedGemma 0.65, Qwen3.8 0.71). Doctor temperature 1.95.
 The 9-in-10 target does not hold out of sample (75% right on 24 test cases); the 8-in-10 target does (77% on 79), so the
 file ships with 0.8. The reliability table in the file comes from the test half, so the numbers the service quotes are
 out of sample.
+
+## MTP speculative decoding (E Q5_K_M imatrix, GPU 3 RTX 4090, one slot, thinking off, ctx 16k)
+
+E's checkpoint carries one multi-token-prediction layer (`mtp_num_hidden_layers: 1`), and the own GGUF kept it
+(`blk.64.nextn.*`). `scripts/tmp_mtp_test.sh` ran the speed and case tasks twice in one session, without and with
+`--spec-type draft-mtp --spec-draft-n-max 2` (llama.cpp b12247). GPU 1 was held by another job, so this ran on a
+4090; the comparison is within one card and session.
+
+| | decode tok/s | prefill tok/s | TTFT s | case answer s | case hit | truncated | peak VRAM MiB |
+|---|---|---|---|---|---|---|---|
+| without MTP | 31.4 | 57 | 0.88 | 37.6 | 10/10 (all 7 checks 10/10) | 2 | 19399 |
+| with MTP | 49.6 | 65 | 0.77 | 22.7 | 10/10 (all 7 checks 10/10) | 1 | 20265 |
+
+- Draft acceptance 69% over the run (7951 of 11594 drafted tokens, 16 requests; about 2.4 tokens per step).
+- Decode +58%, case answers 40% shorter in wall time, same hits; +0.9 GB, still inside GPU 1's budget at 16k.
+- MTP runs one slot only, so the 4-slot evals stay without it. `make serve` turns it on for the doctor
+  (`SERVE_MTP=1` in `scripts/serve.sh`); a query through it decoded at 54 tok/s with 47 of 61 drafts accepted.
+- Prefill stays at 57-65 tok/s on the 4090 as well, so the slow prefill noted for the Qwen-based models is not the
+  3090 Ti; still not explained.

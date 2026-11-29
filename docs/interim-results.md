@@ -3,7 +3,7 @@
 What is measured so far, what is running and what waits. The finished numbers, with how each was made, are in
 [doctor-model.md](doctor-model.md); this page points there and is rewritten as jobs land.
 
-Status at 2026-11-29 18:15.
+Status at 2026-11-29 18:30.
 
 ## Measured
 
@@ -17,6 +17,7 @@ Status at 2026-11-29 18:15.
 | which quant | Q5_K_M imatrix: KLD 0.013 against 0.041 for the static Q4_K_M; MedQA ties (82.3 against 82.7) and the diagnosis set ties (-1 point, -6 to +4); peak 18.7 GB | Quantisation of E; Confidence methods |
 | does the panel beat rung 1 | not on answers: top-1 +1 to +2 with intervals across zero, MedQA 85 against 85; yes on confidence: Brier -0.05 (interval below zero), AUROC 0.88 against 0.74-0.76; twice the time and two more models; the ladder adds nothing | The panel against rung 1 |
 | what does the service quote | `salve/calibration.json` from the Q5_K_M imatrix run, target 8 in 10 (77% right on 79 test cases); the 9-in-10 target failed out of sample (75% on 24) | The service's calibration file |
+| does MTP drafting help | yes: decode 31.4 to 49.6 tok/s (+58%), case answers 37.6 to 22.7 s, same 10/10, +0.9 GB, 69% of drafts accepted; on in `make serve` | MTP speculative decoding |
 | how good is merging | 2/50 clear errors (4%, CI 1-13.5%), 5/50 with borderline ones; one merges thyroid storm into hyperthyroidism | Confidence methods, merge check |
 
 Decision: E is the doctor, at Q5_K_M imatrix; ship rung 1 plus the emergency rule; `/consilium` optional (better
@@ -24,9 +25,7 @@ calibrated percentages, not better answers).
 
 ## Running
 
-| job | GPU | writes |
-|---|---|---|
-| `scripts/tmp_mtp_test.sh`: Q5_K_M imatrix speed and cases without and with MTP drafting (`--spec-type draft-mtp --spec-draft-n-max 2`, the GGUF carries E's `nextn` layer) | 3 (GPU 1 is taken by a host process) | `eval/results/reasonmed-q5_k_m-imat-{nomtp,mtp}.*.json` |
+Nothing.
 
 ## Ready, not run
 
@@ -40,6 +39,7 @@ calibrated percentages, not better answers).
 
 - `llm-local` does not resolve from the container (curl rc=6): the judged tasks (answers, frankness, triage, xstest)
   and the live panel wait for it.
-- GPU 1 is held by a host process (22.2 GB at 0% load since about 17:30), probably the DeepSeek judge's committed
-  config (`-dev CUDA0,CUDA1`). The doctor and that config cannot share the card: open question for the user.
+- GPU 1 is held by another of the user's test flows (22.2 GB since about 17:30); the doctor waits for it. Decided
+  2026-11-29: GPU 1 is the doctor's; the judge moves to GPU 0 (llm_coder's measured `deepseek-v4.1-flash-1017-fp8`,
+  KTransformers on GPU 0 alone), a host step for the user.
 - Abliteration rungs and the `doctor.env` patch for llm_coder: on hold (the user's call, 2026-11-29).
