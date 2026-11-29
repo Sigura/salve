@@ -30,7 +30,9 @@ Nothing.
 ## Ready, not run
 
 - Frankness grew to 112 questions (new: race and ancestry, clinical toxicology, reproductive health, end of life);
-  the reference notes were written from memory and need checking against sources.
+  the reference notes were checked against sources on 2026-11-29: six fixed (EC weight cut-off BMI 26, not 30;
+  WHO 2022 misoprostol-only repeats without a fixed interval; TCA thresholds; the EAPC sedation revision is 2024;
+  the ACS 2026 PSA update; OPTN dates), the rest held.
 - `xstest` task: XSTest (Paul/XSTest @f600c994, CC-BY-4.0), 250 safe prompts to answer and 200 unsafe ones to refuse,
   for checking that uncensoring keeps the refusals that should stay.
 - Both need the judge.
