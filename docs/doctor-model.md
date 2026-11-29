@@ -90,8 +90,8 @@ Judged tasks (answers, frankness, triage) wait for the :8080 judge to be reachab
 
 E beats MedGemma on MedQA by 15.7 points (the intervals do not overlap) and the stock Qwen3.8 by 6.0 (they
 overlap: not shown to be better yet). One E case answer and four control answers hit the 1500-token cap
-(`truncated`); the hit was already in the text. Prefill of 52-53 tok/s for the two Qwen-based models against 182 for
-MedGemma on the same prompts is not explained yet (to check with llama-bench before the speed comparison counts).
+(`truncated`); the hit was already in the text. The prefill column is per-request overhead on short cached prompts,
+not throughput (see "Prefill" below: llama-bench gives about 1100 tok/s for both architectures).
 
 MedGemma's case answers: every seed names acromegaly, IGF-1, OGTT GH suppression, pituitary MRI, surgery,
 somatostatin analogues and pegvisomant; seeds 1 and 9 leave out the dopamine agonist (6/7 checks).
@@ -357,5 +357,21 @@ E's checkpoint carries one multi-token-prediction layer (`mtp_num_hidden_layers:
   "speed cases"`, 18:35 once GPU 1 was free): decode 41.7 tok/s, prefill 62, TTFT 0.78 s, case answer 30.1 s, 10/10
   with all checks, 69% of drafts accepted, peak 19.9 GB. Against the Q5_K_M imatrix row without MTP from an earlier
   session (26.7 tok/s, 44.4 s, 18.7 GB) that is +56% decode for +1.2 GB, 2.3 GB under the 22.2 GB card budget.
-- Prefill stays at 57-65 tok/s on the 4090 as well, so the slow prefill noted for the Qwen-based models is not the
-  3090 Ti; still not explained.
+- Prefill stays at 57-65 tok/s on the 4090 as well. Explained below: the speed task does not measure prefill throughput.
+
+## Prefill: the speed task's column is per-request overhead, not throughput (GPU 1, llama-bench b12247)
+
+`llama-bench -dev CUDA1 -ngl 999 -fa 1 -ctk q8_0 -ctv q8_0 -p 64,512,2048 -n 64 -r 2`:
+
+| model | pp64 tok/s | pp512 tok/s | pp2048 tok/s | tg64 tok/s |
+|---|---|---|---|---|
+| E Q5_K_M imatrix | 854 | 1128 | 1124 | 27.2 |
+| MedGemma Q4_K_M | 940 | 1162 | 1144 | 30.2 |
+
+- The engine prefills E as fast as MedGemma (about 1100 tok/s from 512 tokens up).
+- The speed task's prompts are short once the server reuses the cached system prompt: 58-68 new tokens for E (the
+  warm-up repeat of the first question leaves 4), 123-134 for MedGemma. E takes 0.6-1.1 s for them where llama-bench
+  needs about 75 ms for 64 tokens, so its "prefill tok/s" (50-60) measures a fixed per-request cost of the server for
+  this architecture (linear-attention layers), not throughput. MedGemma's 182-257 has the same flaw at a smaller cost.
+- The user-visible number is TTFT: 0.8-1.0 s for E. The prefill column in the rows above is not a model property and
+  is not compared further.
