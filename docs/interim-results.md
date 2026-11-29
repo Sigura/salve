@@ -3,7 +3,7 @@
 What is measured so far, what is running and what waits. The finished numbers, with how each was made, are in
 [doctor-model.md](doctor-model.md); this page points there and is rewritten as jobs land.
 
-Status at 2026-11-29 10:20.
+Status at 2026-11-29 13:45.
 
 ## Measured
 
@@ -22,10 +22,14 @@ Decision so far: E is the doctor, at Q5_K_M imatrix; ship rung 1 plus the emerge
 
 ## Running
 
-| job | GPU | progress at 10:20 | then | writes |
+Samples cut at 13:38 (the user's rule: stop measuring once more data cannot change the decision). Repeats lost for E,
+and the panel and the calibration use only each model's greedy pass and scoring pass, so the remaining runs take no
+samples (`--n 0`): about 3 cases a minute instead of 0.4.
+
+| job | GPU | progress at 13:45 | then | writes |
 |---|---|---|---|---|
-| `eval_candidate.sh ... reasonmed-q5_k_m-imat ddx --parallel 4` | 1 | started 10:18 (the user's call: calibrate the shipped quant) | `export-calibration` from it | `eval/results/ddx/reasonmed-q5_k_m-imat.jsonl` |
-| `scripts/tmp_ddx_queue.sh` | 3 | reasonmed done (200/200, 8.0 h); medgemma started 08:30 | qwen38 (~8-11 h each), panel pool, MedQA with options, panel scoring, reports | `work/ddx-reports.md`, `work/calibration-candidate.json` |
+| `eval_candidate.sh ... reasonmed-q5_k_m-imat ddx` | 1 | 67/200 (the first 63 with 10 samples, the rest without) | `export-calibration` from it | `eval/results/ddx/reasonmed-q5_k_m-imat.jsonl` |
+| `scripts/tmp_ddx_queue2.sh` | 3 | qwen38 10/200 without samples; medgemma done (200, with samples) | panel pool, MedQA with options, panel scoring, reports | `work/ddx-reports.md`, `work/calibration-candidate.json` |
 
 ## Next, when they land
 

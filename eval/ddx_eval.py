@@ -129,7 +129,7 @@ def method_rows(recs: list[dict], temps: dict[str, float]) -> dict[str, list[dic
             add(f"repeats N={n}", bool(top) and cluster_matched(r, top), any(cluster_matched(r, c) for c in top3),
                 share, sum(per_pass[:n]) + r["seconds"]["merge"])
         cand = [p for p in sp if p["candidates"]]
-        for m, key in (("surest try, stated confidence", lambda p: p["confidence"]),
+        for m, key in () if not sp else (("surest try, stated confidence", lambda p: p["confidence"]),
                        ("surest try, mean token probability", lambda p: p["mean_token_prob"] or 0.0)):
             if not cand:
                 add(m, False, False, 0.0, sum(per_pass))
