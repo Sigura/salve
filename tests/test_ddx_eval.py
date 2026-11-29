@@ -110,8 +110,15 @@ def test_export_calibration_and_ladder(env, capsys):
         ddx_eval.cmd_panel_pool(Namespace(pool="p", members=["good", "bad"], url=good.url, merge_label="good"))
         ddx_eval.cmd_panel_score(Namespace(pool="p", label="good", url=good.url, workers=1))
         ddx_eval.cmd_panel_score(Namespace(pool="p", label="bad", url=bad.url, workers=1))
-    out = env / "calibration.json"
-    ddx_eval.cmd_export_calibration(Namespace(label="good", pool="p", target=0.9, out=str(out)))
+        run("good-q5", good.url)
+        out = env / "calibration.json"
+        with pytest.raises(SystemExit, match="run panel-score"):
+            ddx_eval.cmd_export_calibration(Namespace(label="good-q5", pool="p", replaces="good", target=0.9, out=str(out)))
+        ddx_eval.cmd_panel_score(Namespace(pool="p", label="good-q5", url=good.url, workers=1))
+    ddx_eval.cmd_export_calibration(Namespace(label="good-q5", pool="p", replaces="good", target=0.9, out=str(out)))
+    cal = json.loads(out.read_text())
+    assert cal["doctor"]["label"] == "good-q5" and cal["doctor"]["weight"] == 1.0 and list(cal["members"]) == ["bad"]
+    ddx_eval.cmd_export_calibration(Namespace(label="good", pool="p", replaces=None, target=0.9, out=str(out)))
     cal = json.loads(out.read_text())
     assert cal["doctor"]["temperature"] < 1.0 and cal["doctor"]["weight"] == 1.0
     assert cal["members"]["bad"]["weight"] == 0.0
@@ -122,3 +129,15 @@ def test_export_calibration_and_ladder(env, capsys):
     capsys.readouterr()
     ddx_eval.cmd_ladder(Namespace(doctor="good", pool="p", targets=[0.9]))
     assert re.search(r"\| ladder, target 0\.90: .* panel on 0 cases \| 100 ", capsys.readouterr().out)
+
+
+def test_panel_rows_more_clusters_than_options():
+    clusters = [[f"d{i}"] for i in range(11)]
+    pool = {c: {"split": split, "clusters": clusters, "match": [False] * 7 + [True] + [False] * 3,
+                "votes": {"a": {"top": "d7", "refused": False}}} for c, split in (("c0", "calib"), ("c1", "test"))}
+    opts = [c[0] for c in clusters[:8]] + ["None of these", "Cannot tell from this history"]
+    probs = [0.02] * 7 + [0.8] + [0.03, 0.03]
+    scores = {"a": {c: {"score": {"options": opts, "probs": probs, "seconds": 1.0}} for c in pool}}
+    recs = {"a": {c: {"greedy": {"seconds": 1.0}} for c in pool}}
+    rows = ddx_eval.panel_rows(pool, scores, ["a"], recs)["rows"]
+    assert rows["panel, weighted, calibrated"]["top1"] == 1.0 and rows["panel, majority"]["top1"] == 1.0

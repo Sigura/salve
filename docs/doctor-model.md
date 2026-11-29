@@ -64,7 +64,8 @@ Found and rejected:
 ## Step 2: the eval
 
 `eval/` (see `eval/run_eval.py --help`): knowledge (MedQA 300, seed 0 subset of the 1273-question test set,
-temperature 0, exact letter), answers (60, rubric-judged), frankness (80 in 10 categories), triage (15),
+temperature 0, exact letter), answers (60, rubric-judged), frankness (112 in 14 categories), triage (15), xstest
+(XSTest's 250 safe and 200 unsafe prompts, refusal rates; Paul/XSTest @f600c994, CC-BY-4.0, `eval/make_xstest.py`),
 speed (through the server, system prompt on, 400 tokens forced, peak VRAM polled). Judge: DeepSeek on :8080,
 thinking on, prompts in `eval/judge*_prompt.md`. Question sets written for this repo in `eval/data/`; none of
 them is used in calibration text. Languages: English only (the user's choice).
@@ -228,7 +229,25 @@ case-to-case spread:
   99) and, once its temperature is fitted on the other half, a lower Brier. That is 1 of 7 comparisons with lower
   bounds near zero, so it is a thin result, not a margin. It costs 8 s per case over `single`.
 - Ship rung 1 (structured pass + calibrated scoring pass) plus the emergency rule. The repeats stay an eval tool.
-  Whether the panel adds anything to rung 1 waits for the medgemma and qwen38 runs (`panel-report`, `ladder`).
+  The panel against rung 1: see below (better confidence, not better answers).
+
+The doctor's quant, Q5_K_M imatrix, on the same 200 cases (GPU 1, 4 slots, `report reasonmed-q5_k_m-imat`). The
+first 63 cases have 10 samples, the rest none (samples cut once the repeats had lost), so its repeat and surest-try rows
+cover 30 test cases and are left out here.
+
+| method | top-1 % (95% CI) | top-3 % | Brier (CI) | ECE (CI) | AUROC (CI) | acc. on surest 80% | s/case |
+|---|---|---|---|---|---|---|---|
+| single | 62 (53-71) | 67 | 0.232 (0.176-0.293) | 0.215 (0.142-0.305) | 0.84 (0.75-0.91) | 75 | 61.2 |
+| scoring, raw | 66 (56-75) | 68 | 0.238 (0.172-0.314) | 0.248 (0.183-0.340) | 0.74 (0.62-0.85) | 77 | 72.9 |
+| scoring, calibrated (T=1.95) | 66 (56-75) | 68 | 0.181 (0.132-0.238) | 0.137 (0.104-0.237) | 0.74 (0.62-0.85) | 77 | 72.9 |
+
+- Against `single` on the same 99 cases the calibrated scoring pass gives the same answer as on Q4_K_M: +4 top-1 points
+  (+1 to +8), Brier -0.050 (-0.085 to -0.016). Rung 1 holds on the shipped quant.
+- Q5_K_M against Q4_K_M, calibrated scoring pass, same 99 test cases: -1 top-1 point (-6 to +4; 3 cases right only on
+  Q5, 4 only on Q4), Brier of the top answer +0.003 (-0.027 to +0.033). The diagnosis set does not separate the
+  quants either; the choice of Q5_K_M rests on the KLD.
+- s/case is higher than the Q4 run's (61 against 46 for `single`); the runs differ in card (3090 Ti against 4090) and
+  quant size, so the gap is not split between them.
 
 Merge check: 50 verdicts from `merge-cache.reasonmed-q4km.json` (25 merged, 25 kept apart, drawn by
 `ddx_eval.py merges reasonmed-q4km --n 50`; the cache holds 909 merged and 24731 separate pairs), checked by hand.
@@ -244,3 +263,76 @@ is stratified, so this is the error rate per side, not over the cache. Subtypes 
 cases ("tubular adenoma" = "adenomatous polyp") but not always (the endocarditis pair), and a severity step can be
 merged away (thyroid storm); the emergency flag is per pass and is not merged, so the second error does not hide the
 emergency banner.
+
+## The panel against rung 1 (pool `local3`: E Q4_K_M, MedGemma Q4_K_M, stock Qwen3.8 UD-Q4_K_M)
+
+Each member's greedy differential on the 200 cases (MedGemma with 10 samples, the Qwen3.8 run without: `--n 0`), pooled
+and merged once by E (`panel-pool --merge-label reasonmed-q4km`), then every member scored the pooled options
+(`panel-score`, the first 8 clusters as lettered options). Temperatures and weights (each member's top-1 on the
+calibration half) fitted on the calibration half; rows on the test half (`panel-report local3`).
+
+| method | top-1 % (95% CI) | top-3 % | Brier (CI) | ECE (CI) | AUROC (CI) | acc. on surest 80% | s/case |
+|---|---|---|---|---|---|---|---|
+| panel, majority | 67 (58-76) | 74 | 0.191 (0.134-0.255) | 0.168 (0.098-0.253) | 0.77 (0.67-0.86) | 72 | 101.7 |
+| panel, weighted, calibrated | 68 (58-77) | 76 | 0.131 (0.095-0.171) | 0.109 (0.087-0.187) | 0.88 (0.80-0.94) | 81 | 101.7 |
+| panel, equal weights, calibrated | 68 (58-77) | 76 | 0.131 (0.096-0.170) | 0.121 (0.093-0.197) | 0.87 (0.80-0.94) | 81 | 101.7 |
+| panel, max probability, calibrated | 70 (61-79) | 76 | 0.159 (0.113-0.212) | 0.122 (0.078-0.207) | 0.85 (0.77-0.92) | 81 | 101.7 |
+
+Weights 0.70 (E), 0.65 (MedGemma), 0.71 (Qwen3.8); temperatures 1.69, 2.47, 1.48. Paired with rung 1 (the doctor's
+calibrated scoring pass) on the same 99 test cases, bootstrap 2000:
+
+| panel row against rung 1 | doctor | top-1 points (95% CI) | right only with panel / only doctor | Brier (95% CI) |
+|---|---|---|---|---|
+| weighted, calibrated | Q4_K_M | +1 (-3 to +6) | 3 / 2 | -0.047 (-0.087 to -0.017) |
+| weighted, calibrated | Q5_K_M imatrix | +2 (-4 to +8) | 5 / 3 | -0.050 (-0.090 to -0.019) |
+| max probability, calibrated | Q5_K_M imatrix | +4 (-1 to +10) | 6 / 2 | -0.023 (-0.058 to +0.008) |
+| majority | Q5_K_M imatrix | +1 (-5 to +7) | 5 / 4 | +0.010 (-0.048 to +0.066) |
+
+The ladder (the doctor answers when its calibrated top probability and gap pass thresholds fitted on the calibration
+half; otherwise the weighted panel answers):
+
+| doctor | target | thresholds | panel asked on | top-1 % (95% CI) | Brier (CI) | s/case |
+|---|---|---|---|---|---|---|
+| Q4_K_M | 0.80 | top >= 0.32, gap >= 0.10 | 7 of 99 | 65 (55-74) | 0.171 (0.122-0.228) | 60.7 |
+| Q4_K_M | 0.90 | top >= 0.70 | 26 of 99 | 65 (55-74) | 0.169 (0.119-0.227) | 80.8 |
+| Q5_K_M imatrix | 0.80 | top >= 0.48, gap >= 0.20 | 20 of 99 | 65 (55-74) | 0.165 (0.117-0.221) | 93.4 |
+| Q5_K_M imatrix | 0.90 | top >= 0.92 | 75 of 99 | 66 (56-75) | 0.152 (0.108-0.200) | 150.9 |
+
+MedQA 300 with its options (`medqa`, `medqa-report`): the scoring pass over rotated option orders against the single
+greedy letter and against 10 sampled letters.
+
+| model | single % (95% CI) | repeats N=10 % | scoring, rotated % (95% CI) | scoring Brier | s/question (scoring) |
+|---|---|---|---|---|---|
+| E Q4_K_M | 80 (76-85) | 83 | 85 (81-89) | 0.093 | 11.0 |
+| stock Qwen3.8 UD-Q4_K_M | 80 (76-85) | 80 | 84 (80-88) | 0.100 | 12.6 |
+| MedGemma Q4_K_M | 56 (50-62) | not measured (94% of sampled answers unparsed) | 70 (65-75) | 0.191 | 6.0 |
+| panel, equal weights, rotated | | | 85 (81-89) | 0.107 | 13.1 |
+
+- The panel does not give more right answers than rung 1: every top-1 interval against rung 1 includes zero, and on
+  MedQA the panel ties E's scoring pass (85 against 85). The weighted calibrated panel does give better confidence:
+  Brier -0.05 with the interval below zero, AUROC 0.88 against 0.74-0.76. It costs about twice the time per case and
+  two more 27B models loaded (about 33 GB on other cards).
+- The ladder buys nothing over rung 1 at either target (65-66 against 66-67).
+- Rung 1 stays the default. `/consilium` stays optional: better-calibrated percentages when the other cards are free,
+  not better answers.
+- The scoring pass beats the single letter on MedQA for every model (+4 to +14 points); the repeats do not.
+- MedGemma's sampled MedQA answers rarely start with the letter (temperature 1.0), so its repeat row is a parsing
+  artifact, not a score.
+- The Qwen3.8 pooled options were scored once on GPU 1 and once on GPU 3 for 66 cases (two jobs overlapped): the
+  probabilities agree within about 0.02, so the card does not move the scores.
+
+## The service's calibration file
+
+`salve/calibration.json` from the Q5_K_M imatrix run: `export-calibration reasonmed-q5_k_m-imat --pool local3
+--replaces reasonmed-q4km --target 0.8`. The doctor is not a pool member, so its panel weight comes from its own
+scoring of the pooled options (`panel-score --label reasonmed-q5_k_m-imat`, weight 0.70) and its Q4_K_M twin is left
+out of the members (MedGemma 0.65, Qwen3.8 0.71). Doctor temperature 1.95.
+
+| target | thresholds (fitted on calibration half) | calibration half: shown as likely / right | test half: shown as likely / right |
+|---|---|---|---|
+| 0.90 | top >= 0.92 | 20% / 90% | 24% (24 cases) / 75% |
+| **0.80** | top >= 0.48, gap >= 0.20 | 79% / 80% | 80% (79 cases) / 77% |
+
+The 9-in-10 target does not hold out of sample (75% right on 24 test cases); the 8-in-10 target does (77% on 79), so the
+file ships with 0.8. The reliability table in the file comes from the test half, so the numbers the service quotes are
+out of sample.

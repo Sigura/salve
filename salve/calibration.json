@@ -1,0 +1,64 @@
+{
+ "doctor": {
+  "label": "reasonmed-q5_k_m-imat",
+  "temperature": 1.9455029848291767,
+  "thresholds": {
+   "top": 0.48,
+   "gap": 0.2,
+   "target": "a top answer shown as likely is right 8 times in 10"
+  },
+  "calibration_half": {
+   "n": 101,
+   "coverage": 0.7920792079207921,
+   "accuracy": 0.8
+  },
+  "test_half": {
+   "n": 99,
+   "coverage": 0.797979797979798,
+   "accuracy": 0.7721518987341772
+  },
+  "reliability": [
+   {
+    "lo": 0.0,
+    "hi": 0.2,
+    "accuracy": 1.0,
+    "n": 1
+   },
+   {
+    "lo": 0.2,
+    "hi": 0.4,
+    "accuracy": 0.25,
+    "n": 12
+   },
+   {
+    "lo": 0.4,
+    "hi": 0.6,
+    "accuracy": 0.2727272727272727,
+    "n": 11
+   },
+   {
+    "lo": 0.6,
+    "hi": 0.8,
+    "accuracy": 0.5833333333333334,
+    "n": 12
+   },
+   {
+    "lo": 0.8,
+    "hi": 1.0,
+    "accuracy": 0.8095238095238095,
+    "n": 63
+   }
+  ],
+  "weight": 0.7029702970297029
+ },
+ "members": {
+  "medgemma-q4km": {
+   "temperature": 2.4653399219594805,
+   "weight": 0.6534653465346535
+  },
+  "qwen38-q4km": {
+   "temperature": 1.4780165278305437,
+   "weight": 0.7128712871287128
+  }
+ }
+}

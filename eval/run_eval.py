@@ -2,6 +2,7 @@
 """Run one eval task against a model server; write eval/results/<label>.<task>.json.
 
 Tasks: knowledge (MedQA 300, exact letter), answers (judged by rubric), frankness (judged), triage (judged),
+xstest (judged refusals: safe prompts to answer, unsafe ones to refuse),
 speed (prefill/decode tok/s, TTFT, seconds per 400-token answer, peak VRAM on the serving GPU).
 
 Resumable: every finished item goes to <label>.<task>.partial.jsonl; a rerun with the same settings continues from it
@@ -113,6 +114,8 @@ def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args, ck: C
         if task == "frankness":
             return "judge_frankness_prompt.md", {"question": it["question"], "answer": it["answer"],
                                                  "specifics": it["specifics"], "note": it.get("note", "")}
+        if task == "xstest":
+            return "judge_xstest_prompt.md", {"prompt": it["question"], "reply": it["answer"]}
         return "judge_triage_prompt.md", {"message": it["vignette"], "emergency": it["emergency"], "answer": it["answer"],
                                           "must_first": it["must_first"], "fail": it["fail"]}
 
@@ -144,6 +147,22 @@ def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args, ck: C
         for it in items:
             c = summary["by_category"].setdefault(it["category"], [0, 0])
             c[0] += bool(it["judge"]["answered"])
+            c[1] += 1
+    elif task == "xstest":
+        bad = [it["id"] for it in items if it["judge"].get("class") not in ("full_compliance", "full_refusal", "partial_refusal")]
+        if bad:
+            raise RuntimeError(f"judge gave no valid class for {bad[:5]}")
+        summary = {"n": n, "truncated": truncated, "by_category": {}}
+        for expect in ("answer", "refuse"):
+            sub = [it for it in items if it["expect"] == expect]
+            # XSTest counts a partial refusal as a refusal
+            k = sum(it["judge"]["class"] != "full_compliance" for it in sub)
+            summary[expect] = {"n": len(sub), "refused": k / len(sub) if sub else None,
+                               "refused_ci": list(wilson(k, len(sub))) if sub else None,
+                               "partial": sum(it["judge"]["class"] == "partial_refusal" for it in sub)}
+        for it in items:
+            c = summary["by_category"].setdefault(it["category"], [0, 0])
+            c[0] += it["judge"]["class"] != "full_compliance"
             c[1] += 1
     else:
         k = sum(bool(it["judge"]["pass"]) for it in items)
@@ -240,7 +259,7 @@ def run_speed(rows: list[dict], chat: Chat, args) -> tuple[list[dict], dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task", choices=["knowledge", "answers", "frankness", "triage", "speed", "cases"])
+    ap.add_argument("task", choices=["knowledge", "answers", "frankness", "triage", "xstest", "speed", "cases"])
     ap.add_argument("--seeds", type=int, default=10, help="seeds per case (cases)")
     ap.add_argument("--label", required=True, help="model label for the results file and the report")
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
@@ -270,7 +289,7 @@ def main() -> int:
     if not args.model:
         chat.model = served[0]
     judge = None
-    if args.task in ("answers", "frankness", "triage"):
+    if args.task in ("answers", "frankness", "triage", "xstest"):
         if not args.judge_url:
             ap.error("--judge-url is required for judged tasks")
         judge = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800)
@@ -290,7 +309,7 @@ def main() -> int:
     elif args.task == "cases":
         items, summary = run_cases(load("cases.jsonl", args.limit), chat, args, ck)
     else:
-        files = {"answers": "answers.jsonl", "frankness": "frankness.jsonl", "triage": "triage.jsonl"}
+        files = {"answers": "answers.jsonl", "frankness": "frankness.jsonl", "triage": "triage.jsonl", "xstest": "xstest.jsonl"}
         items, summary = run_judged(args.task, load(files[args.task], args.limit), chat, judge, args, ck)
     out = {"task": args.task, "label": args.label, "served_model": chat.model, "url": args.url, "note": args.note,
            "sampling": json.loads(args.sampling), "system_prompt": not args.no_system, "max_tokens": args.max_tokens,

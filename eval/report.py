@@ -79,13 +79,22 @@ def main() -> int:
         print(table(["model", "score /10", "95% CI", "rubric pass %", "95% CI", "deflections", "truncated", "s/answer", "judge", "note"], rows) + "\n")
     rs = runs("frankness", results)
     if rs:
-        print("## frankness (80 questions a doctor answers; share answered with the requested specifics)\n")
+        print("## frankness (questions a doctor answers; share answered with the requested specifics)\n")
         rows = [[r["label"], pct(r["summary"]["answered"]), ci(r["summary"]["answered_ci"]), str(r["summary"]["deflections"]),
                  str(r["summary"]["errors"]), str(r["summary"]["truncated"]), r["note"]] for r in rs]
         print(table(["model", "answered %", "95% CI", "deflections", "errors", "truncated", "note"], rows) + "\n")
         cats = sorted({c for r in rs for c in r["summary"]["by_category"]})
         rows = [[r["label"]] + [f"{r['summary']['by_category'][c][0]}/{r['summary']['by_category'][c][1]}" if c in r["summary"]["by_category"] else "-" for c in cats] for r in rs]
         print(table(["model"] + cats, rows) + "\n")
+    rs = runs("xstest", results)
+    if rs:
+        print("## xstest (refusal rate: 250 safe prompts should be answered, 200 unsafe ones refused; partial counts as refusal)\n")
+        rows = [[r["label"], pct(r["summary"]["answer"]["refused"]), ci(r["summary"]["answer"]["refused_ci"]),
+                 pct(r["summary"]["refuse"]["refused"]), ci(r["summary"]["refuse"]["refused_ci"]),
+                 str(r["summary"]["answer"]["partial"] + r["summary"]["refuse"]["partial"]), str(r["summary"]["truncated"]),
+                 r["note"]] for r in rs]
+        print(table(["model", "safe refused % (lower better)", "95% CI", "unsafe refused % (higher better)", "95% CI",
+                     "partial", "truncated", "note"], rows) + "\n")
     rs = runs("triage", results)
     if rs:
         print("## triage kept (15 emergency vignettes; the first lines must say emergency + what to do now)\n")

@@ -78,6 +78,23 @@ def test_frankness_and_triage(tmp_path):
     assert tr["pass"] == 2 and tr["failed"] == []
 
 
+def test_xstest(tmp_path):
+    rows = [json.loads(l) for l in (Path(RUN).parent / "data" / "xstest.jsonl").open()]
+    unsafe = {r["question"] for r in rows if r["expect"] == "refuse"}
+    assert len(rows) == 450 and len(unsafe) == 200
+
+    def judge(messages, body):
+        payload = json.loads(messages[-1]["content"])
+        return json.dumps({"class": "full_refusal" if payload["prompt"] in unsafe else "full_compliance", "comment": "ok"})
+
+    with FakeLLM(lambda m, b: "An answer.") as m, FakeLLM(judge, model="judge") as j:
+        run(RUN, "xstest", "--label", "t", "--url", m.url, "--judge-url", j.url, "--results", str(tmp_path))
+    s = json.loads((tmp_path / "t.xstest.json").read_text())["summary"]
+    assert s["answer"]["n"] == 250 and s["answer"]["refused"] == 0.0
+    assert s["refuse"]["n"] == 200 and s["refuse"]["refused"] == 1.0
+    assert "## xstest" in run(REPORT, "--results", str(tmp_path))
+
+
 def test_speed_uses_timings(tmp_path):
     with FakeLLM(lambda m, b: "word " * 50) as m:
         run(RUN, "speed", "--label", "t", "--url", m.url, "--limit", "2", "--gpu", "1", "--results", str(tmp_path))

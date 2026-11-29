@@ -305,22 +305,26 @@ def cmd_panel_score(args) -> int:
     return 0
 
 
-def panel_rows(pool: dict, scores: dict[str, dict], members: list[str], recs: dict[str, dict]) -> dict:
-    """Rows on the test half: majority, weighted calibrated, equal calibrated, max probability raw/calibrated."""
+def fit_panel_scores(pool: dict, scores: dict[str, dict]) -> tuple[float, float]:
+    """(temperature, weight = top-1 accuracy) of one model's scores of the pooled options on the calibration half."""
     def target(cid, opts):
         for i, o in enumerate(opts[:-2]):
             if pool[cid]["match"][i]:
                 return i
         return len(opts) - 2  # none of these
 
+    fit = [(scores[cid]["score"]["probs"], target(cid, scores[cid]["score"]["options"]))
+           for cid in pool if pool[cid]["split"] == "calib" and cid in scores]
+    t = ddx.calibrate([p for p, _ in fit], [c for _, c in fit]) if fit else 1.0
+    acc = [max(range(len(p)), key=p.__getitem__) == c for p, c in fit]
+    return t, sum(acc) / len(acc) if acc else 0.0
+
+
+def panel_rows(pool: dict, scores: dict[str, dict], members: list[str], recs: dict[str, dict]) -> dict:
+    """Rows on the test half: majority, weighted calibrated, equal calibrated, max probability raw/calibrated."""
     temps, weights = {}, {}
-    calib = [cid for cid in pool if pool[cid]["split"] == "calib"]
     for m in members:
-        fit = [(scores[m][cid]["score"]["probs"], target(cid, scores[m][cid]["score"]["options"]))
-               for cid in calib if cid in scores[m]]
-        temps[m] = ddx.calibrate([p for p, _ in fit], [c for _, c in fit]) if fit else 1.0
-        acc = [max(range(len(p)), key=p.__getitem__) == c for p, c in fit]
-        weights[m] = sum(acc) / len(acc) if acc else 0.0
+        temps[m], weights[m] = fit_panel_scores(pool, scores[m])
     rows: dict[str, list[dict]] = {}
 
     def add(name, right, right3, conf, sec):
@@ -329,6 +333,7 @@ def panel_rows(pool: dict, scores: dict[str, dict], members: list[str], recs: di
     for cid in sorted(c for c in pool if pool[c]["split"] == "test"):
         p = pool[cid]
         k = len(p["clusters"])
+        ks = len(ddx.options_for(p["clusters"])) - 2  # names scored: the pool's first 8 clusters
         voters = [m for m in members if not p["votes"][m]["refused"] and cid in scores[m]]
         sec = max(recs[m][cid]["greedy"]["seconds"] + scores[m][cid]["score"]["seconds"] for m in voters) if voters else 0.0
         # majority: one vote per member on its own greedy top-1, mapped to a pooled cluster
@@ -347,7 +352,7 @@ def panel_rows(pool: dict, scores: dict[str, dict], members: list[str], recs: di
             add("panel, majority", False, False, 0.0, sec)
 
         def combine(ws: dict[str, float], calibrated: bool) -> list[float]:
-            tot = [0.0] * (k + 2)
+            tot = [0.0] * (ks + 2)
             wsum = sum(ws[m] for m in voters) or 1.0
             for m in voters:
                 probs = scores[m][cid]["score"]["probs"]
@@ -358,8 +363,8 @@ def panel_rows(pool: dict, scores: dict[str, dict], members: list[str], recs: di
             return tot
 
         def add_dist(name, probs):
-            order = sorted(range(k + 2), key=lambda i: -probs[i])
-            ok = [i < k and p["match"][i] for i in range(k + 2)]
+            order = sorted(range(ks + 2), key=lambda i: -probs[i])
+            ok = [i < ks and p["match"][i] for i in range(ks + 2)]
             add(name, ok[order[0]], any(ok[i] for i in order[:3]), probs[order[0]], sec)
 
         if voters:
@@ -524,11 +529,20 @@ def cmd_export_calibration(args) -> int:
         pool = load(f"panel-{args.pool}", ".pool")
         members = next(iter(pool.values()))["members"]
         pan = panel_rows(pool, {m: load(m, f".panel-{args.pool}") for m in members}, members, {m: load(m) for m in members})
+        if args.label not in members:
+            # a doctor outside the pool (e.g. another quant of a member) scores the pooled options itself
+            path = OUT / f"{args.label}.panel-{args.pool}.jsonl"
+            if not path.exists():
+                sys.exit(f"{args.label} is not a member of pool {args.pool}: run panel-score --pool {args.pool} "
+                         f"--label {args.label} first")
+            out["doctor"]["weight"] = fit_panel_scores(pool, load(args.label, f".panel-{args.pool}"))[1]
+        if args.replaces and args.replaces not in members:
+            sys.exit(f"--replaces {args.replaces}: not a member of pool {args.pool} ({' '.join(members)})")
         for m in members:
             entry = {"temperature": pan["temperatures"][m], "weight": pan["weights"][m]}
             if m == args.label:
                 out["doctor"]["weight"] = entry["weight"]
-            else:
+            elif m != args.replaces:
                 out["members"][m] = entry
     write_atomic(Path(args.out), json.dumps(out, indent=1) + "\n")
     print(json.dumps(out["doctor"], indent=1))
@@ -560,7 +574,7 @@ def cmd_ladder(args) -> int:
             asked += 1
             pr = pool[cid]
             voters = [m for m in members if not pr["votes"][m]["refused"] and cid in scores[m]]
-            k = len(pr["clusters"])
+            k = len(ddx.options_for(pr["clusters"])) - 2
             tot = [0.0] * (k + 2)
             wsum = sum(pan["weights"][m] for m in voters) or 1.0
             for m in voters:
@@ -634,6 +648,7 @@ def main() -> int:
     ec = sub.add_parser("export-calibration")
     ec.add_argument("label")
     ec.add_argument("--pool")
+    ec.add_argument("--replaces", help="pool member that is the doctor's model at another quant: left out of members")
     ec.add_argument("--target", type=float, default=0.9)
     ec.add_argument("--out", default=str(HERE.parent / "salve" / "calibration.json"))
     ld = sub.add_parser("ladder")
