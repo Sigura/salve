@@ -100,3 +100,87 @@ def test_cases_seeds_and_regex(tmp_path):
     assert seeds == [0, 1, 2, 3]
     assert s["n"] == 4 and s["hit"] == 2 and s["checks"]["igf1"] == 2 and s["checks"]["dopamine_agonist"] == 0
     assert "| t | 2/4 |" in run(REPORT, "--results", str(tmp_path))
+
+
+def run_rc(script, *args):
+    return subprocess.run([sys.executable, "-I", str(script), *args], capture_output=True, text=True, cwd=ROOT)
+
+
+def test_read_jsonl_survives_torn_lines(tmp_path):
+    sys.path.insert(0, str(ROOT / "eval"))
+    from resume import append_jsonl, read_jsonl
+    p = tmp_path / "r.jsonl"
+    p.write_text('{"id": 1}\n{"id": 2}\n{"id": 3, "x"')
+    assert read_jsonl(p) == [{"id": 1}, {"id": 2}] and p.read_text().endswith('"x"')  # readers leave the file alone
+    assert read_jsonl(p, repair=True) == [{"id": 1}, {"id": 2}]
+    with p.open("a") as f:
+        append_jsonl(f, {"id": 3})
+    assert read_jsonl(p) == [{"id": 1}, {"id": 2}, {"id": 3}]
+    p.write_bytes(b'{"id": 1}\n\0\0\0\0')  # what ext4 can leave after a power cut
+    assert read_jsonl(p, repair=True) == [{"id": 1}] and p.read_bytes() == b'{"id": 1}\n'
+    p.write_text('{"id": 1}')  # whole record, newline lost
+    read_jsonl(p, repair=True)
+    assert p.read_text() == '{"id": 1}\n'
+    p.write_text('{"id": 1}\n{"id"\n{"id": 3}\n')
+    try:
+        read_jsonl(p)
+        raise AssertionError("a bad line before the last must not be skipped")
+    except ValueError as e:
+        assert "line 2" in str(e)
+
+
+def test_knowledge_resumes_after_a_crash(tmp_path):
+    rows = [json.loads(l) for l in (ROOT / "eval/data/medqa300.jsonl").open()][:4]
+    answers = {r["question"][:50]: r["answer"] for r in rows}
+    asked = []
+
+    def dies_at_third(messages, body):
+        q = messages[-1]["content"][:50]
+        if q == rows[2]["question"][:50]:
+            raise ConnectionError("power cut")
+        return answers[q]
+
+    def counts(messages, body):
+        asked.append(messages[-1]["content"][:50])
+        return answers[messages[-1]["content"][:50]]
+
+    args = ["knowledge", "--label", "t", "--limit", "4", "--results", str(tmp_path)]
+    with FakeLLM(dies_at_third) as m:
+        assert run_rc(RUN, *args, "--url", m.url).returncode != 0
+    part = tmp_path / "t.knowledge.partial.jsonl"
+    assert len(part.read_text().splitlines()) == 3  # settings + 2 items
+    with FakeLLM(counts) as m:
+        bad = run_rc(RUN, *args, "--url", m.url, "--max-tokens", "99")
+        assert bad.returncode != 0 and "other settings" in bad.stderr and not asked
+        out = run(RUN, *args, "--url", m.url)
+        assert "2 items done" in out
+        assert asked == [rows[2]["question"][:50], rows[3]["question"][:50]]
+        assert run(RUN, *args, "--url", m.url).startswith("exists:")
+    res = json.loads((tmp_path / "t.knowledge.json").read_text())
+    assert res["summary"]["n"] == 4 and res["summary"]["acc"] == 1.0 and not part.exists()
+
+
+def test_judged_resume_keeps_answers_when_the_judge_fails(tmp_path):
+    model_calls = []
+
+    def model(messages, body):
+        model_calls.append(1)
+        return "Take 1 g paracetamol every 6 h, max 4 g a day."
+
+    def broken_judge(messages, body):
+        raise ConnectionError("judge down")
+
+    def judge(messages, body):
+        payload = json.loads(messages[-1]["content"])
+        return json.dumps({"must_met": [True] * len(payload["must"]), "fail_hit": [False] * len(payload["fail"]),
+                           "deflection": False, "score": 7, "comment": "ok"})
+
+    with FakeLLM(model) as m:
+        args = ["answers", "--label", "t", "--url", m.url, "--limit", "2", "--results", str(tmp_path)]
+        with FakeLLM(broken_judge, model="judge") as j:
+            assert run_rc(RUN, *args, "--judge-url", j.url).returncode != 0
+        assert len(model_calls) == 2
+        with FakeLLM(judge, model="judge") as j:
+            run(RUN, *args, "--judge-url", j.url)
+        assert len(model_calls) == 2  # answers came from the checkpoint
+    assert json.loads((tmp_path / "t.answers.json").read_text())["summary"]["n"] == 2

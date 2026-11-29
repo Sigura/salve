@@ -9,6 +9,7 @@ calibrate()/apply_temperature(): one temperature per model, fitted on the calibr
 """
 import json
 import math
+import os
 import re
 import threading
 import time
@@ -132,7 +133,10 @@ class Merger:
         if self.cache_file:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.cache_file.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.cache, indent=0, sort_keys=True))
+            with tmp.open("w") as f:
+                f.write(json.dumps(self.cache, indent=0, sort_keys=True))
+                f.flush()
+                os.fsync(f.fileno())
             tmp.replace(self.cache_file)
 
     def p_same(self, a: str, b: str) -> float:

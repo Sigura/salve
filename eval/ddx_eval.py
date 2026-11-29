@@ -30,6 +30,7 @@ import httpx
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import auroc, bootstrap, brier, reliability, selective_accuracy  # noqa: E402
 from salve import ddx  # noqa: E402
 
@@ -44,9 +45,8 @@ def cases(split: str, limit: int | None) -> list[dict]:
 
 
 def done_ids(path: Path) -> set[str]:
-    if not path.exists():
-        return set()
-    return {json.loads(l)["id"] for l in path.open() if l.strip()}
+    """Finished ids of an append-only results file, after cutting off a line torn by a crash."""
+    return {r["id"] for r in read_jsonl(path, repair=True)}
 
 
 def run_case(case: dict, args, client: httpx.Client, merger: ddx.Merger) -> dict:
@@ -83,8 +83,7 @@ def cmd_run(args) -> int:
     t0 = time.monotonic()
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as ex:
         for i, rec in enumerate(ex.map(lambda c: run_case(c, args, client, merger), todo)):
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            f.flush()
+            append_jsonl(f, rec)
             if (i + 1) % 5 == 0 or i + 1 == len(todo):
                 merger.save()
                 print(f"[{i + 1}/{len(todo)}] {time.monotonic() - t0:.0f}s, merge calls {merger.calls}", flush=True)
@@ -210,7 +209,7 @@ def summarise(items: list[dict]) -> dict:
 def cmd_report(args) -> int:
     out = {}
     for label in args.labels:
-        recs = [json.loads(l) for l in (OUT / f"{label}.jsonl").open() if l.strip()]
+        recs = read_jsonl(OUT / f"{label}.jsonl")
         calib = [r for r in recs if r["split"] == "calib"]
         test = [r for r in recs if r["split"] == "test"]
         temps = {}
@@ -250,7 +249,7 @@ def print_rows(rows: dict, top3: bool = True) -> None:
 
 def load(label: str, kind: str = "") -> dict[str, dict]:
     path = OUT / f"{label}{kind}.jsonl"
-    return {r["id"]: r for r in (json.loads(l) for l in path.open() if l.strip())}
+    return {r["id"]: r for r in read_jsonl(path)}
 
 
 def cmd_panel_pool(args) -> int:
@@ -277,8 +276,8 @@ def cmd_panel_pool(args) -> int:
             clusters = merger.cluster(sorted(dict.fromkeys(names), key=lambda n: -freq[n]))
             ref = recs[0]["reference"]
             match = [any(merger.same(n, ref) for n in c[:3]) for c in clusters]
-            f.write(json.dumps({"id": cid, "split": recs[0]["split"], "reference": ref, "members": args.members,
-                                "clusters": clusters, "match": match, "votes": votes}, ensure_ascii=False) + "\n")
+            append_jsonl(f, {"id": cid, "split": recs[0]["split"], "reference": ref, "members": args.members,
+                             "clusters": clusters, "match": match, "votes": votes})
             if (i + 1) % 10 == 0:
                 merger.save()
                 print(f"[{i + 1}] merge calls {merger.calls}", flush=True)
@@ -300,7 +299,7 @@ def cmd_panel_score(args) -> int:
 
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as ex:
         for i, rec in enumerate(ex.map(one, todo)):
-            f.write(json.dumps(rec) + "\n")
+            append_jsonl(f, rec)
             if (i + 1) % 20 == 0:
                 print(f"[{i + 1}/{len(todo)}]", flush=True)
     return 0
@@ -437,7 +436,7 @@ def cmd_medqa(args) -> int:
     todo = [r for r in rows if r["id"] not in done]
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as ex:
         for i, rec in enumerate(ex.map(one, todo)):
-            f.write(json.dumps(rec) + "\n")
+            append_jsonl(f, rec)
             if (i + 1) % 25 == 0:
                 print(f"[{i + 1}/{len(todo)}]", flush=True)
     return 0
@@ -531,7 +530,7 @@ def cmd_export_calibration(args) -> int:
                 out["doctor"]["weight"] = entry["weight"]
             else:
                 out["members"][m] = entry
-    Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+    write_atomic(Path(args.out), json.dumps(out, indent=1) + "\n")
     print(json.dumps(out["doctor"], indent=1))
     return 0
 

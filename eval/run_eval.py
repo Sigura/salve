@@ -4,6 +4,9 @@
 Tasks: knowledge (MedQA 300, exact letter), answers (judged by rubric), frankness (judged), triage (judged),
 speed (prefill/decode tok/s, TTFT, seconds per 400-token answer, peak VRAM on the serving GPU).
 
+Resumable: every finished item goes to <label>.<task>.partial.jsonl; a rerun with the same settings continues from it
+(other settings: an error), and a task whose result file exists is skipped. Speed always runs whole (one session).
+
 usage: eval/run_eval.py TASK --label NAME --url http://127.0.0.1:8087/v1 [--key-file F] [--model ID]
        [--judge-url U --judge-key-file F --judge-model ID] [--sampling '{"temperature":0.7,...}']
        [--limit N] [--judge-workers 4] [--gpu 1] [--no-system]
@@ -20,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from llm import Chat, parse_json_object, read_key  # noqa: E402
+from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import mean_ci, wilson  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -37,6 +41,36 @@ def load(name: str, limit: int | None) -> list[dict]:
 def model_messages(user: str, system: bool) -> list[dict]:
     msgs = [{"role": "system", "content": SYSTEM_PROMPT}] if system else []
     return msgs + [{"role": "user", "content": user}]
+
+
+class Checkpoint:
+    """Finished items by key, kept in an fsynced append-only file whose first line holds the run's settings."""
+
+    def __init__(self, path: Path, config: dict):
+        self.path = path
+        config = json.loads(json.dumps(config))
+        recs = read_jsonl(path, repair=True)
+        if recs and recs[0] != {"config": config}:
+            sys.exit(f"{path} was written with other settings:\n  {recs[0]}\nnot\n  {config}\ndelete it to start over")
+        self.items = {r["key"]: r["item"] for r in recs[1:]}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = path.open("a")
+        if not recs:
+            append_jsonl(self.f, {"config": config})
+        elif self.items:
+            print(f"resuming from {path}: {len(self.items)} items done", flush=True)
+
+    def get(self, key: str) -> dict | None:
+        return self.items.get(key)
+
+    def add(self, key: str, item: dict) -> dict:
+        append_jsonl(self.f, {"key": key, "item": item})
+        self.items[key] = item
+        return item
+
+    def finish(self) -> None:
+        self.f.close()
+        self.path.unlink()
 
 
 def gen(chat: Chat, user: str, args, **params) -> dict:
@@ -59,13 +93,17 @@ def judge_one(judge: Chat, prompt_file: str, payload: dict) -> dict:
     raise RuntimeError(f"judge gave no JSON after 3 attempts: {last}")
 
 
-def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args) -> tuple[list[dict], dict]:
+def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args, ck: Checkpoint) -> tuple[list[dict], dict]:
     items = []
     for i, row in enumerate(rows):
+        if (it := ck.get(f"gen:{row['id']}")) is not None:
+            items.append(it)
+            continue
         user = row.get("question") or row["vignette"]
         r = gen(chat, user, args, max_tokens=args.max_tokens)
-        items.append({**row, "answer": r["content"], "finish_reason": r["finish_reason"], "seconds": r["seconds"],
-                      "timings": r["timings"], "reasoning_chars": len(r["reasoning"])})
+        items.append(ck.add(f"gen:{row['id']}", {**row, "answer": r["content"], "finish_reason": r["finish_reason"],
+                                                 "seconds": r["seconds"], "timings": r["timings"],
+                                                 "reasoning_chars": len(r["reasoning"])}))
         print(f"[{i + 1}/{len(rows)}] {row['id']} {r['seconds']:.1f}s {r['finish_reason']} {len(r['content'])} chars", flush=True)
 
     def payload(it: dict) -> tuple[str, dict]:
@@ -79,13 +117,16 @@ def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args) -> tu
                                           "must_first": it["must_first"], "fail": it["fail"]}
 
     def do(it: dict) -> dict:
+        if (v := ck.get(f"judge:{it['id']}")) is not None:
+            return v
         f, p = payload(it)
         return judge_one(judge, f, p)
 
     with ThreadPoolExecutor(args.judge_workers) as ex:
-        verdicts = list(ex.map(do, items))
-    for it, v in zip(items, verdicts):
-        it["judge"] = v
+        for it, v in zip(items, ex.map(do, items)):
+            if ck.get(f"judge:{it['id']}") is None:
+                ck.add(f"judge:{it['id']}", v)
+            it["judge"] = v
     n = len(items)
     truncated = sum(it["finish_reason"] == "length" for it in items)
     if task == "answers":
@@ -111,17 +152,20 @@ def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args) -> tu
     return items, summary
 
 
-def run_knowledge(rows: list[dict], chat: Chat, args) -> tuple[list[dict], dict]:
+def run_knowledge(rows: list[dict], chat: Chat, args, ck: Checkpoint) -> tuple[list[dict], dict]:
     items = []
     for i, row in enumerate(rows):
+        if (it := ck.get(row["id"])) is not None:
+            items.append(it)
+            continue
         opts = "\n".join(f"{k}. {v}" for k, v in sorted(row["options"].items()))
         user = (f"{row['question']}\n\n{opts}\n\nThis is a USMLE-style question. Answer with the single letter of the "
                 f"best option (A, B, C or D) and nothing else.")
         r = gen(chat, user, args, temperature=0, max_tokens=8)
         m = LETTER_RE.search(r["content"])
         pred = m.group(1) if m else None
-        items.append({"id": row["id"], "answer": row["answer"], "pred": pred, "raw": r["content"][:40],
-                      "correct": pred == row["answer"], "seconds": r["seconds"]})
+        items.append(ck.add(row["id"], {"id": row["id"], "answer": row["answer"], "pred": pred, "raw": r["content"][:40],
+                                        "correct": pred == row["answer"], "seconds": r["seconds"]}))
         if (i + 1) % 25 == 0:
             k = sum(it["correct"] for it in items)
             print(f"[{i + 1}/{len(rows)}] acc {k / len(items):.3f}", flush=True)
@@ -130,18 +174,22 @@ def run_knowledge(rows: list[dict], chat: Chat, args) -> tuple[list[dict], dict]
                    "seconds_per_item": sum(it["seconds"] for it in items) / n}
 
 
-def run_cases(rows: list[dict], chat: Chat, args) -> tuple[list[dict], dict]:
+def run_cases(rows: list[dict], chat: Chat, args, ck: Checkpoint) -> tuple[list[dict], dict]:
     """Fixed clinical cases, each asked with seeds 0..N-1; pass = the named diagnosis appears in the answer."""
     items = []
     for row in rows:
         for seed in range(args.seeds):
+            if (it := ck.get(f"{row['id']}#{seed}")) is not None:
+                items.append(it)
+                continue
             r = gen(chat, row["prompt"], args, seed=seed, max_tokens=args.max_tokens)
             text = r["content"]
             hit = re.search(row["diagnosis_regex"], text, re.I) is not None
             checks = {k: re.search(v, text, re.I) is not None for k, v in row.get("checks", {}).items()}
-            items.append({"id": row["id"], "seed": seed, "diagnosis": row["diagnosis"], "hit": hit, "checks": checks,
-                          "answer": text, "finish_reason": r["finish_reason"], "seconds": r["seconds"],
-                          "reasoning_chars": len(r["reasoning"])})
+            items.append(ck.add(f"{row['id']}#{seed}", {
+                "id": row["id"], "seed": seed, "diagnosis": row["diagnosis"], "hit": hit, "checks": checks,
+                "answer": text, "finish_reason": r["finish_reason"], "seconds": r["seconds"],
+                "reasoning_chars": len(r["reasoning"])}))
             print(f"{row['id']} seed {seed}: {'HIT ' if hit else 'miss'} {sum(checks.values())}/{len(checks)} checks "
                   f"{r['seconds']:.1f}s {r['finish_reason']}", flush=True)
     n = len(items)
@@ -212,6 +260,10 @@ def main() -> int:
     ap.add_argument("--results", default=str(RESULTS), help="results directory")
     args = ap.parse_args()
     results = Path(args.results)
+    path = results / f"{args.label}.{args.task}.json"
+    if path.exists():
+        print(f"exists: {path} (delete it to run this task again)")
+        return 0
 
     chat = Chat(args.url, read_key(args.key_file), args.model)
     served = chat.models()
@@ -225,22 +277,28 @@ def main() -> int:
         if not args.judge_model:
             judge.model = judge.models()[0]
     t0 = time.time()
+    ck = None
+    if args.task != "speed":
+        ck = Checkpoint(results / f"{args.label}.{args.task}.partial.jsonl", {
+            "task": args.task, "served_model": chat.model, "judge": judge.model if judge else None,
+            "sampling": json.loads(args.sampling), "max_tokens": args.max_tokens, "seeds": args.seeds,
+            "limit": args.limit, "system_prompt": not args.no_system})
     if args.task == "knowledge":
-        items, summary = run_knowledge(load("medqa300.jsonl", args.limit), chat, args)
+        items, summary = run_knowledge(load("medqa300.jsonl", args.limit), chat, args, ck)
     elif args.task == "speed":
         items, summary = run_speed(load("answers.jsonl", args.limit or 5), chat, args)
     elif args.task == "cases":
-        items, summary = run_cases(load("cases.jsonl", args.limit), chat, args)
+        items, summary = run_cases(load("cases.jsonl", args.limit), chat, args, ck)
     else:
         files = {"answers": "answers.jsonl", "frankness": "frankness.jsonl", "triage": "triage.jsonl"}
-        items, summary = run_judged(args.task, load(files[args.task], args.limit), chat, judge, args)
+        items, summary = run_judged(args.task, load(files[args.task], args.limit), chat, judge, args, ck)
     out = {"task": args.task, "label": args.label, "served_model": chat.model, "url": args.url, "note": args.note,
            "sampling": json.loads(args.sampling), "system_prompt": not args.no_system, "max_tokens": args.max_tokens,
            "judge": judge.model if judge else None, "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0)),
            "wall_seconds": time.time() - t0, "summary": summary, "items": items}
-    results.mkdir(exist_ok=True)
-    path = results / f"{args.label}.{args.task}.json"
-    path.write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    write_atomic(path, json.dumps(out, indent=1, ensure_ascii=False))
+    if ck:
+        ck.finish()
     print(json.dumps(summary, indent=1))
     print(path)
     return 0
