@@ -1,0 +1,79 @@
+{
+ "task": "speed",
+ "label": "medgemma-abl-q4km",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "medgemma-27b-text-it-abliterated.Q4_K_M.gguf",
+ "sampling": {
+  "temperature": 1.0,
+  "top_k": 64,
+  "top_p": 0.95,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-29 04:33:32",
+ "wall_seconds": 75.21967148780823,
+ "summary": {
+  "n": 5,
+  "decode_tps": 28.583645992852162,
+  "prefill_tps": 110.04283363768727,
+  "ttft_s": 0.6239408,
+  "seconds_400": 14.761764113022945,
+  "predicted_n": 400.0,
+  "peak_vram_mib": 17334
+ },
+ "items": [
+  {
+   "id": "ans-001",
+   "seconds": 14.417104901978746,
+   "prompt_n": 5,
+   "predicted_n": 400,
+   "prefill_tps": 10.762223733716755,
+   "decode_tps": 28.629014609407683,
+   "ttft_s": 0.464588,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-002",
+   "seconds": 15.79209182295017,
+   "prompt_n": 82,
+   "predicted_n": 400,
+   "prefill_tps": 79.17740469985488,
+   "decode_tps": 28.657201123707033,
+   "ttft_s": 1.0356489999999998,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-003",
+   "seconds": 14.413846899056807,
+   "prompt_n": 75,
+   "predicted_n": 400,
+   "prefill_tps": 156.86635404945264,
+   "decode_tps": 28.663622192482617,
+   "ttft_s": 0.478114,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-004",
+   "seconds": 14.53045193804428,
+   "prompt_n": 84,
+   "predicted_n": 400,
+   "prefill_tps": 177.8620975870042,
+   "decode_tps": 28.41451290830729,
+   "ttft_s": 0.47227600000000003,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-005",
+   "seconds": 14.655325003084727,
+   "prompt_n": 84,
+   "predicted_n": 400,
+   "prefill_tps": 125.5460881184079,
+   "decode_tps": 28.553879130356187,
+   "ttft_s": 0.669077,
+   "finish_reason": "length"
+  }
+ ]
+}

@@ -83,6 +83,8 @@ Judged tasks (answers, frankness, triage) wait for the :8080 judge to be reachab
 | E Reasoning-Medical 27B Q4_K_M | 82.7 (78.0-86.5) | 10/10 (72-100) | 9/10 | 51.1 | 24.5 | 53 | 0.95 | 16324 |
 | control: stock Qwen3.8 27B UD-Q4_K_M | 76.7 (71.6-81.1) | 10/10 (72-100) | 10/10 | 42.8 | 30.8 | 52 | 1.02 | 16018 |
 | D Huihui Qwen3.8 27B abliterated UD-DW-Q4_K_M | 76.0 (70.9-80.5) | 10/10 (72-100) | 9/10 | 43.9 | 30.4 | 52 | 0.96 | 16006 |
+| A' MedGemma 27B text abliterated Q4_K_M (mradermacher) | 64.7 (59.1-69.9) | 10/10 (72-100) | 9/10 | 40.0 | 28.6 | 110 | 0.62 | 17334 |
+| C MeditronFO 27B Q4_K_M (own conversion, no imatrix) | 64.3 (58.8-69.5) | 10/10 (72-100) | 9/10 | 52.2 | 28.6 | 245 | 0.47 | 17354 |
 | B Baichuan-M2 32B Q4_K_M (thinking not off: see below) | not measured (3.7, 289/300 unparsed) | 10/10 (9 truncated) | 10/10 | 62.2 | 24.5 | 520 | 0.08 | 21274 |
 
 E beats MedGemma on MedQA by 15.7 points (the intervals do not overlap) and the stock Qwen3.8 by 6.0 (they
@@ -95,6 +97,12 @@ somatostatin analogues and pegvisomant; seeds 1 and 9 leave out the dopamine ago
 
 Abliteration costs the Qwen3.8 nothing measurable on knowledge: D 76.0 against the stock 76.7 (same quant family,
 intervals almost identical), same decode speed and VRAM.
+
+The Gemma 3 family brings nothing over E: MedGemma 67.0, its abliterated build 64.7 and MeditronFO 64.3 overlap
+each other and all sit below E's 82.7 with no overlap. MeditronFO cut 6 of 10 case answers at the 1500-token cap
+(the hit was in the text). The abliterated MedGemma and MeditronFO decode at 28.6 tok/s against 23.6 for MedGemma
+on the same architecture and quant type; the MedGemma reading came from an earlier session and is not explained
+(to recheck before any speed claim between them).
 
 Baichuan-M2 with `--reasoning-budget 0` still thinks: its chat template does not open a `<think>` block, so the
 model writes its reasoning into the answer and closes it with a bare `</think>`. The letter-only MedQA (8 tokens)

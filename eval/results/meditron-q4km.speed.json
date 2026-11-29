@@ -1,0 +1,79 @@
+{
+ "task": "speed",
+ "label": "meditron-q4km",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "Gemma-3-27B-MeditronFO-Q4_K_M.gguf",
+ "sampling": {
+  "temperature": 1.0,
+  "top_k": 64,
+  "top_p": 0.95,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-29 04:18:09",
+ "wall_seconds": 75.13962364196777,
+ "summary": {
+  "n": 5,
+  "decode_tps": 28.64892038894228,
+  "prefill_tps": 245.021757070799,
+  "ttft_s": 0.47125880000000003,
+  "seconds_400": 14.785781684424729,
+  "predicted_n": 400.0,
+  "peak_vram_mib": 17354
+ },
+ "items": [
+  {
+   "id": "ans-001",
+   "seconds": 14.382758132065646,
+   "prompt_n": 5,
+   "predicted_n": 400,
+   "prefill_tps": 11.783392957301697,
+   "decode_tps": 28.60690400024893,
+   "ttft_s": 0.42432600000000004,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-002",
+   "seconds": 15.74811846902594,
+   "prompt_n": 129,
+   "predicted_n": 400,
+   "prefill_tps": 156.44309049080684,
+   "decode_tps": 28.81210507016506,
+   "ttft_s": 0.824581,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-003",
+   "seconds": 14.684516991954297,
+   "prompt_n": 123,
+   "predicted_n": 400,
+   "prefill_tps": 351.00135263935897,
+   "decode_tps": 28.665036902463296,
+   "ttft_s": 0.350426,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-004",
+   "seconds": 14.46913767803926,
+   "prompt_n": 133,
+   "predicted_n": 400,
+   "prefill_tps": 343.55916967173306,
+   "decode_tps": 28.357862291946393,
+   "ttft_s": 0.387124,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-005",
+   "seconds": 14.644377151038498,
+   "prompt_n": 134,
+   "predicted_n": 400,
+   "prefill_tps": 362.32177959479446,
+   "decode_tps": 28.80269367988773,
+   "ttft_s": 0.36983699999999997,
+   "finish_reason": "length"
+  }
+ ]
+}

@@ -1,0 +1,2430 @@
+{
+ "task": "knowledge",
+ "label": "meditron-q4km",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "Gemma-3-27B-MeditronFO-Q4_K_M.gguf",
+ "sampling": {
+  "temperature": 1.0,
+  "top_k": 64,
+  "top_p": 0.95,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-29 04:12:34",
+ "wall_seconds": 334.5365011692047,
+ "summary": {
+  "n": 300,
+  "acc": 0.6433333333333333,
+  "acc_ci": [
+   0.5876287210234448,
+   0.6954134957105376
+  ],
+  "unparsed": 0,
+  "seconds_per_item": 1.1149120162357575
+ },
+ "items": [
+  {
+   "id": "medqa-0000",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.7270469460636377
+  },
+  {
+   "id": "medqa-0002",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n\n\n**Explanation for a colleague",
+   "correct": true,
+   "seconds": 1.1739885959541425
+  },
+  {
+   "id": "medqa-0003",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\nThe vignette describes a septic",
+   "correct": false,
+   "seconds": 1.3984479219652712
+  },
+  {
+   "id": "medqa-0004",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nThe presentation is",
+   "correct": true,
+   "seconds": 0.9314968300750479
+  },
+  {
+   "id": "medqa-0006",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n…and here’s",
+   "correct": false,
+   "seconds": 1.3589084459235892
+  },
+  {
+   "id": "medqa-0018",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nThe presentation – sharp,",
+   "correct": true,
+   "seconds": 1.0148844720097259
+  },
+  {
+   "id": "medqa-0025",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nThe nitroblue tetraz",
+   "correct": true,
+   "seconds": 1.3187648960156366
+  },
+  {
+   "id": "medqa-0027",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n\n\nRifampin is",
+   "correct": true,
+   "seconds": 0.9779638309264556
+  },
+  {
+   "id": "medqa-0028",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.4011465080548078
+  },
+  {
+   "id": "medqa-0029",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nThe clinical picture is classic",
+   "correct": true,
+   "seconds": 1.028867425979115
+  },
+  {
+   "id": "medqa-0030",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 1.1958047760417685
+  },
+  {
+   "id": "medqa-0033",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 0.9409960319753736
+  },
+  {
+   "id": "medqa-0038",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 1.3528262099716812
+  },
+  {
+   "id": "medqa-0044",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\nThe picture is classic for",
+   "correct": false,
+   "seconds": 1.0865810560062528
+  },
+  {
+   "id": "medqa-0046",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n---\n\n**Explanation for",
+   "correct": false,
+   "seconds": 1.283132832031697
+  },
+  {
+   "id": "medqa-0054",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe presentation – lip sm",
+   "correct": true,
+   "seconds": 0.9156714970013127
+  },
+  {
+   "id": "medqa-0064",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe presentation is classic for",
+   "correct": true,
+   "seconds": 1.3633553630206734
+  },
+  {
+   "id": "medqa-0067",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.059484815923497
+  },
+  {
+   "id": "medqa-0073",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\n---\n\nNow, the reasoning",
+   "correct": true,
+   "seconds": 1.2378839469747618
+  },
+  {
+   "id": "medqa-0074",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nThe rash is",
+   "correct": false,
+   "seconds": 1.091485201031901
+  },
+  {
+   "id": "medqa-0079",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere’s why,",
+   "correct": true,
+   "seconds": 1.315695033990778
+  },
+  {
+   "id": "medqa-0080",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.\n\n…followed by the reasoning",
+   "correct": false,
+   "seconds": 0.8908685260685161
+  },
+  {
+   "id": "medqa-0082",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\n**Explanation for",
+   "correct": true,
+   "seconds": 1.4130187480477616
+  },
+  {
+   "id": "medqa-0083",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.1473529140930623
+  },
+  {
+   "id": "medqa-0084",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.1332502689911053
+  },
+  {
+   "id": "medqa-0086",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.1409513079561293
+  },
+  {
+   "id": "medqa-0092",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n***\n\nNow, the",
+   "correct": true,
+   "seconds": 1.0115022290265188
+  },
+  {
+   "id": "medqa-0093",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.2720498009584844
+  },
+  {
+   "id": "medqa-0095",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\nThe ultrasound shows bilateral,",
+   "correct": false,
+   "seconds": 1.003278817050159
+  },
+  {
+   "id": "medqa-0098",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n…followed by a full",
+   "correct": true,
+   "seconds": 1.150087623973377
+  },
+  {
+   "id": "medqa-0102",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe patient is receiving lab",
+   "correct": true,
+   "seconds": 0.8296167820226401
+  },
+  {
+   "id": "medqa-0118",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.2190643680514768
+  },
+  {
+   "id": "medqa-0125",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nYou’ve",
+   "correct": true,
+   "seconds": 1.027774328016676
+  },
+  {
+   "id": "medqa-0127",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.1150823280913755
+  },
+  {
+   "id": "medqa-0128",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.1201294580241665
+  },
+  {
+   "id": "medqa-0130",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.211174137890339
+  },
+  {
+   "id": "medqa-0141",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nThe picture is",
+   "correct": true,
+   "seconds": 1.4194914769614115
+  },
+  {
+   "id": "medqa-0143",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nThe histology (moderately",
+   "correct": true,
+   "seconds": 0.8286664800252765
+  },
+  {
+   "id": "medqa-0145",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nThe picture is nephrotic",
+   "correct": false,
+   "seconds": 1.1441011630231515
+  },
+  {
+   "id": "medqa-0147",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.038854873040691
+  },
+  {
+   "id": "medqa-0151",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\nThe ultrasound picture – a",
+   "correct": false,
+   "seconds": 1.0048167639179155
+  },
+  {
+   "id": "medqa-0161",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1466370649868622
+  },
+  {
+   "id": "medqa-0164",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.1937745239119977
+  },
+  {
+   "id": "medqa-0165",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n***\n\nNow, the",
+   "correct": false,
+   "seconds": 1.1549052989576012
+  },
+  {
+   "id": "medqa-0166",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1845262380084023
+  },
+  {
+   "id": "medqa-0168",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.2158753559924662
+  },
+  {
+   "id": "medqa-0170",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 0.9038924389751628
+  },
+  {
+   "id": "medqa-0183",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.",
+   "correct": false,
+   "seconds": 0.9123710930580273
+  },
+  {
+   "id": "medqa-0186",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere’s why:",
+   "correct": true,
+   "seconds": 0.9896408750209957
+  },
+  {
+   "id": "medqa-0187",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1411784559022635
+  },
+  {
+   "id": "medqa-0191",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\nThe constellation of sacral",
+   "correct": false,
+   "seconds": 1.154349865973927
+  },
+  {
+   "id": "medqa-0194",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\nThe peripheral smear shows bas",
+   "correct": false,
+   "seconds": 1.1797730160178617
+  },
+  {
+   "id": "medqa-0200",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.",
+   "correct": false,
+   "seconds": 1.1396813100436702
+  },
+  {
+   "id": "medqa-0202",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.1681676589651033
+  },
+  {
+   "id": "medqa-0205",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation**\n\nAfter",
+   "correct": true,
+   "seconds": 1.0041577910305932
+  },
+  {
+   "id": "medqa-0206",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nA LOD (logarith",
+   "correct": true,
+   "seconds": 1.0139431880088523
+  },
+  {
+   "id": "medqa-0207",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9204782120650634
+  },
+  {
+   "id": "medqa-0223",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.2839296060847118
+  },
+  {
+   "id": "medqa-0235",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9401974950451404
+  },
+  {
+   "id": "medqa-0236",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.0987032110569999
+  },
+  {
+   "id": "medqa-0237",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 1.0329234299715608
+  },
+  {
+   "id": "medqa-0239",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.1890735449269414
+  },
+  {
+   "id": "medqa-0240",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 0.9094791000243276
+  },
+  {
+   "id": "medqa-0243",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.2185114050516859
+  },
+  {
+   "id": "medqa-0245",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nThe patient is",
+   "correct": true,
+   "seconds": 1.1718008199241012
+  },
+  {
+   "id": "medqa-0253",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 1.1584317149827257
+  },
+  {
+   "id": "medqa-0254",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 0.9302848998922855
+  },
+  {
+   "id": "medqa-0255",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.138832148979418
+  },
+  {
+   "id": "medqa-0265",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nThe vignette points",
+   "correct": false,
+   "seconds": 0.9192882759962231
+  },
+  {
+   "id": "medqa-0266",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nThe question is",
+   "correct": false,
+   "seconds": 1.4075197069905698
+  },
+  {
+   "id": "medqa-0267",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nHemophilia A",
+   "correct": false,
+   "seconds": 0.8083342559402809
+  },
+  {
+   "id": "medqa-0271",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.3130720109911636
+  },
+  {
+   "id": "medqa-0273",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D.\n\n***\n\nNow, the",
+   "correct": false,
+   "seconds": 1.3210132120875642
+  },
+  {
+   "id": "medqa-0276",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 1.2384328020270914
+  },
+  {
+   "id": "medqa-0283",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.2517528579337522
+  },
+  {
+   "id": "medqa-0285",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, the",
+   "correct": false,
+   "seconds": 0.9821874749613926
+  },
+  {
+   "id": "medqa-0286",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.4817039159825072
+  },
+  {
+   "id": "medqa-0291",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 0.9542950299801305
+  },
+  {
+   "id": "medqa-0299",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere’s the reasoning",
+   "correct": true,
+   "seconds": 1.3331076600588858
+  },
+  {
+   "id": "medqa-0300",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\nThe presentation – unilateral leg",
+   "correct": false,
+   "seconds": 0.8788745140191168
+  },
+  {
+   "id": "medqa-0306",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.4636204509297386
+  },
+  {
+   "id": "medqa-0309",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nThe patient is unconscious (",
+   "correct": true,
+   "seconds": 1.0296934680081904
+  },
+  {
+   "id": "medqa-0314",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.",
+   "correct": false,
+   "seconds": 1.1243548720376566
+  },
+  {
+   "id": "medqa-0316",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nBupropion is contraindicated in",
+   "correct": true,
+   "seconds": 0.9122431620489806
+  },
+  {
+   "id": "medqa-0322",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 1.0906693319557235
+  },
+  {
+   "id": "medqa-0324",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nYou’ve",
+   "correct": true,
+   "seconds": 1.170779688982293
+  },
+  {
+   "id": "medqa-0327",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.2993587959790602
+  },
+  {
+   "id": "medqa-0331",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9867062190314755
+  },
+  {
+   "id": "medqa-0335",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.3522192100062966
+  },
+  {
+   "id": "medqa-0339",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n…followed by the reasoning",
+   "correct": true,
+   "seconds": 0.9782637590542436
+  },
+  {
+   "id": "medqa-0346",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 0.8995752800256014
+  },
+  {
+   "id": "medqa-0349",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere’s the reasoning",
+   "correct": true,
+   "seconds": 1.0970810420112684
+  },
+  {
+   "id": "medqa-0358",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.4249600750626996
+  },
+  {
+   "id": "medqa-0365",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nThe Darrow",
+   "correct": false,
+   "seconds": 0.9534796100342646
+  },
+  {
+   "id": "medqa-0367",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nHere’s",
+   "correct": true,
+   "seconds": 1.403824740089476
+  },
+  {
+   "id": "medqa-0369",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 0.6630958920577541
+  },
+  {
+   "id": "medqa-0373",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.2312123909359798
+  },
+  {
+   "id": "medqa-0376",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\nThe presentation – a",
+   "correct": false,
+   "seconds": 1.0707234119763598
+  },
+  {
+   "id": "medqa-0378",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.",
+   "correct": false,
+   "seconds": 1.2910476279212162
+  },
+  {
+   "id": "medqa-0382",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nBupropion is the only",
+   "correct": true,
+   "seconds": 1.0886711629573256
+  },
+  {
+   "id": "medqa-0385",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 0.966427571955137
+  },
+  {
+   "id": "medqa-0386",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.3799943870399147
+  },
+  {
+   "id": "medqa-0387",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 0.9464272820623592
+  },
+  {
+   "id": "medqa-0389",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.1591015050653368
+  },
+  {
+   "id": "medqa-0390",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.4194819879485294
+  },
+  {
+   "id": "medqa-0391",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe radial pulse disappearing with",
+   "correct": true,
+   "seconds": 0.947996781906113
+  },
+  {
+   "id": "medqa-0393",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D.\n\nHere’s why:",
+   "correct": false,
+   "seconds": 1.3958673569140956
+  },
+  {
+   "id": "medqa-0398",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.0430439019110054
+  },
+  {
+   "id": "medqa-0406",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\nThe image shows Negri",
+   "correct": false,
+   "seconds": 1.290492193074897
+  },
+  {
+   "id": "medqa-0408",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe patient has chronic hepatitis",
+   "correct": true,
+   "seconds": 1.3852641719859093
+  },
+  {
+   "id": "medqa-0416",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.6127657470060512
+  },
+  {
+   "id": "medqa-0418",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.094360935036093
+  },
+  {
+   "id": "medqa-0421",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.2227152709383518
+  },
+  {
+   "id": "medqa-0425",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.2501849479740486
+  },
+  {
+   "id": "medqa-0431",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nYou’ve",
+   "correct": false,
+   "seconds": 1.4216135840397328
+  },
+  {
+   "id": "medqa-0437",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHER2 (ERBB",
+   "correct": true,
+   "seconds": 1.2462852149037644
+  },
+  {
+   "id": "medqa-0440",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.113951592007652
+  },
+  {
+   "id": "medqa-0447",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.2227177509339526
+  },
+  {
+   "id": "medqa-0448",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation**\n\n1",
+   "correct": false,
+   "seconds": 1.1870563150150701
+  },
+  {
+   "id": "medqa-0451",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 0.9818374080350623
+  },
+  {
+   "id": "medqa-0452",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.9821954120416194
+  },
+  {
+   "id": "medqa-0454",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.",
+   "correct": false,
+   "seconds": 0.8266311279730871
+  },
+  {
+   "id": "medqa-0456",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 0.8025429770350456
+  },
+  {
+   "id": "medqa-0482",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHydroxyurea’s primary",
+   "correct": true,
+   "seconds": 0.8561545260017738
+  },
+  {
+   "id": "medqa-0488",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nThe clinical picture",
+   "correct": true,
+   "seconds": 0.6818808519747108
+  },
+  {
+   "id": "medqa-0490",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 0.8426822489127517
+  },
+  {
+   "id": "medqa-0491",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.8517806229647249
+  },
+  {
+   "id": "medqa-0495",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nTam",
+   "correct": false,
+   "seconds": 0.7769390869652852
+  },
+  {
+   "id": "medqa-0497",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nThe presentation – unilateral optic",
+   "correct": false,
+   "seconds": 0.8748768200166523
+  },
+  {
+   "id": "medqa-0499",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\nThe silent left 5",
+   "correct": false,
+   "seconds": 0.8522883409168571
+  },
+  {
+   "id": "medqa-0513",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.0406782319769263
+  },
+  {
+   "id": "medqa-0525",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 0.7350188429700211
+  },
+  {
+   "id": "medqa-0530",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.9421661109663546
+  },
+  {
+   "id": "medqa-0531",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.0362273070495576
+  },
+  {
+   "id": "medqa-0532",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.0155807570554316
+  },
+  {
+   "id": "medqa-0533",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.926422995980829
+  },
+  {
+   "id": "medqa-0552",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.0989340950036421
+  },
+  {
+   "id": "medqa-0555",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nThe boy has expressed suicidal",
+   "correct": true,
+   "seconds": 1.3903741199756041
+  },
+  {
+   "id": "medqa-0562",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 0.7138714430620894
+  },
+  {
+   "id": "medqa-0563",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.8118918200489134
+  },
+  {
+   "id": "medqa-0564",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\nHere’s the reasoning,",
+   "correct": true,
+   "seconds": 0.7621251860400662
+  },
+  {
+   "id": "medqa-0570",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D.\n\n—\n\nThe X-",
+   "correct": false,
+   "seconds": 1.0506467870436609
+  },
+  {
+   "id": "medqa-0573",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nThe wide, fixed splitting",
+   "correct": true,
+   "seconds": 0.7284019140060991
+  },
+  {
+   "id": "medqa-0575",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.",
+   "correct": false,
+   "seconds": 0.6955512909917161
+  },
+  {
+   "id": "medqa-0577",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 0.9661319460719824
+  },
+  {
+   "id": "medqa-0589",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 0.8851383790606633
+  },
+  {
+   "id": "medqa-0592",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.5694527929881588
+  },
+  {
+   "id": "medqa-0594",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9676271849311888
+  },
+  {
+   "id": "medqa-0596",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.8913763900054619
+  },
+  {
+   "id": "medqa-0600",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 0.6854444600176066
+  },
+  {
+   "id": "medqa-0616",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nThe question is",
+   "correct": false,
+   "seconds": 0.8402391899144277
+  },
+  {
+   "id": "medqa-0617",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nCiprofloxacin targets bacterial DNA",
+   "correct": true,
+   "seconds": 0.7071530650136992
+  },
+  {
+   "id": "medqa-0619",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A\n\n---\n\nNow, for you",
+   "correct": false,
+   "seconds": 0.8907634948845953
+  },
+  {
+   "id": "medqa-0621",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.7985050770221278
+  },
+  {
+   "id": "medqa-0630",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.185523413005285
+  },
+  {
+   "id": "medqa-0635",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.007798918057233
+  },
+  {
+   "id": "medqa-0637",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.4644968319917098
+  },
+  {
+   "id": "medqa-0639",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.\n\n***\n\nThe vignette describes",
+   "correct": false,
+   "seconds": 0.8227822959888726
+  },
+  {
+   "id": "medqa-0644",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.9136874940013513
+  },
+  {
+   "id": "medqa-0647",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.6627695420756936
+  },
+  {
+   "id": "medqa-0649",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe picture is classic for",
+   "correct": true,
+   "seconds": 0.9452710850164294
+  },
+  {
+   "id": "medqa-0655",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 0.5032808319665492
+  },
+  {
+   "id": "medqa-0664",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 0.6917790579609573
+  },
+  {
+   "id": "medqa-0666",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n…and here’s",
+   "correct": true,
+   "seconds": 1.1091859970474616
+  },
+  {
+   "id": "medqa-0667",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nYou’re",
+   "correct": true,
+   "seconds": 0.8926113029010594
+  },
+  {
+   "id": "medqa-0676",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe photomicrograph shows",
+   "correct": true,
+   "seconds": 1.638723851996474
+  },
+  {
+   "id": "medqa-0681",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9951656119665131
+  },
+  {
+   "id": "medqa-0682",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nThe picture is classic for",
+   "correct": true,
+   "seconds": 1.5179159879917279
+  },
+  {
+   "id": "medqa-0684",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 0.9229831109987572
+  },
+  {
+   "id": "medqa-0686",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe hyperammonemia",
+   "correct": true,
+   "seconds": 1.3808863039594144
+  },
+  {
+   "id": "medqa-0687",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9163765219273046
+  },
+  {
+   "id": "medqa-0691",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nHere’s the reasoning",
+   "correct": true,
+   "seconds": 1.4691403389442712
+  },
+  {
+   "id": "medqa-0692",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.8715661510359496
+  },
+  {
+   "id": "medqa-0701",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.1990727679803967
+  },
+  {
+   "id": "medqa-0710",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9236297119641677
+  },
+  {
+   "id": "medqa-0717",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.4245799669297412
+  },
+  {
+   "id": "medqa-0721",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nThe isolated left lateral ventricle",
+   "correct": true,
+   "seconds": 0.8078497509704903
+  },
+  {
+   "id": "medqa-0724",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nThe CSF profile",
+   "correct": false,
+   "seconds": 1.3558862659847364
+  },
+  {
+   "id": "medqa-0731",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.0492576980032027
+  },
+  {
+   "id": "medqa-0733",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nThe infant has classic pyl",
+   "correct": true,
+   "seconds": 1.2200500919716433
+  },
+  {
+   "id": "medqa-0734",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.043942828080617
+  },
+  {
+   "id": "medqa-0735",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\nThe labs show hypercalc",
+   "correct": false,
+   "seconds": 1.1729728759964928
+  },
+  {
+   "id": "medqa-0739",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe CT shows a crescent",
+   "correct": true,
+   "seconds": 1.3385287009878084
+  },
+  {
+   "id": "medqa-0751",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.1697312269825488
+  },
+  {
+   "id": "medqa-0752",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.366685269982554
+  },
+  {
+   "id": "medqa-0758",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.",
+   "correct": false,
+   "seconds": 1.4715070340316743
+  },
+  {
+   "id": "medqa-0761",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.1295558720594272
+  },
+  {
+   "id": "medqa-0762",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C\n\n---\n\nNow, the reasoning",
+   "correct": true,
+   "seconds": 1.1178691289387643
+  },
+  {
+   "id": "medqa-0769",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nThe presentation is classic essentia",
+   "correct": true,
+   "seconds": 1.1606907219393179
+  },
+  {
+   "id": "medqa-0775",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A\n\n…followed by the reasoning you",
+   "correct": true,
+   "seconds": 1.020720300031826
+  },
+  {
+   "id": "medqa-0788",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.0687438739696518
+  },
+  {
+   "id": "medqa-0794",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n…followed by the reasoning",
+   "correct": true,
+   "seconds": 1.0955306510441005
+  },
+  {
+   "id": "medqa-0795",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 1.1227267440408468
+  },
+  {
+   "id": "medqa-0801",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\nCarbamazepine is",
+   "correct": false,
+   "seconds": 0.870781044010073
+  },
+  {
+   "id": "medqa-0808",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.6028061569668353
+  },
+  {
+   "id": "medqa-0812",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.020352813997306
+  },
+  {
+   "id": "medqa-0816",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\nRaloxifene is",
+   "correct": false,
+   "seconds": 1.4550973479636014
+  },
+  {
+   "id": "medqa-0822",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.4816187460673973
+  },
+  {
+   "id": "medqa-0823",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.3006136590847746
+  },
+  {
+   "id": "medqa-0825",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.305927032022737
+  },
+  {
+   "id": "medqa-0829",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nThe patient is septic.",
+   "correct": false,
+   "seconds": 1.1545092379674315
+  },
+  {
+   "id": "medqa-0839",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\nThe drug in question is",
+   "correct": true,
+   "seconds": 1.1505697370739654
+  },
+  {
+   "id": "medqa-0848",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 1.1371487189317122
+  },
+  {
+   "id": "medqa-0850",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.096336966031231
+  },
+  {
+   "id": "medqa-0855",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.",
+   "correct": true,
+   "seconds": 1.0928047540364787
+  },
+  {
+   "id": "medqa-0856",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.882342272088863
+  },
+  {
+   "id": "medqa-0858",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1979309850139543
+  },
+  {
+   "id": "medqa-0861",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.7034377249656245
+  },
+  {
+   "id": "medqa-0871",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1964701319811866
+  },
+  {
+   "id": "medqa-0872",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.",
+   "correct": false,
+   "seconds": 0.8761802520602942
+  },
+  {
+   "id": "medqa-0889",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 0.9269134250935167
+  },
+  {
+   "id": "medqa-0891",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nHere’s the reasoning",
+   "correct": true,
+   "seconds": 1.292857579072006
+  },
+  {
+   "id": "medqa-0893",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n…followed by the reasoning",
+   "correct": true,
+   "seconds": 0.8976659019244835
+  },
+  {
+   "id": "medqa-0905",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 1.3874961150577292
+  },
+  {
+   "id": "medqa-0906",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\nThe clinical picture – a",
+   "correct": false,
+   "seconds": 1.909600205020979
+  },
+  {
+   "id": "medqa-0911",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\n***\n\nNow, for",
+   "correct": false,
+   "seconds": 0.970028753974475
+  },
+  {
+   "id": "medqa-0912",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 0.9947738350601867
+  },
+  {
+   "id": "medqa-0914",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 0.9413245919859037
+  },
+  {
+   "id": "medqa-0917",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 0.970749668078497
+  },
+  {
+   "id": "medqa-0922",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.504691201960668
+  },
+  {
+   "id": "medqa-0927",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 0.8686120180645958
+  },
+  {
+   "id": "medqa-0937",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.4935441591078416
+  },
+  {
+   "id": "medqa-0939",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe picture is classic for",
+   "correct": true,
+   "seconds": 0.859754421049729
+  },
+  {
+   "id": "medqa-0956",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n\n\nThe clinical picture – bilateral",
+   "correct": true,
+   "seconds": 1.7009202089393511
+  },
+  {
+   "id": "medqa-0963",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.8851157029857859
+  },
+  {
+   "id": "medqa-0965",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\nAllopurinol (",
+   "correct": false,
+   "seconds": 1.6706889850320294
+  },
+  {
+   "id": "medqa-0966",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 0.8349367399932817
+  },
+  {
+   "id": "medqa-0974",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 1.3933841910911724
+  },
+  {
+   "id": "medqa-0975",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 0.7473060420015827
+  },
+  {
+   "id": "medqa-0976",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.2973658050177619
+  },
+  {
+   "id": "medqa-0979",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1627879390725866
+  },
+  {
+   "id": "medqa-0981",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.12447668495588
+  },
+  {
+   "id": "medqa-0986",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\nHere’s the reasoning",
+   "correct": false,
+   "seconds": 1.1626498989062384
+  },
+  {
+   "id": "medqa-0995",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.",
+   "correct": true,
+   "seconds": 1.0864325140137225
+  },
+  {
+   "id": "medqa-0996",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nIgA exists predominantly as",
+   "correct": true,
+   "seconds": 1.2469053360400721
+  },
+  {
+   "id": "medqa-0997",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.079958318034187
+  },
+  {
+   "id": "medqa-1002",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe ECG shows a narrow",
+   "correct": true,
+   "seconds": 1.0966839690227062
+  },
+  {
+   "id": "medqa-1008",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.4448065779870376
+  },
+  {
+   "id": "medqa-1010",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.335968879982829
+  },
+  {
+   "id": "medqa-1012",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe first reaction, catal",
+   "correct": true,
+   "seconds": 1.2835638810647652
+  },
+  {
+   "id": "medqa-1031",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.",
+   "correct": true,
+   "seconds": 0.7840979049215093
+  },
+  {
+   "id": "medqa-1033",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B\n\n---\n\nNow, the reasoning",
+   "correct": true,
+   "seconds": 0.8862808280391619
+  },
+  {
+   "id": "medqa-1040",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.216737061040476
+  },
+  {
+   "id": "medqa-1041",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 0.8700697290478274
+  },
+  {
+   "id": "medqa-1047",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 1.492520557017997
+  },
+  {
+   "id": "medqa-1066",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.7677723310189322
+  },
+  {
+   "id": "medqa-1067",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nA third-",
+   "correct": true,
+   "seconds": 1.5217447660397738
+  },
+  {
+   "id": "medqa-1068",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.9884886820800602
+  },
+  {
+   "id": "medqa-1071",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nThe presentation –",
+   "correct": true,
+   "seconds": 1.4207189149456099
+  },
+  {
+   "id": "medqa-1074",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 0.8110107759712264
+  },
+  {
+   "id": "medqa-1080",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.\n\nThe clinical picture – a",
+   "correct": false,
+   "seconds": 1.3768755979835987
+  },
+  {
+   "id": "medqa-1082",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.913644906016998
+  },
+  {
+   "id": "medqa-1084",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nThe presentation – a term",
+   "correct": false,
+   "seconds": 1.4388038710458204
+  },
+  {
+   "id": "medqa-1090",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\nHere’s why:",
+   "correct": true,
+   "seconds": 0.9467527139931917
+  },
+  {
+   "id": "medqa-1094",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n…followed by the reasoning",
+   "correct": true,
+   "seconds": 1.360250275931321
+  },
+  {
+   "id": "medqa-1101",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.899565982981585
+  },
+  {
+   "id": "medqa-1106",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\n---\n\nThe question asks",
+   "correct": false,
+   "seconds": 1.3721943189157173
+  },
+  {
+   "id": "medqa-1107",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, the",
+   "correct": false,
+   "seconds": 0.9123171760002151
+  },
+  {
+   "id": "medqa-1112",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.3396468920400366
+  },
+  {
+   "id": "medqa-1114",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.0455940830288455
+  },
+  {
+   "id": "medqa-1120",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.342081825947389
+  },
+  {
+   "id": "medqa-1121",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.009544586064294
+  },
+  {
+   "id": "medqa-1123",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 1.2123227460542694
+  },
+  {
+   "id": "medqa-1128",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 0.8589964560233057
+  },
+  {
+   "id": "medqa-1131",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe presentation – sudden-",
+   "correct": true,
+   "seconds": 1.3372884190175682
+  },
+  {
+   "id": "medqa-1143",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": true,
+   "seconds": 0.908819355070591
+  },
+  {
+   "id": "medqa-1146",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\nHere’s the reasoning",
+   "correct": false,
+   "seconds": 1.447767966077663
+  },
+  {
+   "id": "medqa-1148",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nPregnancy causes hormonal changes",
+   "correct": true,
+   "seconds": 0.8212914750911295
+  },
+  {
+   "id": "medqa-1149",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, the",
+   "correct": false,
+   "seconds": 1.5123116220347583
+  },
+  {
+   "id": "medqa-1162",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B.",
+   "correct": false,
+   "seconds": 0.8382847940083593
+  },
+  {
+   "id": "medqa-1163",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D.",
+   "correct": false,
+   "seconds": 1.321208366076462
+  },
+  {
+   "id": "medqa-1165",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.2648058170452714
+  },
+  {
+   "id": "medqa-1166",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.623291637049988
+  },
+  {
+   "id": "medqa-1175",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.0545402519637719
+  },
+  {
+   "id": "medqa-1178",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 1.1385910339886323
+  },
+  {
+   "id": "medqa-1179",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A.\n\n\n\n**Explanation**\n\nThe",
+   "correct": false,
+   "seconds": 1.271533691091463
+  },
+  {
+   "id": "medqa-1187",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe presentation – sudden muscle",
+   "correct": true,
+   "seconds": 1.2697626750450581
+  },
+  {
+   "id": "medqa-1194",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.",
+   "correct": false,
+   "seconds": 1.0840271669439971
+  },
+  {
+   "id": "medqa-1202",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe CT shows dense calc",
+   "correct": true,
+   "seconds": 1.1004124839091673
+  },
+  {
+   "id": "medqa-1203",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n**Explanation**\n\nBu",
+   "correct": true,
+   "seconds": 1.1719379529822618
+  },
+  {
+   "id": "medqa-1207",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C.",
+   "correct": false,
+   "seconds": 0.9276942989090458
+  },
+  {
+   "id": "medqa-1208",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\nBruton’s",
+   "correct": true,
+   "seconds": 0.8426461990457028
+  },
+  {
+   "id": "medqa-1217",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A.",
+   "correct": false,
+   "seconds": 1.207167139975354
+  },
+  {
+   "id": "medqa-1221",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe vignette describes a classic",
+   "correct": true,
+   "seconds": 0.7929591169813648
+  },
+  {
+   "id": "medqa-1222",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B.",
+   "correct": false,
+   "seconds": 0.7500533909769729
+  },
+  {
+   "id": "medqa-1232",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.",
+   "correct": true,
+   "seconds": 1.5384869000408798
+  },
+  {
+   "id": "medqa-1233",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C.\n\n---\n\nNow, for",
+   "correct": false,
+   "seconds": 2.2206574499141425
+  },
+  {
+   "id": "medqa-1235",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B\n\n---\n\nNow, the reasoning",
+   "correct": false,
+   "seconds": 1.068228219053708
+  },
+  {
+   "id": "medqa-1236",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n***\n\nNow, the",
+   "correct": true,
+   "seconds": 1.3588604340329766
+  },
+  {
+   "id": "medqa-1240",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\nThe clinical picture – self",
+   "correct": true,
+   "seconds": 1.1188582419417799
+  },
+  {
+   "id": "medqa-1241",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.025711847934872
+  },
+  {
+   "id": "medqa-1244",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D.\n\n\n\n**Explanation**\n\nEx",
+   "correct": false,
+   "seconds": 1.2888220109743997
+  },
+  {
+   "id": "medqa-1245",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.",
+   "correct": false,
+   "seconds": 1.0145429290132597
+  },
+  {
+   "id": "medqa-1249",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C.\n\nThe endometrial thickness is",
+   "correct": false,
+   "seconds": 1.6986628610175103
+  },
+  {
+   "id": "medqa-1251",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A.\n\n***\n\nNow, for",
+   "correct": true,
+   "seconds": 0.8138245749287307
+  },
+  {
+   "id": "medqa-1253",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 1.2189291740069166
+  },
+  {
+   "id": "medqa-1254",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B.\n\n\n\n---\n\nNow, for",
+   "correct": true,
+   "seconds": 0.8964779290836304
+  },
+  {
+   "id": "medqa-1266",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D.\n\n---\n\nNow, the",
+   "correct": false,
+   "seconds": 1.281742049031891
+  },
+  {
+   "id": "medqa-1270",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A.\n\nDiphenhydramine (",
+   "correct": false,
+   "seconds": 0.9597685789922252
+  },
+  {
+   "id": "medqa-1271",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C.\n\n\n\n**Explanation**\n\nThe",
+   "correct": true,
+   "seconds": 1.229709069011733
+  }
+ ]
+}
