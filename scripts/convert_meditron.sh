@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Convert the downloaded MeditronFO safetensors to a bf16 GGUF, then quantize it (default Q4_K_M).
+# Convert the downloaded MeditronFO safetensors (or REPO's) to a bf16 GGUF, then quantize it (default Q4_K_M).
 # usage: scripts/convert_meditron.sh [QUANT...]          (e.g. Q4_K_M Q6_K)
 # Out: models/local/Gemma-3-27B-MeditronFO/<rev>/Gemma-3-27B-MeditronFO-{BF16,QUANT}.gguf. The bf16 stays on disk for
 # the KLD check; finished files are dropped from the page cache (60 GiB free RAM holds one 54 GB file at a time).
-# Env: VENV (python with torch+transformers, default work/convert-venv), ENGINE (llama.cpp bin dir).
+# Env: VENV (python with torch+transformers, default work/convert-venv), ENGINE (llama.cpp bin dir),
+#      REPO (pinned safetensors repo, default EPFLiGHT/Gemma-3-27B-MeditronFO; out name = its last part).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-repo=EPFLiGHT/Gemma-3-27B-MeditronFO
-name=Gemma-3-27B-MeditronFO
+repo=${REPO:-EPFLiGHT/Gemma-3-27B-MeditronFO}
+name=${repo#*/}
 quants=("$@"); (( ${#quants[@]} )) || quants=(Q4_K_M)
 VENV=${VENV:-work/convert-venv}
 ENGINE=${ENGINE:-$HOME/llm_coder/llm/engines/llama.cpp-current/bin}
