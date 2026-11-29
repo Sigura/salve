@@ -111,11 +111,11 @@ def repeats_view(rec: dict, n: int) -> tuple[list[str], float, list[list[str]]]:
 
 
 def method_rows(recs: list[dict], temps: dict[str, float]) -> dict[str, list[dict]]:
-    """Per method, per case: {right, right3, conf, seconds}."""
+    """Per method, per case: {id, right, right3, conf, seconds}."""
     rows: dict[str, list[dict]] = {}
 
     def add(m, right, right3, conf, sec):
-        rows.setdefault(m, []).append({"right": right, "right3": right3, "conf": conf, "seconds": sec})
+        rows.setdefault(m, []).append({"id": r["id"], "right": right, "right3": right3, "conf": conf, "seconds": sec})
 
     for r in recs:
         g = r["greedy"]["candidates"]
@@ -153,6 +153,27 @@ def method_rows(recs: list[dict], temps: dict[str, float]) -> dict[str, list[dic
                 add(m, ok(order[0]), any(ok(i) for i in order[:3]), probs[order[0]],
                     r["greedy"]["seconds"] + sc["seconds"])
     return rows
+
+
+def vs_single(rows: dict[str, list[dict]]) -> dict:
+    """Each method minus "single" on the same cases: top-1 and Brier differences with paired bootstrap CIs."""
+    base = {it["id"]: it for it in rows["single"]}
+    out = {}
+    for m, items in rows.items():
+        pairs = [(it, base[it["id"]]) for it in items if it["id"] in base]
+        if m == "single" or not pairs:
+            continue
+
+        def d_top1(idx):
+            return sum(pairs[i][0]["right"] - pairs[i][1]["right"] for i in idx) / len(idx)
+
+        def d_brier(idx):
+            return (brier([pairs[i][0]["conf"] for i in idx], [pairs[i][0]["right"] for i in idx])
+                    - brier([pairs[i][1]["conf"] for i in idx], [pairs[i][1]["right"] for i in idx]))
+        full = range(len(pairs))
+        out[m] = {"n": len(pairs), "d_top1": d_top1(full), "d_top1_ci": bootstrap(d_top1, len(pairs)),
+                  "d_brier": d_brier(full), "d_brier_ci": bootstrap(d_brier, len(pairs))}
+    return out
 
 
 def scoring_target(rec: dict) -> int | None:
@@ -198,7 +219,7 @@ def cmd_report(args) -> int:
             temps["scoring"] = ddx.calibrate([p for p, _ in fit], [c for _, c in fit])
         rows = method_rows(test, temps)
         out[label] = {"n_calib": len(calib), "n_test": len(test), "temperatures": temps,
-                      "rows": {m: summarise(v) for m, v in rows.items()}}
+                      "rows": {m: summarise(v) for m, v in rows.items()}, "vs_single": vs_single(rows)}
     if args.json:
         print(json.dumps(out, indent=1))
         return 0
@@ -206,6 +227,10 @@ def cmd_report(args) -> int:
         print(f"\n### {label}: test half n={d['n_test']}, temperatures fitted on n={d['n_calib']}: "
               + ", ".join(f"{k} T={v:.2f}" for k, v in d["temperatures"].items()) + "\n")
         print_rows(d["rows"])
+        print("\n| against single, same cases | n | top-1 points (95% CI) | Brier (95% CI) |\n|---|---|---|---|")
+        for m, v in d["vs_single"].items():
+            print(f"| {m} | {v['n']} | {100 * v['d_top1']:+.0f} ({100 * v['d_top1_ci'][0]:+.0f} to {100 * v['d_top1_ci'][1]:+.0f}) | "
+                  f"{v['d_brier']:+.3f} ({v['d_brier_ci'][0]:+.3f} to {v['d_brier_ci'][1]:+.3f}) |")
     return 0
 
 

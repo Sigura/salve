@@ -70,6 +70,8 @@ def test_run_report_panel(env, capsys):
         assert b["single"]["top1"] == 0.0 and b["single"]["top3"] == 0.0
         assert rep["good"]["temperatures"]["scoring"] < 1.0  # right at 0.7 every time: sharpen
         assert "scoring, calibrated" in g
+        vs = rep["good"]["vs_single"]["scoring, raw"]
+        assert vs["n"] == 3 and vs["d_top1"] == 0.0 and vs["d_top1_ci"] == [0.0, 0.0]
 
         ddx_eval.cmd_panel_pool(Namespace(pool="p", members=["good", "bad"], url=good.url, merge_label="good"))
         ddx_eval.cmd_panel_score(Namespace(pool="p", label="good", url=good.url, workers=1))

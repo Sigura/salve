@@ -142,3 +142,60 @@ Four slots buy 1.25× throughput for +1.1 GB, and each request waits 4-7× longe
 answer in the report), so a user's answer gets slower while the repeats run beside it. A case with 10 samples
 costs about 3-4 minutes of the card either way: the repeat methods are a batch-eval cost, not something to run
 per consultation. (12 cases give no accuracy reading: 42% top-1 with a 17-67 interval in both runs.)
+
+## Confidence methods: Reasoning-Medical alone on the diagnosis set (E Q4_K_M, GPU 3, 4 slots)
+
+`scripts/eval_candidate.sh ... ddx --parallel 4` over the 200 cases of `eval/data/diagnosis.jsonl` (8.0 h), then
+`python -I eval/ddx_eval.py report reasonmed-q4km`: temperatures fitted on the calibration half (n=101), rows on the
+test half (n=99). Sampling temperature 0.7, top-p 0.8; 10 samples per case; the model merged its own names.
+Times are per case with 4 requests sharing the card.
+
+| method | top-1 % (95% CI) | top-3 % | Brier (CI) | ECE (CI) | AUROC (CI) | acc. on surest 80% | s/case |
+|---|---|---|---|---|---|---|---|
+| single | 63 (53-72) | 70 | 0.214 (0.161-0.274) | 0.190 (0.132-0.282) | 0.82 (0.72-0.90) | 76 | 45.5 |
+| repeats N=3 | 63 (53-72) | 71 | 0.296 (0.221-0.380) | 0.303 (0.222-0.397) | 0.65 (0.56-0.74) | 72 | 280.4 |
+| repeats N=5 | 61 (51-70) | 72 | 0.268 (0.197-0.346) | 0.297 (0.220-0.380) | 0.73 (0.64-0.81) | 71 | 351.5 |
+| repeats N=10 | 64 (54-73) | 69 | 0.263 (0.191-0.340) | 0.260 (0.194-0.360) | 0.69 (0.59-0.78) | 71 | 571.1 |
+| surest try, stated confidence | 65 (55-74) | 72 | 0.228 (0.171-0.293) | 0.214 (0.142-0.306) | 0.84 (0.75-0.92) | 80 | 406.5 |
+| surest try, mean token probability | 63 (53-72) | 67 | 0.293 (0.224-0.367) | 0.249 (0.160-0.349) | 0.59 (0.46-0.71) | 66 | 406.5 |
+| scoring, raw | 67 (58-76) | 68 | 0.227 (0.161-0.300) | 0.239 (0.174-0.328) | 0.77 (0.65-0.87) | 78 | 53.8 |
+| scoring, calibrated (T=1.88) | 67 (58-76) | 68 | 0.178 (0.128-0.236) | 0.129 (0.082-0.221) | 0.76 (0.64-0.87) | 78 | 53.8 |
+
+The intervals above overlap for every row: with 99 test cases a few points either way is noise. The same report
+also pairs each method with `single` on the same cases (bootstrap over cases, 2000 resamples), which removes the
+case-to-case spread:
+
+| against single, same cases | n | top-1 points (95% CI) | Brier (95% CI) |
+|---|---|---|---|
+| repeats N=3 | 99 | +0 (-3 to +3) | +0.082 (+0.037 to +0.130) |
+| repeats N=5 | 99 | -2 (-6 to +2) | +0.054 (+0.011 to +0.101) |
+| repeats N=10 | 99 | +1 (+0 to +3) | +0.049 (+0.006 to +0.097) |
+| surest try, stated confidence | 99 | +2 (-3 to +7) | +0.013 (-0.024 to +0.050) |
+| surest try, mean token probability | 99 | +0 (-4 to +4) | +0.079 (+0.036 to +0.123) |
+| scoring, raw | 99 | +4 (+1 to +8) | +0.013 (-0.019 to +0.044) |
+| scoring, calibrated | 99 | +4 (+1 to +8) | -0.036 (-0.066 to -0.008) |
+
+- Losing rows: the repeats at every N and the surest try by mean token probability. They give the same top-1 and a worse
+  Brier (intervals above zero), at 6-12× the time per case. The share of 10 samples that agree is a worse confidence
+  than the model's own stated number (AUROC 0.65-0.73 against 0.82).
+- The surest try by stated confidence is not distinguishable from `single`, and costs 10 passes.
+- The scoring pass (rung 1 of the service) is the only method that beats `single`: +4 top-1 points (4 net cases of
+  99) and, once its temperature is fitted on the other half, a lower Brier. That is 1 of 7 comparisons with lower
+  bounds near zero, so it is a thin result, not a margin. It costs 8 s per case over `single`.
+- Ship rung 1 (structured pass + calibrated scoring pass) plus the emergency rule. The repeats stay an eval tool.
+  Whether the panel adds anything to rung 1 waits for the medgemma and qwen38 runs (`panel-report`, `ladder`).
+
+Merge check: 50 verdicts from `merge-cache.reasonmed-q4km.json` (25 merged, 25 kept apart, drawn by
+`ddx_eval.py merges reasonmed-q4km --n 50`; the cache holds 909 merged and 24731 separate pairs), checked by hand.
+The merging model is the model under test.
+
+| | clear errors | borderline |
+|---|---|---|
+| merged (25) | 1: "hyperthyroidism exacerbation" = "thyroid storm" (hides an emergency) | 1: "rotator cuff injury" = "rotator cuff tendinopathy impingement" |
+| kept apart (25) | 1: "infective endocarditis with vegetation" ≠ "mitral valve endocarditis with vegetation" | 2: "congenital anomaly" ≠ "congenital vascular malformation"; "foreign body in toe" ≠ "hair tourniquet syndrome" |
+
+2 of 50 clear errors (4%, Wilson 95% CI 1.1-13.5%), 5 of 50 counting the borderline ones (10%, 4.3-21.4%). The sample
+is stratified, so this is the error rate per side, not over the cache. Subtypes are merged into their parent in most
+cases ("tubular adenoma" = "adenomatous polyp") but not always (the endocarditis pair), and a severity step can be
+merged away (thyroid storm); the emergency flag is per pass and is not merged, so the second error does not hide the
+emergency banner.
