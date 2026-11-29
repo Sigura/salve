@@ -118,3 +118,19 @@ Every Qwen3.8 miss is an empty answer: the 8192 tokens ran out while thinking (~
 diagnosis. E and Baichuan finish thinking in 6-9k characters and answer in about twice the thinking-off time
 (E 51 to 113 s). Thinking on buys nothing on this case for E (10/10 either way) and doubles the wait; the stock
 and abliterated Qwen3.8 need a reasoning budget to be usable with thinking on.
+
+## Cost of the repeats: one slot against four on GPU 1 (E Q4_K_M, 12 test cases)
+
+`scripts/eval_candidate.sh ... ddx` with `--parallel 1` (ctx 6144) and `--parallel 4` (ctx 24576), same cases,
+same sampling (temperature 0.7, top-p 0.8); the 10 samples, the merge and the scoring of each case all on the
+doctor's card. Peak VRAM polled every 2 s with `nvidia-smi`.
+
+| slots | wall for 12 cases | per case | peak VRAM MiB |
+|---|---|---|---|
+| 1 | 2829 s | 236 s | 15968 |
+| 4 | 2270 s | 189 s | 17080 |
+
+Four slots buy 1.25× throughput for +1.1 GB, and each request waits 4-7× longer (`single` 14.6 s against 96 s per
+answer in the report), so a user's answer gets slower while the repeats run beside it. A case with 10 samples
+costs about 3-4 minutes of the card either way: the repeat methods are a batch-eval cost, not something to run
+per consultation. (12 cases give no accuracy reading: 42% top-1 with a 17-67 interval in both runs.)
