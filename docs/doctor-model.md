@@ -353,5 +353,9 @@ E's checkpoint carries one multi-token-prediction layer (`mtp_num_hidden_layers:
 - Decode +58%, case answers 40% shorter in wall time, same hits; +0.9 GB, still inside GPU 1's budget at 16k.
 - MTP runs one slot only, so the 4-slot evals stay without it. `make serve` turns it on for the doctor
   (`SERVE_MTP=1` in `scripts/serve.sh`); a query through it decoded at 54 tok/s with 47 of 61 drafts accepted.
+- On the doctor's card (GPU 1, RTX 3090 Ti, `SERVE_MTP=1 scripts/eval_candidate.sh ... reasonmed-q5_k_m-imat-mtp-gpu1
+  "speed cases"`, 18:35 once GPU 1 was free): decode 41.7 tok/s, prefill 62, TTFT 0.78 s, case answer 30.1 s, 10/10
+  with all checks, 69% of drafts accepted, peak 19.9 GB. Against the Q5_K_M imatrix row without MTP from an earlier
+  session (26.7 tok/s, 44.4 s, 18.7 GB) that is +56% decode for +1.2 GB, 2.3 GB under the 22.2 GB card budget.
 - Prefill stays at 57-65 tok/s on the 4090 as well, so the slow prefill noted for the Qwen-based models is not the
   3090 Ti; still not explained.
