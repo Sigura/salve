@@ -1,0 +1,1 @@
+{"label": "reasonmed-q5_k_m-imat", "quant": "models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935//Reasoning-Medical-27B-Q5_K_M-imat.gguf", "kld_mean": 0.012608, "kld_p99": 0.053485, "same_top_p": 97.894}

@@ -1,0 +1,1 @@
+{"label": "reasonmed-q4km-static-mrad", "quant": "models/mradermacher__Reasoning-Medical-27B-GGUF/21c6630711008050bdd6821335a0df31a01dc1e6/Reasoning-Medical-27B.Q4_K_M.gguf", "kld_mean": 0.041291, "kld_p99": 0.304852, "same_top_p": 95.154}

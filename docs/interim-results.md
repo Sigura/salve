@@ -3,7 +3,7 @@
 What is measured so far, what is running and what waits. The finished numbers, with how each was made, are in
 [doctor-model.md](doctor-model.md); this page points there and is rewritten as jobs land.
 
-Status at 2026-11-29 08:35.
+Status at 2026-11-29 09:50.
 
 ## Measured
 
@@ -14,6 +14,7 @@ Status at 2026-11-29 08:35.
 | does abliteration cost knowledge | not measurably for the Qwen3.8 (76.0 against 76.7) or MedGemma (64.7 against 67.0, overlaps) | Results: Q4_K_M candidates |
 | one slot or four | four slots: 1.25× throughput, +1.1 GB, each answer 4-7× slower | Cost of the repeats |
 | which confidence method | only the calibrated scoring pass (rung 1) beats `single`: +4 top-1 points (+1 to +8), Brier -0.036 (-0.066 to -0.008), paired on 99 test cases; repeats and surest try lose or tie at 6-12× the time | Confidence methods |
+| which quant | imatrix quants are closer to bf16: Q4_K_M imat KLD 0.024 against 0.041 static (same 16.8 GB); Q5_K_M imat 0.013 at 19.5 GB, fits the card | Quantisation of E |
 | how good is merging | 2/50 clear errors (4%, CI 1-13.5%), 5/50 with borderline ones; one merges thyroid storm into hyperthyroidism | Confidence methods, merge check |
 
 Decision so far: E is the doctor; ship rung 1 plus the emergency rule. The panel is not shown to add anything yet
@@ -21,14 +22,14 @@ Decision so far: E is the doctor; ship rung 1 plus the emergency rule. The panel
 
 ## Running
 
-| job | GPU | progress at 08:35 | then | writes |
+| job | GPU | progress at 09:50 | then | writes |
 |---|---|---|---|---|
-| `scripts/tmp_quant_reasonmed.sh` | 1 | imatrix chunk 332 of 389 | Q4_K_M, IQ4_XS, Q5_K_M imat quants; KLD against bf16 for 5 quants (2 static, 3 imat) | `work/quant/kld-*.json` |
+| `scripts/tmp_imat_eval.sh` | 1 | Q5_K_M imat: cases (started 09:36) | knowledge, speed; then the same for Q4_K_M imat (~1 h each) | `eval/results/reasonmed-*-imat.*.json` |
 | `scripts/tmp_ddx_queue.sh` | 3 | reasonmed done (200/200, 8.0 h); medgemma started 08:30 | qwen38 (~8-11 h each), panel pool, MedQA with options, panel scoring, reports | `work/ddx-reports.md`, `work/calibration-candidate.json` |
 
 ## Next, when they land
 
-1. Quant table (KLD mean, p99, same-top-p, size); knowledge, cases and speed for the best imat quant.
+1. Knowledge, cases and speed rows for the Q5_K_M and Q4_K_M imat quants; pick the doctor's quant.
 2. Panel and ladder rows against rung 1; MedQA with options.
 3. `work/calibration-candidate.json` to `salve/calibration.json`.
 

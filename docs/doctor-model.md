@@ -143,6 +143,32 @@ answer in the report), so a user's answer gets slower while the repeats run besi
 costs about 3-4 minutes of the card either way: the repeat methods are a batch-eval cost, not something to run
 per consultation. (12 cases give no accuracy reading: 42% top-1 with a 17-67 interval in both runs.)
 
+## Quantisation of E: imatrix quants against bf16 (GPU 1)
+
+E's safetensors @27c875dd converted to a bf16 GGUF (`PYTHONPATH=work/tf5 REPO=EpistemeAI/Reasoning-Medical-27B
+scripts/convert_meditron.sh`, transformers 5.24.1). Calibration text: `quant/make_calib.py` with mradermacher's Q4_K_M
+answering questions 1-150 of `quant/calib_questions.jsonl` under the salve system prompt, rendered in E's chat
+template (812k characters). Held-out text: questions 151-200 the same way (281k characters, 33 chunks of 2048
+tokens). `quant/imatrix_quant.sh` built the importance matrix (389 chunks of 512, bf16 with 30 layers on GPU 1,
+1.8 h) and the quants; `quant/kld.sh` compared each quant's logits with bf16's on the held-out text
+(`eval/results/quant/kld-*.json`).
+
+| quant | size GB | KLD mean | KLD p99 | same top token % |
+|---|---|---|---|---|
+| Q4_K_M static (mradermacher, the one in the rows above) | 16.8 | 0.0413 | 0.305 | 95.2 |
+| Q4_K_M static (own, same llama.cpp) | 16.8 | 0.0413 | 0.305 | 95.2 |
+| IQ4_XS imatrix | 15.3 | 0.0307 | 0.199 | 96.0 |
+| Q4_K_M imatrix | 16.8 | 0.0242 | 0.154 | 96.5 |
+| Q5_K_M imatrix | 19.5 | 0.0126 | 0.053 | 97.9 |
+
+- The two static Q4_K_M files differ only in metadata: the last 2 GB of each hash the same, so the tensors are the same.
+- At the same size the imatrix cuts the mean KLD by 41% and halves the p99. IQ4_XS is 1.5 GB smaller and still
+  beats the static Q4_K_M.
+- Q5_K_M imatrix halves the KLD again (p99 a sixth of the static Q4_K_M's) and fits the card: 18.7 GB on GPU 1
+  right after loading at 16k context (E's linear-attention layers keep the KV cache small).
+- The calibration and held-out texts are the model's own answers to questions of the same set: KLD measures
+  closeness to bf16 on this kind of text, not knowledge. Knowledge, cases and speed of the imatrix quants follow.
+
 ## Confidence methods: Reasoning-Medical alone on the diagnosis set (E Q4_K_M, GPU 3, 4 slots)
 
 `scripts/eval_candidate.sh ... ddx --parallel 4` over the 200 cases of `eval/data/diagnosis.jsonl` (8.0 h), then
