@@ -167,7 +167,26 @@ tokens). `quant/imatrix_quant.sh` built the importance matrix (389 chunks of 512
 - Q5_K_M imatrix halves the KLD again (p99 a sixth of the static Q4_K_M's) and fits the card: 18.7 GB on GPU 1
   right after loading at 16k context (E's linear-attention layers keep the KV cache small).
 - The calibration and held-out texts are the model's own answers to questions of the same set: KLD measures
-  closeness to bf16 on this kind of text, not knowledge. Knowledge, cases and speed of the imatrix quants follow.
+  closeness to bf16 on this kind of text, not knowledge.
+
+Knowledge, cases and speed of the two imatrix quants (`scripts/eval_candidate.sh <gguf> <label>`, GPU 1, thinking off,
+ctx 16k, as the candidate rows), with the static Q4_K_M row from above. "vs static" pairs each quant with the static
+Q4_K_M on the same 300 MedQA questions (bootstrap 95% CI; questions only the quant got right / only the static got right).
+
+| quant | MedQA acc % (95% CI) | vs static, points (CI) | right only here / only static | case hit | s/answer | decode tok/s | prefill tok/s | TTFT s | peak VRAM MiB |
+|---|---|---|---|---|---|---|---|---|---|
+| Q4_K_M static (mradermacher) | 82.7 (78.0-86.5) | | | 10/10 | 51.1 | 24.5 | 53 | 0.95 | 16324 |
+| Q4_K_M imatrix | 80.7 (75.8-84.7) | -2.0 (-4.3 to 0.0) | 3 / 9 | 10/10 | 41.3 | 30.3 | 61 | 0.79 | 16326 |
+| Q5_K_M imatrix | 82.3 (77.6-86.2) | -0.3 (-3.0 to +2.3) | 8 / 9 | 10/10 | 44.4 | 26.7 | 48 | 1.01 | 18734 |
+
+- MedQA does not separate the three: Q5_K_M imatrix ties the static Q4_K_M; the Q4_K_M imatrix is 2 points lower with
+  the interval touching zero (3 against 9 discordant questions, a two-sided sign test p of 0.15). The letter-only
+  answer is 8 tokens, a narrow probe; KLD over full answers says the opposite order for the two Q4_K_M files.
+- The static and imatrix Q4_K_M have the same tensor types and size, yet decode at 24.5 and 30.3 tok/s: the static
+  row was measured in an earlier session, while other GPUs were loaded differently. Not explained; speed between
+  sessions is not compared here (same caveat as the MedGemma rows).
+- The doctor's quant: Q5_K_M imatrix. It is as good on MedQA and the case, a third of the static Q4_K_M's KLD, and peaks
+  at 18.7 GB at 16k context, inside the 20 GB budget of step 0. The cost is 2.4 GB of VRAM over Q4_K_M.
 
 ## Confidence methods: Reasoning-Medical alone on the diagnosis set (E Q4_K_M, GPU 3, 4 slots)
 

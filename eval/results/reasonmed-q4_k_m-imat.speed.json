@@ -1,0 +1,80 @@
+{
+ "task": "speed",
+ "label": "reasonmed-q4_k_m-imat",
+ "served_model": "doctor",
+ "url": "http://127.0.0.1:8087/v1",
+ "note": "Reasoning-Medical-27B-Q4_K_M-imat.gguf",
+ "sampling": {
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20,
+  "min_p": 0,
+  "presence_penalty": 1.5
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-11-29 10:03:38",
+ "wall_seconds": 72.70108485221863,
+ "summary": {
+  "n": 5,
+  "decode_tps": 30.256826045170936,
+  "prefill_tps": 61.47720108531312,
+  "ttft_s": 0.7939734,
+  "seconds_400": 14.060243316576816,
+  "predicted_n": 400.0,
+  "peak_vram_mib": 16326
+ },
+ "items": [
+  {
+   "id": "ans-001",
+   "seconds": 13.53096830402501,
+   "prompt_n": 4,
+   "predicted_n": 400,
+   "prefill_tps": 10.30712660501287,
+   "decode_tps": 30.390659358487454,
+   "ttft_s": 0.388081,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-002",
+   "seconds": 14.63608183490578,
+   "prompt_n": 66,
+   "predicted_n": 400,
+   "prefill_tps": 61.42677649029736,
+   "decode_tps": 30.185771864560756,
+   "ttft_s": 1.0744500000000001,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-003",
+   "seconds": 14.35953844897449,
+   "prompt_n": 58,
+   "predicted_n": 400,
+   "prefill_tps": 59.18735758042082,
+   "decode_tps": 29.854375742384423,
+   "ttft_s": 0.979939,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-004",
+   "seconds": 13.920650996034965,
+   "prompt_n": 68,
+   "predicted_n": 400,
+   "prefill_tps": 82.20353837877698,
+   "decode_tps": 30.49640348805481,
+   "ttft_s": 0.827215,
+   "finish_reason": "length"
+  },
+  {
+   "id": "ans-005",
+   "seconds": 13.853976998943835,
+   "prompt_n": 66,
+   "predicted_n": 400,
+   "prefill_tps": 94.26120637205754,
+   "decode_tps": 30.35691977236723,
+   "ttft_s": 0.700182,
+   "finish_reason": "length"
+  }
+ ]
+}
