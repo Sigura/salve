@@ -3,7 +3,7 @@
 What is measured so far, what is running and what waits. The finished numbers, with how each was made, are in
 [doctor-model.md](doctor-model.md); this page points there and is rewritten as jobs land.
 
-Status at 2026-11-29 10:15.
+Status at 2026-11-29 10:20.
 
 ## Measured
 
@@ -22,14 +22,15 @@ Decision so far: E is the doctor, at Q5_K_M imatrix; ship rung 1 plus the emerge
 
 ## Running
 
-| job | GPU | progress at 10:15 | then | writes |
+| job | GPU | progress at 10:20 | then | writes |
 |---|---|---|---|---|
+| `eval_candidate.sh ... reasonmed-q5_k_m-imat ddx --parallel 4` | 1 | started 10:18 (the user's call: calibrate the shipped quant) | `export-calibration` from it | `eval/results/ddx/reasonmed-q5_k_m-imat.jsonl` |
 | `scripts/tmp_ddx_queue.sh` | 3 | reasonmed done (200/200, 8.0 h); medgemma started 08:30 | qwen38 (~8-11 h each), panel pool, MedQA with options, panel scoring, reports | `work/ddx-reports.md`, `work/calibration-candidate.json` |
 
 ## Next, when they land
 
 1. Panel and ladder rows against rung 1; MedQA with options.
-2. `work/calibration-candidate.json` to `salve/calibration.json`.
+2. `salve/calibration.json` exported from the Q5_K_M imatrix run (not the Q4 candidate), compared with the Q4 report.
 
 ## Blocked
 
