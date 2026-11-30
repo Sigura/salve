@@ -24,7 +24,7 @@ Which model, which quant and why, with every measurement: [docs/doctor-model.md]
 make install                      # pip install -e '.[dev,quant]'
 make test
 scripts/serve.sh MODEL.gguf      # llama-server on 127.0.0.1:8087, GPU 1, alias "doctor"
-make run                          # salve-server on 127.0.0.1:8766: chat page at /, POST /consult, /consilium, /forget
+make run                          # salve-server on 127.0.0.1:8766: chat page at /, POST /consult, /consilium, /research, /forget
 ./install.sh                      # or as a systemd user unit; settings in ~/.config/salve/env
 ```
 
@@ -38,6 +38,18 @@ and the answer says who voted. An emergency raised by any model leads the answer
 `salve/calibration.json` exists (`eval/ddx_eval.py export-calibration`); the stream carries `trace` events
 (`sample`, `merge`, `score`, `vote`) and one `ddx` event before the answer. Panel member names must match the eval
 labels in the calibration file.
+
+When the model server is asleep or loading (llama-server's 503 "Loading model" after `SERVE_SLEEP_SEC` idle), every
+endpoint waits for it, for up to `SALVE_LOAD_TIMEOUT_SEC` (600), and streams `{"loading": {"seconds", "expected"}}`
+events meanwhile; `expected` is how long the previous load took.
+
+`POST /research` takes `{"text": "..."}` and answers from the literature, as server-sent events: `plan` (term
+queries for Europe PMC, plus a `label` query per drug named), `search_failed` (a query whose search failed; the rest
+go on), `hits` (at most 8 sources, with year, type, preprint and retraction flags), a `note` or `skipped` per source
+(read on the open-access full text when there is one, else the abstract; for a drug, its newest US label's dosage
+section from openFDA; retracted papers are skipped), then `answer` (text with `[n]` citations and the sources
+listed). Only the search terms leave the machine. Hosts the research code may call are in `salve/hosts.txt`. The
+plan for the next steps (a deterministic gate, rules files, a reviewer) is `docs/research-plan.md`.
 
 Settings are `SALVE_*` environment variables (listed at the top of `src/salve/server.py`); a non-loopback
 `SALVE_HOST` requires `SALVE_TOKEN_FILE`.
@@ -58,6 +70,9 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
   and are searchable. `<data>/telegram.json` keeps which project and chat each topic is on.
 - Messages outside topics (General, or a chat without Threaded Mode) go to the `general` project.
 - One topic per patient or subject (e.g. "Mom - cardiology") keeps their contexts apart.
+- Answers are formatted: the model's Markdown (bold, italic, code, links, headings, lists) is sent as Telegram HTML,
+  and as plain text when Telegram rejects it. While the model loads, the message shows a progress bar; the answer
+  then comes as a new message, so the chat notifies.
 - A message mostly in Cyrillic (Russian) is translated by the doctor model first and shown in English with
   📋 Copy (Telegram's copy button, up to 256 characters; longer text copies by tapping it), ▶️ Run (asks the doctor
   with the English text, in the same topic) and ✖️ Close (deletes the preview). Previews live in memory: after a
@@ -90,6 +105,18 @@ python -I eval/ddx_eval.py report LABEL                     # single, repeats, s
 python -I eval/ddx_eval.py panel-pool --pool P --members L1 L2 --merge-label L1   # then panel-score per member
 python -I eval/ddx_eval.py panel-report P; python -I eval/ddx_eval.py ladder --doctor L1 --pool P
 python -I eval/ddx_eval.py export-calibration L1 --pool P   # writes salve/calibration.json for the service
+```
+
+Research answers on `eval/data/research.jsonl` (90 questions, 30 per kind: treatment and dosing, diagnosis and
+tests, risk and prognosis; `dev` 10 per kind for counting failures and writing rules, `heldout` 20 per kind for every
+result row and never for a rule; each with its reference and the verbatim sentence holding the fact):
+
+```bash
+python -I eval/research_set.py check                     # every fact sentence still at its source (network)
+devbox serve research-eval --llm local -- env SERVE_DEV=CUDA3 scripts/research_eval.sh   # serve, 3 seeds, score, report
+python -I eval/research_eval.py run --label L --url URL --seeds 3 --split heldout        # traces in eval/results/research/L/
+python -I eval/research_eval.py score --label L --judge-url URL                          # fact right, quality, reference found
+python -I eval/research_eval.py report --label L --base B                                # paired per question, bootstrap interval
 ```
 
 Own quants: `scripts/convert_meditron.sh` (safetensors to bf16 GGUF to Q4_K_M), `quant/make_calib.py` (answers to
