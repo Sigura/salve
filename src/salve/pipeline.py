@@ -125,6 +125,17 @@ class Pipeline:
         name = THINK_RE.sub("", msg.get("content") or "").strip().splitlines()
         return name[0].strip(" \"'*#.").strip()[:80] if name else ""
 
+    def translate(self, text: str) -> str:
+        """The text in English, by the doctor model (medical terms kept exact)."""
+        body = {"messages": [{"role": "user", "content":
+                              "Translate this message into English. Keep medical terms, drug names, doses and numbers "
+                              "exact. Reply with the translation only.\n\n" + text}],
+                "max_tokens": max(200, len(text)), "temperature": 0.1,
+                "chat_template_kwargs": {"enable_thinking": False}}
+        r = self.client.post(f"{self.s.model_url}/chat/completions", json=body, timeout=120)
+        r.raise_for_status()
+        return THINK_RE.sub("", r.json()["choices"][0]["message"].get("content") or "").strip()
+
     def _prepare(self, conversation: str, text: str, reserve: int = 0) -> list[dict]:
         self.expire()
         with self.lock:

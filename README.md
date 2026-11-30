@@ -42,6 +42,36 @@ labels in the calibration file.
 Settings are `SALVE_*` environment variables (listed at the top of `src/salve/server.py`); a non-loopback
 `SALVE_HOST` requires `SALVE_TOKEN_FILE`.
 
+## Telegram bot
+
+With `TG_BOT_TOKEN` set (environment or the repo's `.env`), salve-server also long-polls a Telegram bot. Only the
+user ids in `SALVE_TG_USERS` (comma-separated, also read from `.env`) are answered; anyone else is told their id,
+so adding a person is one more id in that list and a restart. Every `/start` (allowed or not) is reported with the
+sender's name, @username and id to `SALVE_TG_ADMIN` (default: the first id of `SALVE_TG_USERS`), in a "Users"
+topic the bot opens in that chat, together with the `SALVE_TG_USERS=` line that would let them in.
+
+Topics are projects, as in devbox's one topic per project. Turn on topics for the bot in @BotFather: `/mybots`, the
+bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
+
+- A topic is the chat page's project of the same name, made when there is none. Its documents (added on the page)
+  go into the context, and its chats are saved under `SALVE_DATA_DIR`: they survive restarts, show on the page
+  and are searchable. `<data>/telegram.json` keeps which project and chat each topic is on.
+- Messages outside topics (General, or a chat without Threaded Mode) go to the `general` project.
+- One topic per patient or subject (e.g. "Mom - cardiology") keeps their contexts apart.
+- A message mostly in Cyrillic (Russian) is translated by the doctor model first and shown in English with
+  📋 Copy (Telegram's copy button, up to 256 characters; longer text copies by tapping it), ▶️ Run (asks the doctor
+  with the English text, in the same topic) and ✖️ Close (deletes the preview). Previews live in memory: after a
+  restart their buttons only say they expired.
+
+| command | what |
+|---|---|
+| `/project NAME` | in General: open a new topic for project NAME (made if missing); in a topic: move the topic to it |
+| `/project` | which project and chat this topic is on |
+| `/new`, `/clear` | start a new chat in the topic's project; the old one stays saved |
+| `/resume`, `/resume N` | list the project's last 10 chats; continue chat N of that list |
+| `/consilium QUESTION` | answer with second opinions from the panel (`SALVE_PANEL`) |
+| `/help`, `/start` | the same overview in the chat |
+
 ## Choosing and building the model
 
 ```bash

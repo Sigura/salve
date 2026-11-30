@@ -8,7 +8,8 @@ SALVE_TTL_SEC, SALVE_SAMPLING, and the ladder's SALVE_DDX (0 = off), SALVE_CALIB
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC; the page's library:
 SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
 without it search and picking document parts are off); the Telegram bot: TG_BOT_TOKEN (or in the repo's .env;
-without it the bot is off), SALVE_TG_USERS (comma-separated Telegram user ids allowed to chat; also read from .env).
+without it the bot is off), SALVE_TG_USERS (comma-separated Telegram user ids allowed to chat; also read from .env),
+SALVE_TG_ADMIN (the chat told about every /start, in its "Users" topic; default the first of SALVE_TG_USERS).
 """
 import hmac
 import json
@@ -17,7 +18,6 @@ import os
 import secrets
 import sys
 import threading
-import time
 from pathlib import Path
 
 import httpx
@@ -200,13 +200,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
                     yield sse({"sources": sources})
                 for ev in pipe.stream(conv, text, mode, context):
                     if "done" in ev:
-                        d = ev["done"]
-                        now = time.time()
-                        library.update_chat(slug, c["id"], append=[
-                            {"role": "user", "content": text, "ts": now, "panel": bool(mode)},
-                            {"role": "assistant", "content": d["answer"], "ts": now, "model": d["model"],
-                             "seconds": d["seconds"], "tps": d["tps"], "issues": d["issues"], "ddx": d["ddx"],
-                             "sources": sources}])
+                        library.append_turn(slug, c["id"], text, bool(mode), ev["done"], sources)
                     yield sse(ev)
                     if "done" in ev and not c["title"] and ev["done"]["answer"]:
                         try:
@@ -253,11 +247,13 @@ def main() -> int:
     app = create_app(pipeline, token, library)
     tg_token = env("TG_BOT_TOKEN")
     if tg_token:
-        users = {int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u}
-        threading.Thread(target=Bot(tg_token, pipeline, users).run, daemon=True).start()
-        print(f"salve-server: telegram bot on, {len(users)} allowed user(s) (SALVE_TG_USERS)")
+        ids = [int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u]
+        admin = int(env("SALVE_TG_ADMIN")) if env("SALVE_TG_ADMIN") else (ids[0] if ids else None)
+        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin).run, daemon=True).start()
+        print(f"salve-server: telegram bot on, {len(ids)} allowed user(s) (SALVE_TG_USERS), /start reported to "
+              f"{admin if admin is not None else 'nobody (no SALVE_TG_ADMIN)'}")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "
-          f"the chat page saves to {data_dir}; embeddings {embed_url or 'off (no SALVE_EMBED_URL)'}")
+          f"the chat page and the bot save to {data_dir}; embeddings {embed_url or 'off (no SALVE_EMBED_URL)'}")
     if sock:
         Path(sock).unlink(missing_ok=True)
         threading.Thread(target=uvicorn.Server(uvicorn.Config(app, uds=sock, log_level="warning")).run, daemon=True).start()

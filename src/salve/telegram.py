@@ -1,24 +1,53 @@
-"""The Telegram bot: long-polls the Bot API and answers allowed users through the pipeline, in memory only.
+"""The Telegram bot: long-polls the Bot API and answers allowed users through the pipeline.
 
-One conversation per chat and forum topic (tg/<chat>/<topic>), so topics can later map to projects or patients.
+A forum topic is a project of the library, as on the chat page: the topic's name picks the project (made when there is
+none), its documents go into the context and its chats are saved there (<data>/telegram.json keeps which project and
+chat each topic is on). Messages outside topics (General, or a chat without Threaded Mode) go to the "general" project.
 The answer streams into one message by throttled edits and continues in new messages past Telegram's limit.
-Commands: /new and /clear (forget the conversation), /consilium <question> (with the panel), /start and /help.
 Logs carry ids and sizes only.
 """
+import html
+import json
 import logging
+import re
 import time
 
 import httpx
 
+from salve.library import DEFAULT_PROJECT, Library, NotFound, slugify, write_json
 from salve.pipeline import Pipeline
 
 log = logging.getLogger("salve")
 API = "https://api.telegram.org"
 MSG_CHARS = 4000  # Telegram caps a message at 4096
-HELP = ("Ask a medical question in plain text; follow-ups keep the context of this chat (or forum topic).\n"
-        "/new or /clear: start over with an empty context\n"
-        "/consilium <question>: answer with second opinions from the panel of models\n"
-        "/help: this text")
+RESUME_LIST = 10
+COPY_MAX = 256  # Telegram's limit for a copy_text button
+CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
+LETTER_RE = re.compile(r"[^\W\d_]")
+HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
+
+Topics are projects (turn on Threaded Mode for this bot in @BotFather to get topics):
+• Each topic is a project of the chat page, found or made by the topic's name. Its documents (added on the page) \
+go into the context, and its chats are saved there: they survive restarts, show on the page and are searchable.
+• Messages outside topics (General) go to the "general" project.
+• Keep one topic per patient or subject, e.g. "Mom - cardiology", so contexts do not mix.
+
+Russian is translated first: the bot shows the English text with 📋 Copy, ▶️ Run (ask the doctor with it) and \
+✖️ Close. The doctor works in English.
+
+Commands:
+/project NAME: in General, open a new topic for project NAME (made if missing); in a topic, move the topic to it
+/project: which project and chat this topic is on
+/new or /clear: start a new chat in this topic's project (the old one stays saved)
+/resume: the project's recent chats; /resume N continues chat N of that list
+/consilium <question>: answer with second opinions from the panel of models
+/help or /start: this text"""
+
+
+def russian(text: str) -> bool:
+    """Mostly Cyrillic letters: Russian for now, the language the bot translates."""
+    letters = LETTER_RE.findall(text)
+    return bool(letters) and sum(bool(CYRILLIC_RE.match(c)) for c in letters) > len(letters) / 2
 
 
 class TelegramError(RuntimeError):
@@ -37,15 +66,21 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 
 
 class Bot:
-    def __init__(self, token: str, pipe: Pipeline, users: set[int], client: httpx.Client | None = None,
-                 api: str = API, edit_sec: float = 3, poll_sec: int = 50):  # groups allow ~20 messages a minute
+    def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
+                 client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
+                 poll_sec: int = 50):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
         self.pipe = pipe
         self.users = users
+        self.lib = library
+        self.admin = admin
+        self.previews: dict[tuple[int, int], dict] = {}  # (chat, message) -> the translation waiting for Run
         self.client = client or httpx.Client(timeout=httpx.Timeout(poll_sec + 10, connect=10))
         self.edit_sec = edit_sec
         self.poll_sec = poll_sec
         self.offset = 0
+        self.state_file = library.root / "telegram.json"
+        self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
 
     def call(self, method: str, **params):
         d = self.client.post(f"{self.base}/{method}", json=params).json()
@@ -67,44 +102,227 @@ class Bot:
                 time.sleep(5)
 
     def poll_once(self) -> None:
-        for update in self.call("getUpdates", offset=self.offset, timeout=self.poll_sec, allowed_updates=["message"]):
+        for update in self.call("getUpdates", offset=self.offset, timeout=self.poll_sec,
+                                allowed_updates=["message", "callback_query"]):
             self.offset = update["update_id"] + 1
             if "message" in update:
                 self.handle(update["message"])
+            elif "callback_query" in update:
+                self.on_button(update["callback_query"])
+
+    def report_start(self, sender: dict, allowed: bool) -> None:
+        """Tell the admin, in a "Users" topic of the admin's chat (made on first use), who sent /start."""
+        if self.admin is None:
+            return
+        who = " ".join(filter(None, [sender.get("first_name"), sender.get("last_name")])) or "someone"
+        if sender.get("username"):
+            who += f" (@{sender['username']})"
+        uid = sender.get("id")
+        text = (f"/start from {who}, user id {uid}: " + ("allowed." if allowed else
+                "not allowed. To let them in, set this in the repo's .env and restart salve:\nSALVE_TG_USERS="
+                + ",".join(str(u) for u in sorted(self.users) + [uid])))
+        thread = (self.topics.get("admin") or {}).get("thread")
+        if thread is None:
+            try:
+                thread = self.call("createForumTopic", chat_id=self.admin, name="Users")["message_thread_id"]
+                self.topics["admin"] = {"thread": thread}
+                write_json(self.state_file, self.topics)
+            except TelegramError as e:
+                log.warning("telegram: no Users topic for the admin (%s); posting in the chat", str(e)[:100])
+        try:
+            self.call("sendMessage", chat_id=self.admin, **({"message_thread_id": thread} if thread else {}), text=text)
+        except TelegramError:
+            if not thread:
+                raise
+            self.topics.pop("admin", None)  # the topic was deleted: post in the chat, make a new one next time
+            write_json(self.state_file, self.topics)
+            self.call("sendMessage", chat_id=self.admin, text=text)
+
+    def project_named(self, name: str) -> str:
+        """The project with this name (or its slug), made when there is none."""
+        for p in self.lib.projects():
+            if p["name"].lower() == name.strip().lower() or p["slug"] == slugify(name):
+                return p["slug"]
+        return self.lib.create_project(name)["slug"]
+
+    def link(self, key: str, slug: str) -> None:
+        self.topics[key] = {"project": slug, "chat": None}
+        write_json(self.state_file, self.topics)
+
+    def project_of(self, key: str, topic: int | None, msg: dict) -> str | None:
+        """The topic's project: as linked before, else by the topic's name (None when the message does not carry it)."""
+        t = self.topics.get(key)
+        if t:
+            try:
+                self.lib.pdir(t["project"])
+                return t["project"]
+            except NotFound:
+                pass  # deleted on the page: link again by name
+        if topic is None:
+            slug = DEFAULT_PROJECT
+        else:
+            created = msg.get("forum_topic_created") or (msg.get("reply_to_message") or {}).get("forum_topic_created")
+            if not created:
+                return None
+            slug = self.project_named(created["name"])
+        self.link(key, slug)
+        return slug
 
     def handle(self, msg: dict) -> None:
         chat = msg["chat"]["id"]
         topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
         where = {"chat_id": chat, **({"message_thread_id": topic} if topic else {})}
-        user = (msg.get("from") or {}).get("id")
+        sender = msg.get("from") or {}
+        user = sender.get("id")
+        if (msg.get("text") or "").strip().split(" ")[0].split("@")[0].lower() == "/start":
+            self.report_start(sender, user in self.users)
         if user not in self.users:
             log.warning("telegram: refused user %s in chat %s", user, chat)
             self.call("sendMessage", **where, text=f"Not allowed. Your Telegram user id is {user}; "
                                                    "the owner can add it to SALVE_TG_USERS.")
             return
+        key = f"{chat}/{topic or 0}"
+        if "forum_topic_created" in msg:
+            slug = self.project_of(key, topic, msg)
+            self.call("sendMessage", **where, text=f"This topic is project {self.lib.project(slug)['name']}. "
+                                                   "Ask a question; /help for more.")
+            return
+        if "forum_topic_edited" in msg:
+            return  # a renamed topic stays on its project
         text = (msg.get("text") or "").strip()
-        conv = f"tg/{chat}/{topic or 0}"
         if not text:
             self.call("sendMessage", **where, text="Only text messages for now.")
             return
         command, _, rest = text.partition(" ")
         command = command.split("@")[0].lower() if command.startswith("/") else ""
+        rest = rest.strip()
         if command in ("/start", "/help"):
             self.call("sendMessage", **where, text=HELP)
+            return
+        if command == "/project":
+            self.project_command(where, key, topic, msg, rest)
+            return
+        if command and command not in ("/new", "/clear", "/resume", "/consilium"):
+            self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
+            return
+        slug = self.project_of(key, topic, msg)
+        if slug is None:
+            self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
         elif command in ("/new", "/clear"):
-            self.pipe.forget(conv)
-            self.call("sendMessage", **where, text="Context cleared. Ask a new question.")
+            self.topics[key]["chat"] = None
+            write_json(self.state_file, self.topics)
+            self.call("sendMessage", **where, text=f"New chat in project {self.lib.project(slug)['name']}. "
+                                                   "Ask a new question.")
+        elif command == "/resume":
+            self.resume(where, key, slug, rest)
         elif command == "/consilium":
-            if rest.strip():
-                self.answer(where, conv, rest.strip(), "panel")
+            if rest:
+                self.answer(where, key, slug, rest, "panel")
             else:
                 self.call("sendMessage", **where, text="Usage: /consilium <question>")
-        elif command:
-            self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
+        elif russian(text):
+            self.offer_translation(where, key, slug, text)
         else:
-            self.answer(where, conv, text, None)
+            self.answer(where, key, slug, text, None)
 
-    def answer(self, where: dict, conv: str, text: str, mode: str | None) -> None:
+    def offer_translation(self, where: dict, key: str, slug: str, text: str) -> None:
+        """The English translation with Copy, Run (ask the doctor with it) and Close buttons."""
+        self.call("sendChatAction", **where, action="typing")
+        try:
+            english = self.pipe.translate(text)
+        except (httpx.HTTPError, KeyError, IndexError) as e:
+            self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
+            return
+        if not english or len(html.escape(english)) > MSG_CHARS - 40:
+            self.answer(where, key, slug, english or text, None)  # too long to preview: ask with it directly
+            return
+        row = ([{"text": "📋 Copy", "copy_text": {"text": english}}] if len(english) <= COPY_MAX else [])
+        row += [{"text": "▶️ Run", "callback_data": "tr-run"}, {"text": "✖️ Close", "callback_data": "tr-close"}]
+        sent = self.call("sendMessage", **where, text=f"English:\n<code>{html.escape(english)}</code>",
+                         parse_mode="HTML", reply_markup={"inline_keyboard": [row]})
+        self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug,
+                                                                 "text": english}
+
+    def on_button(self, cq: dict) -> None:
+        action = cq.get("data") or ""
+        msg = cq.get("message") or {}
+        if (cq.get("from") or {}).get("id") not in self.users:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Not allowed.")
+            return
+        if not msg:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This preview is too old.")
+            return
+        chat, mid = msg["chat"]["id"], msg["message_id"]
+        p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
+        self.call("answerCallbackQuery", callback_query_id=cq["id"],
+                  text="" if p or action == "tr-close" else "This preview has expired (salve restarted).")
+        if action == "tr-close":
+            self.call("deleteMessage", chat_id=chat, message_id=mid)
+            return
+        self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup={"inline_keyboard": []})
+        if p and action == "tr-run":
+            self.answer(p["where"], p["key"], p["slug"], p["text"], None)
+
+    def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
+        if not name:
+            slug = self.project_of(key, topic, msg)
+            if slug is None:
+                self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
+                return
+            cid = self.topics[key]["chat"]
+            title = (self.lib.chat(slug, cid)["title"] or cid) if cid and self.chat_exists(slug, cid) else "a new one"
+            self.call("sendMessage", **where, text=f"Project {self.lib.project(slug)['name']}, chat: {title}.")
+            return
+        slug = self.project_named(name)
+        pname = self.lib.project(slug)["name"]
+        if topic is None:
+            try:
+                new = self.call("createForumTopic", chat_id=where["chat_id"], name=pname[:128])
+            except TelegramError as e:
+                self.call("sendMessage", **where, text=f"Could not open a topic ({str(e)[:200]}). "
+                                                       "Turn on Threaded Mode for this bot in @BotFather.")
+                return
+            thread = new["message_thread_id"]
+            self.link(f"{where['chat_id']}/{thread}", slug)
+            self.call("sendMessage", chat_id=where["chat_id"], message_thread_id=thread,
+                      text=f"This topic is project {pname}. Ask a question; /help for more.")
+        else:
+            self.link(key, slug)
+            self.call("sendMessage", **where, text=f"This topic is now project {pname}, with a new chat.")
+
+    def chat_exists(self, slug: str, cid: str) -> bool:
+        try:
+            self.lib.chat_path(slug, cid)
+            return True
+        except NotFound:
+            return False
+
+    def resume(self, where: dict, key: str, slug: str, arg: str) -> None:
+        chats = self.lib.chats(slug)[:RESUME_LIST]
+        if not chats:
+            self.call("sendMessage", **where, text="No saved chats in this project yet.")
+            return
+        if not arg:
+            lines = [f"{i}. {c['title'] or c['id']} ({time.strftime('%Y-%m-%d %H:%M', time.localtime(c['updated']))}, "
+                     f"{c['turns']} turns)" for i, c in enumerate(chats, 1)]
+            self.call("sendMessage", **where, text="Recent chats:\n" + "\n".join(lines) + "\n\n/resume N continues one.")
+            return
+        if not arg.isdigit() or not 1 <= int(arg) <= len(chats):
+            self.call("sendMessage", **where, text=f"Usage: /resume N, with N from 1 to {len(chats)} (/resume lists them).")
+            return
+        c = chats[int(arg) - 1]
+        self.topics[key]["chat"] = c["id"]
+        write_json(self.state_file, self.topics)
+        self.call("sendMessage", **where, text=f"Continuing {c['title'] or c['id']} ({c['turns']} turns).")
+
+    def answer(self, where: dict, key: str, slug: str, text: str, mode: str | None) -> None:
+        cid = self.topics[key]["chat"]
+        c = self.lib.chat(slug, cid) if cid and self.chat_exists(slug, cid) else self.lib.new_chat(slug)
+        if c["id"] != cid:
+            self.topics[key]["chat"] = c["id"]
+            write_json(self.state_file, self.topics)
+        conv = f"{slug}/{c['id']}"
+        self.pipe.restore(conv, [m for m in c["messages"] if "truncated" not in m.get("issues", [])])
         self.call("sendChatAction", **where, action="typing")
         shown: list[tuple[int, str]] = [(self.call("sendMessage", **where, text="Thinking…")["message_id"], "Thinking…")]
 
@@ -120,7 +338,8 @@ class Bot:
         parts: list[str] = []
         last = time.monotonic()
         try:
-            for ev in self.pipe.stream(conv, text, mode):
+            context, sources = self.lib.context(slug, text, self.pipe.s.history_chars // 3)
+            for ev in self.pipe.stream(conv, text, mode, context):
                 if "delta" in ev:
                     parts.append(ev["delta"])
                     if time.monotonic() - last >= self.edit_sec and "".join(parts).strip():
@@ -128,11 +347,23 @@ class Bot:
                         last = time.monotonic()
                 elif "done" in ev:
                     d = ev["done"]
+                    self.lib.append_turn(slug, c["id"], text, bool(mode), d, sources)
                     final = d["answer"] or "(the model gave an empty answer)"
                     if "truncated" in d["issues"]:
                         final += "\n\n[cut at the answer length limit]"
                     show(final)
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
+                    if not c["title"] and d["answer"]:
+                        self.name_chat(slug, c["id"], text, d["answer"])
         except (httpx.HTTPError, RuntimeError) as e:
             log.warning("telegram answer failed: %s", type(e).__name__)
             show(("".join(parts).strip() + "\n\n" if parts else "") + f"Error: {str(e)[:300]}")
+
+    def name_chat(self, slug: str, cid: str, question: str, answer: str) -> None:
+        try:
+            title = self.pipe.title(question, answer)
+        except (httpx.HTTPError, KeyError, IndexError) as e:
+            log.warning("telegram: naming the chat failed: %s", type(e).__name__)
+            return
+        if title:
+            self.lib.update_chat(slug, cid, title=title)
