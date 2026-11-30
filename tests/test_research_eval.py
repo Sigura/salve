@@ -104,11 +104,11 @@ def test_failures_per_role_on_dev_only(monkeypatch, tmp_path, capsys):
     assert research_eval.failures(args(label="x")) == 0
     out = capsys.readouterr().out
     assert "x, dev: 3 traces, 2 not scored, reader notes not judged" in out
-    assert "## planner: 1\n- rs-tx-02 seed 0: queries apixaban dose" in out
-    assert "## reader: 1\n- rs-tx-03 seed 0: reference noted as not relevant" in out
-    assert "## writer: 1\n- rs-tx-01 seed 0: says 45%" in out
-    assert "## writer unsupported: 1\n- rs-tx-01 seed 0: 1 of 2 cited sentences" in out
-    assert "## gate turn 0: 1" in out and '## gate stripped: 1\n- rs-tx-01 seed 0: 45% is not in the text of [1] in "It is 45% [1]."' in out
+    assert "## planner: 1 on 1 questions\n- rs-tx-02 seed 0: queries apixaban dose" in out
+    assert "## reader: 1 on 1 questions\n- rs-tx-03 seed 0: reference noted as not relevant" in out
+    assert "## writer: 1 on 1 questions\n- rs-tx-01 seed 0: says 45%" in out
+    assert "## writer unsupported: 1 on 1 questions\n- rs-tx-01 seed 0: 1 of 2 cited sentences" in out
+    assert "## gate turn 0: 1 on 1 questions" in out and '## gate stripped: 1 on 1 questions\n- rs-tx-01 seed 0: 45% is not in the text of [1] in "It is 45% [1]."' in out
     assert "rs-tx-04" not in out
 
 

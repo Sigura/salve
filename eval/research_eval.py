@@ -288,7 +288,7 @@ def failures(args) -> int:
             roles["writer"].append(f"{tag}: {sc.get('fact_why', '')[:160]}")
     print(f"{args.label}, dev: {len(traces)} traces, {unscored} not scored{'' if chat else ', reader notes not judged'}")
     for role, lines in roles.items():
-        print(f"\n## {role}: {len(lines)}")
+        print(f"\n## {role}: {len(lines)} on {len({x.split(' seed ')[0] for x in lines})} questions")
         for line in lines:
             print(f"- {line}")
     return 0
