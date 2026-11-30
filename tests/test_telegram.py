@@ -197,3 +197,14 @@ def test_russian_is_translated_with_copy_run_close(tmp_path):
     assert "seen ['Headache, taking ibuprofen 400 mg']" in tg.texts()
     assert sum(meth == "deleteMessage" for meth, _ in tg.calls) == 1
     assert "seen ['Headache, taking ibuprofen 400 mg', 'plain English']" in tg.texts()
+
+
+def test_model_loading_is_shown_then_the_answer_comes_in_a_new_message(tmp_path, monkeypatch):
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    tg = FakeTelegram()
+    with FakeLLM(lambda ms, b: "the answer", wake=2) as m:
+        bot(m, tg, tmp_path).handle(message("q"))
+    first = min(tg.messages)
+    assert tg.messages[first].startswith("Model loaded in ")
+    assert any(t.startswith("Loading the model… ") for t in tg.texts())
+    assert tg.messages[tg.next_id] == "the answer" and tg.next_id != first

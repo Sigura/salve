@@ -50,6 +50,15 @@ def russian(text: str) -> bool:
     return bool(letters) and sum(bool(CYRILLIC_RE.match(c)) for c in letters) > len(letters) / 2
 
 
+def loading_text(ev: dict) -> str:
+    """"Loading the model… 12 s", with a bar against the last load's duration when there was one."""
+    s, expected = ev["seconds"], ev.get("expected")
+    if not expected:
+        return f"Loading the model… {s} s"
+    filled = min(10, round(10 * s / expected))
+    return f"Loading the model… {s} s of about {expected} s\n{'▓' * filled}{'░' * (10 - filled)}"
+
+
 class TelegramError(RuntimeError):
     pass
 
@@ -337,9 +346,28 @@ class Bot:
 
         parts: list[str] = []
         last = time.monotonic()
+        load_t0: float | None = None
+
+        def loaded() -> None:
+            """The answer after a model load goes in new messages, so the chat pings when it is ready."""
+            nonlocal load_t0
+            if load_t0 is not None:
+                show(f"Model loaded in {time.monotonic() - load_t0:.0f} s.")
+                shown.clear()
+                load_t0 = None
         try:
             context, sources = self.lib.context(slug, text, self.pipe.s.history_chars // 3)
             for ev in self.pipe.stream(conv, text, mode, context):
+                if "loading" in ev:
+                    if load_t0 is None:
+                        load_t0 = time.monotonic() - ev["loading"]["seconds"]
+                        last = 0.0
+                    if time.monotonic() - last >= self.edit_sec:
+                        show(loading_text(ev["loading"]))
+                        last = time.monotonic()
+                    continue
+                if "delta" in ev or "done" in ev:
+                    loaded()
                 if "delta" in ev:
                     parts.append(ev["delta"])
                     if time.monotonic() - last >= self.edit_sec and "".join(parts).strip():

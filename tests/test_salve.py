@@ -93,3 +93,36 @@ def test_model_down_is_reported():
     c = TestClient(create_app(p))
     assert c.get("/health").status_code == 503
     assert c.post("/consult", json={"conversation": "x", "text": "q"}).status_code == 502
+
+
+def test_waits_while_the_model_loads_then_answers(monkeypatch):
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    with FakeLLM(lambda m, b: "ok", loading=3) as m:
+        p = Pipeline(settings(m.url))
+        evs = list(p.stream("c", "q"))
+        assert [e["loading"]["seconds"] for e in evs if "loading" in e] == [0, 0, 0]
+        assert evs[-1]["done"]["answer"] == "ok" and p.last_load_sec is not None
+        m.loading = 1
+        assert next(e for e in p.stream("c", "again") if "loading" in e)["loading"]["expected"] == 0
+
+
+def test_asleep_model_wakes_on_the_request_and_the_ladder_still_runs(monkeypatch):
+    from test_consilium import doctor
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    with FakeLLM(doctor(), wake=2) as m:
+        evs = list(Pipeline(settings(m.url, ddx=True)).stream("c", "toe"))
+    kinds = [next(iter(e)) for e in evs]
+    assert kinds[:2] == ["loading", "loading"] and "ddx" in kinds and kinds[-1] == "done"
+    assert next(e["ddx"] for e in evs if "ddx" in e) and not [e for e in evs if "trace" in e and "error" in e["trace"]]
+
+
+def test_load_timeout_is_an_error(monkeypatch):
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    with FakeLLM(lambda m, b: "ok", loading=10**6) as m:
+        with pytest.raises(RuntimeError, match="answered 503 after"):
+            list(Pipeline(settings(m.url, load_timeout_sec=0.05)).stream("c", "q"))
+
+
+def test_server_without_health_route_still_answers():
+    with FakeLLM(lambda m, b: "ok", health=False) as m:
+        assert Pipeline(settings(m.url)).consult("c", "q")["answer"] == "ok"

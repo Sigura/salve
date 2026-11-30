@@ -442,6 +442,8 @@
             if (t.step === 'title' && t.error) toast('Naming the chat failed: ' + t.error);
             else { b.st.trace.push(t.step + (t.model ? ' ' + t.model : '') + (t.error ? ' failed' : '')); drawPre(b, b.st); }
           }
+          if (ev.loading) b.ans.textContent = 'Loading the model… ' + ev.loading.seconds + ' s'
+            + (ev.loading.expected ? ' of about ' + ev.loading.expected + ' s' : '');
           if (ev.ddx) { b.st.ddx = ev.ddx; drawPre(b, b.st); }
           if (ev.delta) { answer += ev.delta; b.ans.innerHTML = render(answer); }
           if (ev.error) throw new Error(ev.error);
