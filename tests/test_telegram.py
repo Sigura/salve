@@ -5,7 +5,7 @@ import httpx
 from fake_server import FakeLLM
 from salve.library import Library
 from salve.pipeline import Pipeline
-from salve.telegram import Bot, split
+from salve.telegram import Bot, md_html, split
 from test_salve import settings
 
 
@@ -208,3 +208,35 @@ def test_model_loading_is_shown_then_the_answer_comes_in_a_new_message(tmp_path,
     assert tg.messages[first].startswith("Model loaded in ")
     assert any(t.startswith("Loading the model… ") for t in tg.texts())
     assert tg.messages[tg.next_id] == "the answer" and tg.next_id != first
+
+
+def test_markdown_answer_becomes_telegram_html():
+    md = ("Metformin is **generally safe** in *Stage 3* CKD.\n\n## 1. Define the **Stage 3** Subgroup\n"
+          "*   **Stage 3a (eGFR 45–59):** safe; a<b & c\n- use `eGFR` and [KDIGO](https://kdigo.org/a?b=1&c=2)\n"
+          "```\nx < 2 **not bold**\n```\nsnake_case_name and 2*3*4 stay; **unclosed")
+    assert md_html(md) == (
+        "Metformin is <b>generally safe</b> in <i>Stage 3</i> CKD.\n\n<b>1. Define the Stage 3 Subgroup</b>\n"
+        "• <b>Stage 3a (eGFR 45–59):</b> safe; a&lt;b &amp; c\n• use <code>eGFR</code> and "
+        '<a href="https://kdigo.org/a?b=1&amp;c=2">KDIGO</a>\n'
+        "<pre>x &lt; 2 **not bold**\n</pre>\nsnake_case_name and 2*3*4 stay; **unclosed")
+    assert md_html("[guide](https://x.org/**a**/_b_)") == '<a href="https://x.org/**a**/_b_">guide</a>'
+
+
+def test_answer_is_sent_as_html_and_as_text_when_telegram_rejects_it(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(lambda ms, b: "Take **500 mg**.") as m:
+        bot(m, tg, tmp_path).handle(message("dose?"))
+    last = [p for meth, p in tg.calls if meth == "editMessageText"][-1]
+    assert last["text"] == "Take <b>500 mg</b>." and last["parse_mode"] == "HTML"
+
+    class Picky(FakeTelegram):
+        def __call__(self, request):
+            if json.loads(request.content).get("parse_mode") == "HTML":
+                self.calls.append(("rejected", {}))
+                return httpx.Response(400, json={"ok": False, "error_code": 400,
+                                                 "description": "Bad Request: can't parse entities: unclosed tag"})
+            return super().__call__(request)
+    tg = Picky()
+    with FakeLLM(lambda ms, b: "Take **500 mg**.") as m:
+        bot(m, tg, tmp_path / "2").handle(message("dose?"))
+    assert tg.messages[tg.next_id] == "Take **500 mg**." and ("rejected", {}) in tg.calls
