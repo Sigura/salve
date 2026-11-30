@@ -1,0 +1,63 @@
+# Research answers: plan
+
+Proposal for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on. Nothing of
+it exists yet; this file is the plan, and each step lands as its own commit with its numbers in
+`docs/doctor-model.md`.
+
+## Hosts
+
+`salve/hosts.txt` lists the only hosts the research code may call; a test fails when code names another.
+
+| host | for | reachable from the devbox (2026-11-30) |
+|---|---|---|
+| `www.ebi.ac.uk` | Europe PMC: search (PubMed and preprints), abstracts, open-access full text, publication type, retraction flag | yes |
+| `api.crossref.org` | DOI records: title, year, type, retraction and correction notices | yes |
+| `api.fda.gov` | drug labels (dosing, warnings) | yes |
+| `eutils.ncbi.nlm.nih.gov` | PubMed itself; optional, Europe PMC covers it | no (`devbox net allow eutils.ncbi.nlm.nih.gov`) |
+
+Only the search terms leave the machine, never the question or the conversation.
+
+## The loop (`src/salve/research.py`)
+
+1. **Planner** (doctor): the question to 3-6 term queries as JSON: generic names, one query for harms, one for a
+   guideline or review, one restricted to the last 5 years.
+2. **Search**: Europe PMC per query, top hits merged by PMID/DOI, with year, type, preprint and retraction flags.
+3. **Reader** (doctor): per kept source (at most 8), on the open-access text when there is one, else the abstract:
+   a note `{fact, quotes[], study_type, n, population, year}`; quotes must be verbatim.
+4. **Writer** (doctor): the answer from the notes only, each claim with `[n]`; the sources listed.
+5. **Gate** (deterministic, no model): `[n]` resolve to read sources and every source is cited; quotes are found in
+   the stored text; numbers with units or `%` in a cited sentence are found in that source; DOI/PMID records exist
+   and title, year and type match; preprints called preprints; retracted papers not cited. Failures go back to the
+   writer as exact lines, at most 2 fix turns; what still fails loses its citation and is marked as the model's own
+   knowledge.
+6. **Reviewer** (another model than the writer, from `SALVE_PANEL`): question, notes and answer only; `OK` or at most
+   10 lines of `sentence N: problem -> fix`. Each flag is judged before a rewrite. Added only if its replay row pays.
+
+Rules files `salve/rules/{planner,reader,writer,reviewer}.md` are appended to each role's prompt, start empty and get
+lines only from counted failures (Prompt 4, step 3).
+
+Served as `POST /research` (SSE: plan, hits, notes, gate results, answer), `/research QUESTION` in the bot, a toggle
+on the chat page. Real conversations never go to disk; eval runs store their whole trace.
+
+## Eval (`eval/data/research.jsonl`, `eval/research_eval.py`)
+
+- 60 questions, 20 each of treatment and dosing, diagnosis and tests, risk and prognosis; each with a reference
+  (PMID, DOI or label section) and the fact it must carry. 15 references audited by hand.
+- Scores per question: reference found, fact right, quality (share of cited sentences the cited text supports),
+  seconds. 3 seeds; mean with per-seed values, solved in all seeds, paired bootstrap interval per question.
+- Traces in `eval/results/research/<label>/seed<k>/<id>.json`; replays per role (planner, reader, writer, reviewer)
+  run on them.
+
+## Order
+
+1. Hosts, Europe PMC and Crossref clients, the loop without gate or reviewer, `POST /research`; tests on recorded
+   responses.
+2. The 60-question set and the eval with traces; baseline row (3 seeds).
+3. The gate, first replayed over stored answers (catch share, zero false alarms on reference answers), then the row
+   with and without it.
+4. Failure counts per role, rules files, their replay and end-to-end rows.
+5. The reviewer: replay balanced accuracy, then end to end.
+6. `salve/AGENTS.md` (under 40 lines): how to run the eval and replays, how a rule gets in and out, what the gate
+   checks, the standing rules.
+
+Open: which panel model reviews (Qwen3.8 per Prompt 4, if it is in `SALVE_PANEL`); whether PubMed eutils is allowed.
