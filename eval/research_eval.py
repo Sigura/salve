@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""The research eval on eval/data/research.jsonl (see eval/research_set.py).
+
+run     every question x seed through the research loop; one trace per run in
+        eval/results/research/<label>/seed<k>/<id>.json (plan, hits, notes with the text each was read on, answer,
+        seconds, error). Resumable: finished traces are kept, failed ones run again.
+score   judges each trace: "fact right" (the answer states the reference fact) and "quality" (share of the answer's
+        cited sentences that the cited source text supports). Deterministic: "reference found" (the reference is
+        among the loop's sources). Appends to eval/results/research/<label>/scores.jsonl; resumable.
+report  per split: means with per-seed values, solved in all seeds, seconds; with --base, the paired difference
+        per question with a bootstrap interval.
+
+Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
+
+usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B]
+       eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
+       eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
+"""
+import argparse
+import json
+import re
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import httpx
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from llm import Chat, parse_json_object, read_key  # noqa: E402
+from research_set import load  # noqa: E402
+from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
+from stats import bootstrap  # noqa: E402
+
+from salve.pipeline import Pipeline, Settings  # noqa: E402
+from salve.research import Research  # noqa: E402
+
+RESULTS = HERE / "results" / "research"
+CITE_RE = re.compile(r"\[(\d+)\]")
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+
+FACT_PROMPT = """You check one answer to a medical question against the fact it must carry.
+Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
+"yes" when the answer states the fact correctly: wording may differ and numbers may be rounded, but the direction,
+size and population must match. "no" when the answer leaves the fact out, contradicts it or gets a number wrong."""
+
+SUPPORT_PROMPT = """You check whether one sentence of an answer is supported by the source text it cites.
+Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
+"yes" only when the source text states what the sentence claims, including its numbers and the population. "no" when
+the sentence claims more than the text says, changes a number, applies it to another population, or the text does
+not say it."""
+
+
+def items(split: str, ids: str | None = None) -> list[dict]:
+    want = set(ids.split(",")) if ids else None
+    return [it for it in load() if (split == "all" or it["split"] == split) and (want is None or it["id"] in want)]
+
+
+def trace_path(label: str, seed: int, qid: str) -> Path:
+    return RESULTS / label / f"seed{seed}" / f"{qid}.json"
+
+
+def run(args) -> int:
+    settings = Settings(model_url=args.url, key_file=args.key_file)
+    pipe = Pipeline(settings)
+    def done(seed: int, qid: str) -> bool:
+        p = trace_path(args.label, seed, qid)
+        return p.exists() and json.loads(p.read_text())["error"] is None
+    todo = [(seed, it) for seed in range(args.seeds) for it in items(args.split, args.ids) if not done(seed, it["id"])]
+    print(f"{len(todo)} runs to do for {args.label}")
+    for n, (seed, it) in enumerate(todo, 1):
+        research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
+                            wait_loaded=pipe.wait_loaded, seed=seed)
+        t0 = time.monotonic()
+        events, error = [], None
+        try:
+            for ev in research.run(it["question"], trace=True):
+                if "loading" not in ev:
+                    events.append(ev)
+        except (httpx.HTTPError, RuntimeError) as e:
+            error = f"{type(e).__name__}: {str(e)[:300]}"
+        rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
+               "seconds": round(time.monotonic() - t0, 1), "error": error}
+        write_atomic(trace_path(args.label, seed, it["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
+        print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{' ' + error if error else ''}", flush=True)
+    return 0
+
+
+def reference_found(item: dict, trace: dict) -> bool:
+    ref = item["reference"]
+    hits = next((e["hits"] for e in trace["events"] if "hits" in e), [])
+    if ref["source"] == "openfda":
+        drug = ref["generic_name"].split()[0].lower()
+        return any(h.get("source") == "openfda" and drug in h["title"].lower() for h in hits)
+    return any(h.get("pmid") == ref["pmid"] for h in hits)
+
+
+def cited_sentences(trace: dict) -> list[tuple[str, list[str]]]:
+    """(sentence, texts of the sources it cites) for each sentence of the answer with a citation."""
+    answer = next((e["answer"] for e in trace["events"] if "answer" in e), None)
+    if not answer:
+        return []
+    texts = {e["note"]["source"]: e["note"].get("text", "") for e in trace["events"] if "note" in e}
+    sources = [texts.get(s["id"], "") for s in answer["sources"]]
+    body = answer["text"].split("\n\nSources:\n")[0]
+    out = []
+    for sentence in (s.strip() for s in SENTENCE_RE.split(body)):
+        nums = [int(n) for n in CITE_RE.findall(sentence)]
+        if nums:
+            out.append((sentence, [sources[n - 1] if 0 < n <= len(sources) else "" for n in nums]))
+    return out
+
+
+def judge(chat: Chat, system: str, user: str) -> dict:
+    d = chat.complete([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                      max_tokens=300, temperature=0)
+    out = parse_json_object(d["content"])
+    if out.get("verdict") not in ("yes", "no"):
+        raise ValueError(f"judge verdict not yes/no: {d['content'][:200]!r}")
+    return out
+
+
+def score_one(chat: Chat, item: dict, trace: dict) -> dict:
+    answer = next((e["answer"]["text"] for e in trace["events"] if "answer" in e), "")
+    rec = {"id": item["id"], "seed": trace["seed"], "split": item["split"], "kind": item["kind"],
+           "seconds": trace["seconds"], "error": trace["error"], "reference_found": reference_found(item, trace)}
+    if not answer:
+        return {**rec, "fact_right": False, "quality": 0.0, "cited": 0, "supported": 0}
+    fact = judge(chat, FACT_PROMPT, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}")
+    cited = cited_sentences(trace)
+    verdicts = [judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(t[:6000] for t in ts))
+                ["verdict"] == "yes" if any(ts) else False for s, ts in cited]
+    return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", ""), "cited": len(cited),
+            "supported": sum(verdicts), "quality": sum(verdicts) / len(cited) if cited else 0.0}
+
+
+def score(args) -> int:
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    path = RESULTS / args.label / "scores.jsonl"
+    done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
+    by_id = {it["id"]: it for it in load()}
+    traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
+    todo = [t for t in traces if (t["id"], t["seed"]) not in done]
+    print(f"{len(todo)} traces to score for {args.label}")
+    with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
+        for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t), todo):
+            append_jsonl(f, rec)
+            print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']} quality {rec['quality']:.2f}", flush=True)
+    return 0
+
+
+def per_question(recs: list[dict], key: str) -> dict[str, float]:
+    by: dict[str, list[float]] = {}
+    for r in recs:
+        by.setdefault(r["id"], []).append(float(r[key]))
+    return {q: sum(v) / len(v) for q, v in by.items()}
+
+
+def summary(recs: list[dict]) -> str:
+    seeds = sorted({r["seed"] for r in recs})
+    cols = []
+    for key in ("reference_found", "fact_right", "quality"):
+        per_seed = [sum(r[key] for r in recs if r["seed"] == s) / max(1, sum(r["seed"] == s for r in recs)) for s in seeds]
+        cols.append(f"{sum(per_seed) / len(per_seed):.3f} ({', '.join(f'{v:.3f}' for v in per_seed)})")
+    ids = {r["id"] for r in recs}
+    solved = sum(all(r["fact_right"] for r in recs if r["id"] == q) for q in ids)
+    secs = sum(r["seconds"] for r in recs) / len(recs)
+    return " | ".join(cols + [f"{solved}/{len(ids)}", f"{secs:.0f}"])
+
+
+def report(args) -> int:
+    def recs(label: str) -> list[dict]:
+        return [r for r in read_jsonl(RESULTS / label / "scores.jsonl")
+                if args.split == "all" or r["split"] == args.split]
+    mine = recs(args.label)
+    if not mine:
+        print(f"no scores for {args.label}", file=sys.stderr)
+        return 1
+    print("| label | split | reference found | fact right | quality | solved in all seeds | seconds |")
+    print("|---|---|---|---|---|---|---|")
+    for label, rs in [(args.label, mine)] + ([(args.base, recs(args.base))] if args.base else []):
+        print(f"| {label} | {args.split} | {summary(rs)} |")
+    if args.base:
+        base = recs(args.base)
+        for key in ("fact_right", "quality"):
+            a, b = per_question(mine, key), per_question(base, key)
+            qs = sorted(set(a) & set(b))
+            if not qs:
+                print(f"no questions scored for both {args.label} and {args.base}", file=sys.stderr)
+                return 1
+            diffs = [a[q] - b[q] for q in qs]
+            ci = bootstrap(lambda idx: sum(diffs[i] for i in idx) / len(idx), len(qs))
+            wins, losses = sum(d > 0 for d in diffs), sum(d < 0 for d in diffs)
+            print(f"\n{key}: {args.label} - {args.base} = {sum(diffs) / len(diffs):+.3f} over {len(qs)} questions, "
+                  f"95% bootstrap interval {ci[0]:+.3f} to {ci[1]:+.3f}; better on {wins}, worse on {losses}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["run", "score", "report"])
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
+    ap.add_argument("--key-file")
+    ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--split", choices=["heldout", "dev", "all"], default="heldout")
+    ap.add_argument("--judge-url")
+    ap.add_argument("--judge-key-file")
+    ap.add_argument("--judge-model")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
+    ap.add_argument("--base", help="report: the label to compare with, paired per question")
+    args = ap.parse_args()
+    if args.command == "score" and not args.judge_url:
+        ap.error("score needs --judge-url")
+    return {"run": run, "score": score, "report": report}[args.command](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

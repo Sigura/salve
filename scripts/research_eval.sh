@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# The research eval end to end: serves the doctor, runs eval/research_eval.py (3 seeds on the held-out questions),
+# scores the traces with the judge from a devbox model provider, prints the report, then idles so the service is not
+# restarted. Only a `devbox serve` service started with --llm reaches the provider's servers:
+#   devbox serve research-eval --llm local -- scripts/research_eval.sh
+# Stop it afterwards with: devbox serve stop research-eval
+# Env: LABEL (research-base), SPLIT (heldout), SEEDS (3), MODEL (GGUF), SERVE_DEV (CUDA1), PORT (8097),
+#      JUDGE_ID (provider server ID, deepseek-v4.1-flash), BASE (a label to compare with in the report).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+LABEL=${LABEL:-research-base}
+SPLIT=${SPLIT:-heldout}
+SEEDS=${SEEDS:-3}
+MODEL=${MODEL:-models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf}
+PORT=${PORT:-8097}
+JUDGE_ID=${JUDGE_ID:-deepseek-v4.1-flash}
+
+server_var() { # <id> <URL|KEY> -> value of LLM_SERVER_<ID>_<what>
+    local name
+    name=LLM_SERVER_$(tr '[:lower:]' '[:upper:]' <<<"$1" | sed 's/[^A-Z0-9]/_/g')_$2
+    printf '%s' "${!name:-}"
+}
+
+run() {
+    echo "== check prerequisites"
+    for tool in python curl; do
+        command -v "$tool" >/dev/null || { echo "missing $tool on PATH" >&2; return 1; }
+    done
+    [[ -f $MODEL ]] || { echo "no model $MODEL" >&2; return 1; }
+    [[ -f eval/data/research.jsonl ]] || { echo "no eval/data/research.jsonl" >&2; return 1; }
+    local judge_url judge_key
+    judge_url=$(server_var "$JUDGE_ID" URL)
+    [[ -n $judge_url ]] || { echo "no server URL for JUDGE_ID=$JUDGE_ID (not started with --llm?)" >&2; return 1; }
+    judge_key=$(server_var "$JUDGE_ID" KEY)
+    curl -sS -m 5 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
+    curl -sS -m 30 -o /dev/null "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=aspirin&format=json&pageSize=1" \
+        || { echo "Europe PMC unreachable from this container" >&2; return 1; }
+
+    local log=work/serve-$LABEL.log
+    echo "== serve $MODEL on ${SERVE_DEV:-CUDA1} :$PORT -> $log"
+    scripts/serve.sh "$MODEL" "$PORT" > "$log" 2>&1 &
+    local spid=$!
+    trap 'kill $spid 2>/dev/null; wait $spid 2>/dev/null || true' RETURN
+    for _ in $(seq 1 120); do
+        curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break
+        kill -0 $spid 2>/dev/null || { echo "llama-server died:"; tail -20 "$log"; return 1; }
+        sleep 5
+    done
+    curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 10 min"; tail -20 "$log"; return 1; }
+
+    echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
+    python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT"
+    echo "== score with $JUDGE_ID"
+    python -I eval/research_eval.py score --label "$LABEL" --judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"}
+    echo "== report"
+    python -I eval/research_eval.py report --label "$LABEL" --split "$SPLIT" ${BASE:+--base "$BASE"}
+}
+
+if run; then echo "== done"; else echo "== failed (rc $?)"; fi
+echo "== idling until devbox serve stop research-eval"
+exec sleep infinity

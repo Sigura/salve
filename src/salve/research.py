@@ -94,6 +94,8 @@ def label(web: httpx.Client, generic: str) -> list[dict]:
     """The newest openFDA label of the drug with a dosage section, as a hit whose text is that section; a
     single-ingredient label before a combination; [] when openFDA has none."""
     name = re.sub(r"[^\w\s-]", "", generic).strip()
+    if not name:
+        return []
     r = web.get(FDA, params={"search": f'openfda.generic_name:"{name}" AND _exists_:dosage_and_administration',
                              "limit": 10, "sort": "effective_time:desc"})
     if r.status_code == 404:  # openFDA's answer when nothing matches
@@ -164,9 +166,11 @@ def source_line(n: int, h: dict) -> str:
 
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
-                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(())):
-        """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up."""
+                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None):
+        """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
+        every model call (the eval's seeds)."""
         self.client = client
+        self.seed = {"seed": seed} if seed is not None else {}
         self.wait_loaded = wait_loaded
         self.url = url
         self.web = web or httpx.Client(timeout=httpx.Timeout(60, connect=10), headers={"User-Agent": "salve/0.1"})
@@ -174,7 +178,7 @@ class Research:
 
     def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int) -> dict:
         d = ddx.call(self.client, self.url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                     max_tokens=max_tokens, temperature=0,
+                     max_tokens=max_tokens, temperature=0, **self.seed,
                      response_format={"type": "json_schema", "json_schema": {"name": name, "schema": schema}})
         choice = d["choices"][0]
         raw = choice["message"].get("content") or ""
@@ -216,12 +220,12 @@ class Research:
             for i, n in enumerate(notes, 1))
         d = ddx.call(self.client, self.url, [{"role": "system", "content": WRITE_PROMPT},
                                              {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{listing}"}],
-                     max_tokens=self.max_tokens, temperature=0.3)
+                     max_tokens=self.max_tokens, temperature=0.3, **self.seed)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
-    def run(self, question: str) -> Iterator[dict]:
+    def run(self, question: str, trace: bool = False) -> Iterator[dict]:
         """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
-        {"answer": {text, sources, seconds}}."""
+        {"answer": {text, sources, seconds}}. With `trace`, each note carries the text it was read on (eval only)."""
         t0 = time.monotonic()
         yield from self.wait_loaded()
         try:
@@ -254,7 +258,7 @@ class Research:
             if note is None:
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
-            yield {"note": {"source": h["id"], "read": h["read"], **note}}
+            yield {"note": {"source": h["id"], "read": h["read"], **note, **({"text": h["text"]} if trace else {})}}
             if note.get("relevant") and note.get("fact", "").strip():
                 notes.append({**note, "preprint": h["preprint"]})
                 sources.append(h)
