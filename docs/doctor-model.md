@@ -375,3 +375,15 @@ E's checkpoint carries one multi-token-prediction layer (`mtp_num_hidden_layers:
   this architecture (linear-attention layers), not throughput. MedGemma's 182-257 has the same flaw at a smaller cost.
 - The user-visible number is TTFT: 0.8-1.0 s for E. The prefill column in the rows above is not a model property and
   is not compared further.
+
+## Research loop: baseline (expected, written before the run)
+
+`scripts/research_eval.sh` (doctor E Q5_K_M imatrix, thinking off; 60 held-out questions x 3 seeds; judge
+deepseek-v4.1-flash). Smoke run on two dev questions (2026-11-30, GPU 3): about 3 minutes per question, so the row
+takes about 9 hours plus scoring. In it the apixaban label question was answered and cited right; the metformin vs
+lifestyle question got "the sources found do not answer": Europe PMC's default ranking returned only 2026 papers,
+none on topic.
+
+Expected: reference found low (0.2-0.35, the label third higher), fact right 0.3-0.45, quality 0.6-0.8 (what is
+cited is mostly supported; the loss is in what is never found). If so, the first change to measure against this row
+is the search ranking, not a rules file.
