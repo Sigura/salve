@@ -228,6 +228,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # its request lines carry the bot token in the URL
     host = os.environ.get("SALVE_HOST", "127.0.0.1")
     port = int(os.environ.get("SALVE_PORT", "8766"))
     sock = os.environ.get("SALVE_SOCKET")
