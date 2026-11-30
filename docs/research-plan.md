@@ -41,8 +41,12 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 
 ## Eval (`eval/data/research.jsonl`, `eval/research_eval.py`)
 
-- 60 questions, 20 each of treatment and dosing, diagnosis and tests, risk and prognosis; each with a reference
-  (PMID, DOI or label section) and the fact it must carry. 15 references audited by hand.
+- 90 questions, 30 each of treatment and dosing, diagnosis and tests, risk and prognosis, worded as a patient or
+  clinician would ask, without the title words of the reference. Each has a reference (Europe PMC record, or for a
+  third of the treatment questions an openFDA label section), the fact it must carry, and the sentence holding it,
+  verbatim in the abstract, open-access full text or label section (`eval/research_set.py check`).
+- `dev` (10 per kind): failures are counted and rules written from these only. `heldout` (20 per kind): every
+  result row; never used to write a rule. 15 held-out references (5 per kind) audited by hand.
 - Scores per question: reference found, fact right, quality (share of cited sentences the cited text supports),
   seconds. 3 seeds; mean with per-seed values, solved in all seeds, paired bootstrap interval per question.
 - Traces in `eval/results/research/<label>/seed<k>/<id>.json`; replays per role (planner, reader, writer, reviewer)
@@ -52,10 +56,10 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 
 1. Hosts, Europe PMC and Crossref clients, the loop without gate or reviewer, `POST /research`; tests on recorded
    responses.
-2. The 60-question set and the eval with traces; baseline row (3 seeds).
+2. The 90-question set; openFDA labels as a source in the loop; the eval with traces; baseline row (3 seeds).
 3. The gate, first replayed over stored answers (catch share, zero false alarms on reference answers), then the row
    with and without it.
-4. Failure counts per role, rules files, their replay and end-to-end rows.
+4. Failure counts per role (dev only), rules files, their replay and end-to-end rows (held out).
 5. The reviewer: replay balanced accuracy, then end to end.
 6. `salve/AGENTS.md` (under 40 lines): how to run the eval and replays, how a rule gets in and out, what the gate
    checks, the standing rules.
