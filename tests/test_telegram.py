@@ -52,8 +52,8 @@ def message(text, user=7, chat=-100, topic=None, name=None):
     return msg
 
 
-def bot(llm, tg, root, users=frozenset({7})):
-    return Bot("T", Pipeline(settings(llm.url)), set(users), Library(root),
+def bot(llm, tg, root, users=frozenset({7}), admin=None):
+    return Bot("T", Pipeline(settings(llm.url)), set(users), Library(root), admin,
                client=httpx.Client(transport=httpx.MockTransport(tg)), api="http://tg", edit_sec=0)
 
 
@@ -150,3 +150,21 @@ def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
     assert "seen ['first', 'again']" in tg.texts()
     assert tg.texts()[-1] == "This topic is not on a project yet: send /project NAME here."
     assert [p["slug"] for p in b.lib.projects()] == ["dad", "general"]
+
+
+def test_start_is_reported_to_the_admin_users_topic(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(lambda ms, b: "never") as m:
+        b = bot(m, tg, tmp_path, admin=7)
+        stranger = message("/start", user=8, chat=8) | {"from": {"id": 8, "first_name": "Ann", "username": "ann"}}
+        b.handle(stranger)
+        b.handle(message("/start"))
+        b2 = bot(m, tg, tmp_path, admin=7)
+        b2.handle(stranger)
+    assert [p["name"] for meth, p in tg.calls if meth == "createForumTopic"] == ["Users"]
+    reports = [p for meth, p in tg.calls if meth == "sendMessage" and p["chat_id"] == 7 and "/start from" in p["text"]]
+    assert [p["message_thread_id"] for p in reports] == [101, 101, 101]
+    assert reports[0]["text"] == ("/start from Ann (@ann), user id 8: not allowed. To let them in, set this in the "
+                                  "repo's .env and restart salve:\nSALVE_TG_USERS=7,8")
+    assert reports[1]["text"] == "/start from someone, user id 7: allowed."
+    assert any(t.startswith("Not allowed. Your Telegram user id is 8") for t in tg.texts())

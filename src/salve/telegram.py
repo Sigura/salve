@@ -52,12 +52,14 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 
 
 class Bot:
-    def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, client: httpx.Client | None = None,
-                 api: str = API, edit_sec: float = 3, poll_sec: int = 50):  # groups allow ~20 messages a minute
+    def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
+                 client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
+                 poll_sec: int = 50):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
         self.pipe = pipe
         self.users = users
         self.lib = library
+        self.admin = admin
         self.client = client or httpx.Client(timeout=httpx.Timeout(poll_sec + 10, connect=10))
         self.edit_sec = edit_sec
         self.poll_sec = poll_sec
@@ -89,6 +91,34 @@ class Bot:
             self.offset = update["update_id"] + 1
             if "message" in update:
                 self.handle(update["message"])
+
+    def report_start(self, sender: dict, allowed: bool) -> None:
+        """Tell the admin, in a "Users" topic of the admin's chat (made on first use), who sent /start."""
+        if self.admin is None:
+            return
+        who = " ".join(filter(None, [sender.get("first_name"), sender.get("last_name")])) or "someone"
+        if sender.get("username"):
+            who += f" (@{sender['username']})"
+        uid = sender.get("id")
+        text = (f"/start from {who}, user id {uid}: " + ("allowed." if allowed else
+                "not allowed. To let them in, set this in the repo's .env and restart salve:\nSALVE_TG_USERS="
+                + ",".join(str(u) for u in sorted(self.users) + [uid])))
+        thread = (self.topics.get("admin") or {}).get("thread")
+        if thread is None:
+            try:
+                thread = self.call("createForumTopic", chat_id=self.admin, name="Users")["message_thread_id"]
+                self.topics["admin"] = {"thread": thread}
+                write_json(self.state_file, self.topics)
+            except TelegramError as e:
+                log.warning("telegram: no Users topic for the admin (%s); posting in the chat", str(e)[:100])
+        try:
+            self.call("sendMessage", chat_id=self.admin, **({"message_thread_id": thread} if thread else {}), text=text)
+        except TelegramError:
+            if not thread:
+                raise
+            self.topics.pop("admin", None)  # the topic was deleted: post in the chat, make a new one next time
+            write_json(self.state_file, self.topics)
+            self.call("sendMessage", chat_id=self.admin, text=text)
 
     def project_named(self, name: str) -> str:
         """The project with this name (or its slug), made when there is none."""
@@ -124,7 +154,10 @@ class Bot:
         chat = msg["chat"]["id"]
         topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
         where = {"chat_id": chat, **({"message_thread_id": topic} if topic else {})}
-        user = (msg.get("from") or {}).get("id")
+        sender = msg.get("from") or {}
+        user = sender.get("id")
+        if (msg.get("text") or "").strip().split(" ")[0].split("@")[0].lower() == "/start":
+            self.report_start(sender, user in self.users)
         if user not in self.users:
             log.warning("telegram: refused user %s in chat %s", user, chat)
             self.call("sendMessage", **where, text=f"Not allowed. Your Telegram user id is {user}; "

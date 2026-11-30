@@ -46,7 +46,9 @@ Settings are `SALVE_*` environment variables (listed at the top of `src/salve/se
 
 With `TG_BOT_TOKEN` set (environment or the repo's `.env`), salve-server also long-polls a Telegram bot. Only the
 user ids in `SALVE_TG_USERS` (comma-separated, also read from `.env`) are answered; anyone else is told their id,
-so adding a person is one more id in that list and a restart.
+so adding a person is one more id in that list and a restart. Every `/start` (allowed or not) is reported with the
+sender's name, @username and id to `SALVE_TG_ADMIN` (default: the first id of `SALVE_TG_USERS`), in a "Users"
+topic the bot opens in that chat, together with the `SALVE_TG_USERS=` line that would let them in.
 
 Topics are projects, as in devbox's one topic per project. Turn on topics for the bot in @BotFather: `/mybots`, the
 bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
