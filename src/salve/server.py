@@ -1,5 +1,6 @@
-"""salve-server: POST /consult, POST /consilium (with the panel), GET /health, GET / (the chat page), /api/* (the
-page's saved projects, chats, documents and search). Needs only the model server's URL and key file.
+"""salve-server: POST /consult, POST /consilium (with the panel), POST /research (from the literature),
+GET /health, GET / (the chat page), /api/* (the page's saved projects, chats, documents and search). Needs only
+the model server's URL and key file.
 
 Env: SALVE_HOST (127.0.0.1), SALVE_PORT (8766), SALVE_SOCKET (optional Unix socket served as well),
 SALVE_TOKEN_FILE (required when SALVE_HOST is not loopback: every request needs `Authorization: Bearer <token>`
@@ -27,6 +28,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from salve.library import Embedder, Library, NotFound
 from salve.pipeline import Pipeline, Settings
+from salve.research import Research
 from salve.telegram import Bot
 
 log = logging.getLogger("salve")
@@ -47,10 +49,12 @@ def env(name: str, default: str = "") -> str:
     return default
 
 
-def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None) -> FastAPI:
+def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None,
+               research: Research | None = None) -> FastAPI:
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
     lib = library
+    res = research or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens)
     page = PAGE.read_text()
 
     @app.middleware("http")
@@ -102,6 +106,23 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
     async def consilium(request: Request):
         """The ladder with the panel of loaded local models (second opinions)."""
         return answer(await request.json(), "panel")
+
+    @app.post("/research")
+    async def research(request: Request):
+        """An answer from the literature, as server-sent events: {"plan"}, {"hits"}, {"note"} per source, {"answer"}."""
+        text = ((await request.json()).get("text") or "").strip()
+        if not text:
+            raise HTTPException(400, "text is required")
+
+        def events():
+            try:
+                for ev in res.run(text):
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            except Exception as e:
+                log.warning("research failed: %s", type(e).__name__)
+                yield f"data: {json.dumps({'error': str(e)[:200]})}\n\n"
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.post("/forget")
     async def forget(request: Request):
