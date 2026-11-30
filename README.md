@@ -58,6 +58,10 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
   and are searchable. `<data>/telegram.json` keeps which project and chat each topic is on.
 - Messages outside topics (General, or a chat without Threaded Mode) go to the `general` project.
 - One topic per patient or subject (e.g. "Mom - cardiology") keeps their contexts apart.
+- A message mostly in Cyrillic (Russian) is translated by the doctor model first and shown in English with
+  📋 Copy (Telegram's copy button, up to 256 characters; longer text copies by tapping it), ▶️ Run (asks the doctor
+  with the English text, in the same topic) and ✖️ Close (deletes the preview). Previews live in memory: after a
+  restart their buttons only say they expired.
 
 | command | what |
 |---|---|

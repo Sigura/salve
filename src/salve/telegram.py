@@ -6,8 +6,10 @@ chat each topic is on). Messages outside topics (General, or a chat without Thre
 The answer streams into one message by throttled edits and continues in new messages past Telegram's limit.
 Logs carry ids and sizes only.
 """
+import html
 import json
 import logging
+import re
 import time
 
 import httpx
@@ -19,6 +21,9 @@ log = logging.getLogger("salve")
 API = "https://api.telegram.org"
 MSG_CHARS = 4000  # Telegram caps a message at 4096
 RESUME_LIST = 10
+COPY_MAX = 256  # Telegram's limit for a copy_text button
+CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
+LETTER_RE = re.compile(r"[^\W\d_]")
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
 
 Topics are projects (turn on Threaded Mode for this bot in @BotFather to get topics):
@@ -27,6 +32,9 @@ go into the context, and its chats are saved there: they survive restarts, show 
 • Messages outside topics (General) go to the "general" project.
 • Keep one topic per patient or subject, e.g. "Mom - cardiology", so contexts do not mix.
 
+Russian is translated first: the bot shows the English text with 📋 Copy, ▶️ Run (ask the doctor with it) and \
+✖️ Close. The doctor works in English.
+
 Commands:
 /project NAME: in General, open a new topic for project NAME (made if missing); in a topic, move the topic to it
 /project: which project and chat this topic is on
@@ -34,6 +42,12 @@ Commands:
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
 /help or /start: this text"""
+
+
+def russian(text: str) -> bool:
+    """Mostly Cyrillic letters: Russian for now, the language the bot translates."""
+    letters = LETTER_RE.findall(text)
+    return bool(letters) and sum(bool(CYRILLIC_RE.match(c)) for c in letters) > len(letters) / 2
 
 
 class TelegramError(RuntimeError):
@@ -60,6 +74,7 @@ class Bot:
         self.users = users
         self.lib = library
         self.admin = admin
+        self.previews: dict[tuple[int, int], dict] = {}  # (chat, message) -> the translation waiting for Run
         self.client = client or httpx.Client(timeout=httpx.Timeout(poll_sec + 10, connect=10))
         self.edit_sec = edit_sec
         self.poll_sec = poll_sec
@@ -87,10 +102,13 @@ class Bot:
                 time.sleep(5)
 
     def poll_once(self) -> None:
-        for update in self.call("getUpdates", offset=self.offset, timeout=self.poll_sec, allowed_updates=["message"]):
+        for update in self.call("getUpdates", offset=self.offset, timeout=self.poll_sec,
+                                allowed_updates=["message", "callback_query"]):
             self.offset = update["update_id"] + 1
             if "message" in update:
                 self.handle(update["message"])
+            elif "callback_query" in update:
+                self.on_button(update["callback_query"])
 
     def report_start(self, sender: dict, allowed: bool) -> None:
         """Tell the admin, in a "Users" topic of the admin's chat (made on first use), who sent /start."""
@@ -202,8 +220,48 @@ class Bot:
                 self.answer(where, key, slug, rest, "panel")
             else:
                 self.call("sendMessage", **where, text="Usage: /consilium <question>")
+        elif russian(text):
+            self.offer_translation(where, key, slug, text)
         else:
             self.answer(where, key, slug, text, None)
+
+    def offer_translation(self, where: dict, key: str, slug: str, text: str) -> None:
+        """The English translation with Copy, Run (ask the doctor with it) and Close buttons."""
+        self.call("sendChatAction", **where, action="typing")
+        try:
+            english = self.pipe.translate(text)
+        except (httpx.HTTPError, KeyError, IndexError) as e:
+            self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
+            return
+        if not english or len(html.escape(english)) > MSG_CHARS - 40:
+            self.answer(where, key, slug, english or text, None)  # too long to preview: ask with it directly
+            return
+        row = ([{"text": "📋 Copy", "copy_text": {"text": english}}] if len(english) <= COPY_MAX else [])
+        row += [{"text": "▶️ Run", "callback_data": "tr-run"}, {"text": "✖️ Close", "callback_data": "tr-close"}]
+        sent = self.call("sendMessage", **where, text=f"English:\n<code>{html.escape(english)}</code>",
+                         parse_mode="HTML", reply_markup={"inline_keyboard": [row]})
+        self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug,
+                                                                 "text": english}
+
+    def on_button(self, cq: dict) -> None:
+        action = cq.get("data") or ""
+        msg = cq.get("message") or {}
+        if (cq.get("from") or {}).get("id") not in self.users:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Not allowed.")
+            return
+        if not msg:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This preview is too old.")
+            return
+        chat, mid = msg["chat"]["id"], msg["message_id"]
+        p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
+        self.call("answerCallbackQuery", callback_query_id=cq["id"],
+                  text="" if p or action == "tr-close" else "This preview has expired (salve restarted).")
+        if action == "tr-close":
+            self.call("deleteMessage", chat_id=chat, message_id=mid)
+            return
+        self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup={"inline_keyboard": []})
+        if p and action == "tr-run":
+            self.answer(p["where"], p["key"], p["slug"], p["text"], None)
 
     def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
         if not name:

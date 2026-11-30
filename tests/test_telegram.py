@@ -168,3 +168,32 @@ def test_start_is_reported_to_the_admin_users_topic(tmp_path):
                                   "repo's .env and restart salve:\nSALVE_TG_USERS=7,8")
     assert reports[1]["text"] == "/start from someone, user id 7: allowed."
     assert any(t.startswith("Not allowed. Your Telegram user id is 8") for t in tg.texts())
+
+
+def test_russian_is_translated_with_copy_run_close(tmp_path):
+    def reply(messages, body):
+        if messages[-1]["content"].startswith("Translate this message into English"):
+            return "Headache, taking ibuprofen 400 mg"
+        return seen(messages, body)
+
+    tg = FakeTelegram()
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("Болит голова, принимаю ибупрофен 400 мг"))
+        preview = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        mid = tg.next_id
+        b.on_button({"id": "c1", "from": {"id": 8}, "data": "tr-run", "message": {"chat": {"id": -100}, "message_id": mid}})
+        b.on_button({"id": "c2", "from": {"id": 7}, "data": "tr-run", "message": {"chat": {"id": -100}, "message_id": mid}})
+        b.on_button({"id": "c3", "from": {"id": 7}, "data": "tr-run", "message": {"chat": {"id": -100}, "message_id": mid}})
+        b.handle(message("Ещё вопрос"))
+        b.on_button({"id": "c4", "from": {"id": 7}, "data": "tr-close",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
+        b.handle(message("plain English"))
+    assert preview["text"] == "English:\n<code>Headache, taking ibuprofen 400 mg</code>"
+    assert [btn["text"] for btn in preview["reply_markup"]["inline_keyboard"][0]] == ["📋 Copy", "▶️ Run", "✖️ Close"]
+    assert preview["reply_markup"]["inline_keyboard"][0][0]["copy_text"] == {"text": "Headache, taking ibuprofen 400 mg"}
+    toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
+    assert toasts == ["Not allowed.", "", "This preview has expired (salve restarted).", ""]
+    assert "seen ['Headache, taking ibuprofen 400 mg']" in tg.texts()
+    assert sum(meth == "deleteMessage" for meth, _ in tg.calls) == 1
+    assert "seen ['Headache, taking ibuprofen 400 mg', 'plain English']" in tg.texts()
