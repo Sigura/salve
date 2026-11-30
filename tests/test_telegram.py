@@ -3,6 +3,7 @@ import json
 import httpx
 
 from fake_server import FakeLLM
+from salve.library import Library
 from salve.pipeline import Pipeline
 from salve.telegram import Bot, split
 from test_salve import settings
@@ -27,6 +28,9 @@ class FakeTelegram:
             self.next_id += 1
             self.messages[self.next_id] = params["text"]
             result = {"message_id": self.next_id}
+        elif method == "createForumTopic":
+            self.next_id += 1
+            result = {"message_thread_id": self.next_id, "name": params["name"]}
         elif method == "editMessageText":
             self.messages[params["message_id"]] = params["text"]
             result = True
@@ -38,25 +42,31 @@ class FakeTelegram:
         return [p["text"] for m, p in self.calls if m in ("sendMessage", "editMessageText")]
 
 
-def message(text, user=7, chat=-100, topic=None):
+def message(text, user=7, chat=-100, topic=None, name=None):
+    """A message as Telegram sends it; in a topic it replies to the topic's creation unless `name` is False."""
     msg = {"message_id": 1, "chat": {"id": chat}, "from": {"id": user}, "text": text}
     if topic:
         msg |= {"message_thread_id": topic, "is_topic_message": True}
+        if name is not False:
+            msg["reply_to_message"] = {"forum_topic_created": {"name": name or f"Topic {topic}"}}
     return msg
 
 
-def bot(llm, tg, users=frozenset({7})):
-    return Bot("T", Pipeline(settings(llm.url)), set(users), client=httpx.Client(transport=httpx.MockTransport(tg)),
-               api="http://tg", edit_sec=0)
+def bot(llm, tg, root, users=frozenset({7})):
+    return Bot("T", Pipeline(settings(llm.url)), set(users), Library(root),
+               client=httpx.Client(transport=httpx.MockTransport(tg)), api="http://tg", edit_sec=0)
 
 
-def test_answer_streams_into_the_topic_and_clear_forgets():
-    def reply(messages, body):
-        return f"seen {[m['content'] for m in messages if m['role'] == 'user']}"
+def seen(messages, body):
+    if "Name this conversation" in messages[-1]["content"]:
+        return "A title"
+    return f"seen {[m['content'] for m in messages if m['role'] == 'user']}"
 
+
+def test_answer_streams_into_the_topic_and_clear_starts_a_new_chat(tmp_path):
     tg = FakeTelegram()
-    with FakeLLM(reply) as m:
-        b = bot(m, tg)
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
         b.handle(message("cough", topic=5))
         b.handle(message("fever", topic=5))
         b.handle(message("other topic", topic=6))
@@ -65,26 +75,28 @@ def test_answer_streams_into_the_topic_and_clear_forgets():
     edits = [p for meth, p in tg.calls if meth == "editMessageText"]
     assert [e["text"] for e in edits][-1] == "seen ['rash']"
     assert "seen ['cough', 'fever']" in tg.texts() and "seen ['other topic']" in tg.texts()
-    assert "Context cleared. Ask a new question." in tg.texts()
+    assert "New chat in project Topic 5. Ask a new question." in tg.texts()
     sends = [p for meth, p in tg.calls if meth == "sendMessage"]
     assert all(p["chat_id"] == -100 for p in sends) and {p["message_thread_id"] for p in sends} == {5, 6}
     assert edits[-1]["message_id"] == tg.next_id and tg.messages[tg.next_id] == "seen ['rash']"
-    assert set(b.pipe.conversations) == {"tg/-100/5", "tg/-100/6"}
+    chats = b.lib.chats("topic-5")
+    assert len(chats) == 2 and [c["turns"] for c in chats] == [1, 2] and chats[0]["title"] == "A title"
+    assert len(b.lib.chats("topic-6")) == 1
 
 
-def test_refuses_users_not_allowed():
+def test_refuses_users_not_allowed(tmp_path):
     tg = FakeTelegram()
     with FakeLLM(lambda ms, b: "never") as m:
-        bot(m, tg).handle(message("hello", user=8))
+        bot(m, tg, tmp_path).handle(message("hello", user=8))
     assert m.requests == []
     assert tg.texts() == ["Not allowed. Your Telegram user id is 8; the owner can add it to SALVE_TG_USERS."]
 
 
-def test_long_answer_continues_in_new_messages_and_poll_advances_offset():
+def test_long_answer_continues_in_new_messages_and_poll_advances_offset(tmp_path):
     long = "\n".join(f"line {i} " + "x" * 90 for i in range(90))
     tg = FakeTelegram([{"update_id": 41, "message": message("q")}, {"update_id": 42, "edited_message": {}}])
     with FakeLLM(lambda ms, b: long) as m:
-        b = bot(m, tg)
+        b = bot(m, tg, tmp_path)
         b.poll_once()
         b.poll_once()
     assert b.offset == 43
@@ -94,10 +106,47 @@ def test_long_answer_continues_in_new_messages_and_poll_advances_offset():
     assert list(tg.messages.values()) == pieces
 
 
-def test_model_error_is_shown():
+def test_model_error_is_shown(tmp_path):
     tg = FakeTelegram()
     with FakeLLM(lambda ms, b: "x") as m:
-        b = bot(m, tg)
+        b = bot(m, tg, tmp_path)
         b.pipe.s.model_url = "http://127.0.0.1:9/v1"
         b.handle(message("q"))
     assert tg.texts()[-1].startswith("Error: ")
+
+
+def test_topics_are_projects_saved_across_restarts(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.lib.add_doc(b.lib.create_project("Mom")["slug"], "meds.md", "Takes warfarin 5 mg.")
+        b.handle({"message_id": 1, "chat": {"id": -100}, "from": {"id": 7}, "message_thread_id": 9,
+                  "is_topic_message": True, "forum_topic_created": {"name": "mom"}})
+        b.handle(message("can she take ibuprofen?", topic=9, name=False))
+        b.handle(message("general question"))
+        assert "Takes warfarin 5 mg." in m.requests[0]["messages"][0]["content"]
+        b2 = bot(m, tg, tmp_path)
+        b2.handle(message("and paracetamol?", topic=9, name=False))
+        b2.handle(message("/resume", topic=9, name=False))
+    assert tg.texts()[0] == "This topic is project Mom. Ask a question; /help for more."
+    assert "seen ['can she take ibuprofen?', 'and paracetamol?']" in tg.texts()
+    assert [c["turns"] for c in b2.lib.chats("mom")] == [2] and [c["turns"] for c in b2.lib.chats("general")] == [1]
+    assert tg.texts()[-1].startswith("Recent chats:\n1. A title (")
+
+
+def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/project Dad"))
+        thread = tg.next_id - 1
+        assert ("createForumTopic", {"chat_id": -100, "name": "Dad"}) in tg.calls
+        b.handle(message("first", topic=thread, name=False))
+        b.handle(message("/new", topic=thread, name=False))
+        b.handle(message("second", topic=thread, name=False))
+        b.handle(message("/resume 2", topic=thread, name=False))
+        b.handle(message("again", topic=thread, name=False))
+        b.handle(message("hello", topic=77, name=False))
+    assert "seen ['first', 'again']" in tg.texts()
+    assert tg.texts()[-1] == "This topic is not on a project yet: send /project NAME here."
+    assert [p["slug"] for p in b.lib.projects()] == ["dad", "general"]

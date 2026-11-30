@@ -17,7 +17,6 @@ import os
 import secrets
 import sys
 import threading
-import time
 from pathlib import Path
 
 import httpx
@@ -200,13 +199,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
                     yield sse({"sources": sources})
                 for ev in pipe.stream(conv, text, mode, context):
                     if "done" in ev:
-                        d = ev["done"]
-                        now = time.time()
-                        library.update_chat(slug, c["id"], append=[
-                            {"role": "user", "content": text, "ts": now, "panel": bool(mode)},
-                            {"role": "assistant", "content": d["answer"], "ts": now, "model": d["model"],
-                             "seconds": d["seconds"], "tps": d["tps"], "issues": d["issues"], "ddx": d["ddx"],
-                             "sources": sources}])
+                        library.append_turn(slug, c["id"], text, bool(mode), ev["done"], sources)
                     yield sse(ev)
                     if "done" in ev and not c["title"] and ev["done"]["answer"]:
                         try:
@@ -254,10 +247,10 @@ def main() -> int:
     tg_token = env("TG_BOT_TOKEN")
     if tg_token:
         users = {int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u}
-        threading.Thread(target=Bot(tg_token, pipeline, users).run, daemon=True).start()
+        threading.Thread(target=Bot(tg_token, pipeline, users, library).run, daemon=True).start()
         print(f"salve-server: telegram bot on, {len(users)} allowed user(s) (SALVE_TG_USERS)")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "
-          f"the chat page saves to {data_dir}; embeddings {embed_url or 'off (no SALVE_EMBED_URL)'}")
+          f"the chat page and the bot save to {data_dir}; embeddings {embed_url or 'off (no SALVE_EMBED_URL)'}")
     if sock:
         Path(sock).unlink(missing_ok=True)
         threading.Thread(target=uvicorn.Server(uvicorn.Config(app, uds=sock, log_level="warning")).run, daemon=True).start()

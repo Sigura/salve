@@ -4,9 +4,10 @@
     <data>/projects/<slug>/docs/<file>         documents (plain text or Markdown), added on the page or copied in
     <data>/projects/<slug>/chats/<id>.json     {"id", "title", "favorite", "created", "updated", "messages"}
     <data>/projects/<slug>/index/docs/<file>.json, index/chats/<id>.json   chunks with their vectors
+    <data>/telegram.json                        the bot's topics: {"<chat>/<topic>": {"project", "chat"}}
 
 A link puts another project's documents (one, or all when "doc" is missing) into this project's context.
-Only the chat page uses this; /consult (the Telegram bot) stays in memory only.
+The chat page and the Telegram bot use this; /consult stays in memory only.
 """
 import json
 import math
@@ -259,6 +260,15 @@ class Library:
                 c["updated"] = time.time()
             write_json(p, c)
         return {"project": slug, **c}
+
+    def append_turn(self, slug: str, chat_id: str, text: str, panel: bool, done: dict, sources: list[dict]) -> dict:
+        """Save one question and the pipeline's {"done"} answer to a chat."""
+        now = time.time()
+        return self.update_chat(slug, chat_id, append=[
+            {"role": "user", "content": text, "ts": now, "panel": panel},
+            {"role": "assistant", "content": done["answer"], "ts": now, "model": done["model"],
+             "seconds": done["seconds"], "tps": done["tps"], "issues": done["issues"], "ddx": done["ddx"],
+             "sources": sources}])
 
     def delete_chat(self, slug: str, chat_id: str) -> None:
         with self.lock:
