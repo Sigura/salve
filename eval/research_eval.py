@@ -12,6 +12,9 @@ report  per split: means with per-seed values, solved in all seeds, seconds; wit
 replay  one role again on another label's stored traces: `reader` re-reads the stored texts and writes, `writer`
         writes from the stored notes (the planner's replay is a `run` with --rules). The new traces go to --label;
         score and report them with --base set to the stored label.
+review  replays the reviewer (--reviewer-url) over a label's stored answers: its flagged sentences against the judge's
+        support verdicts per cited sentence (positive = unsupported): sensitivity, specificity, balanced accuracy.
+        Flags are kept in eval/results/research/<label>/review-<reviewer name>.jsonl.
 failures  per role on dev only (rules are written from these, never from held-out questions): planner (the
         reference is in no hit), reader (the reference was read; its note is irrelevant or, judged, misses the fact),
         writer (the reference note has the fact and the answer is judged wrong; cited sentences judged unsupported),
@@ -27,6 +30,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
        eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
        eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR]
+       eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL]
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
 """
@@ -48,6 +52,7 @@ from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
+from salve.consilium import Member  # noqa: E402
 from salve.research import GATE_TURNS, RULES, Research, check, sentences  # noqa: E402
 
 RESULTS = HERE / "results" / "research"
@@ -85,7 +90,8 @@ def run(args) -> int:
     print(f"{len(todo)} runs to do for {args.label}")
     for n, (seed, it) in enumerate(todo, 1):
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
-                            wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules)
+                            wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
+                            reviewer=reviewer(args))
         t0 = time.monotonic()
         events, error = [], None
         try:
@@ -175,7 +181,8 @@ def replay(args) -> int:
     print(f"{len(todo)} {args.role} replays to do for {args.label} from {args.source}")
     for n, t in enumerate(todo, 1):
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
-                            wait_loaded=pipe.wait_loaded, seed=t["seed"], gate=args.gate, rules=args.rules)
+                            wait_loaded=pipe.wait_loaded, seed=t["seed"], gate=args.gate, rules=args.rules,
+                            reviewer=reviewer(args))
         notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
         skipped = {e["skipped"]["source"]: e["skipped"]["read"] for e in t["events"] if "skipped" in e}
         hits = [{**h, "text": notes[h["id"]].get("text", "") if h["id"] in notes else "",
@@ -192,6 +199,47 @@ def replay(args) -> int:
                "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
         print(f"[{n}/{len(todo)}] {t['id']} seed {t['seed']}: {rec['seconds']} s{' ' + error if error else ''}", flush=True)
+    return 0
+
+
+def reviewer(args) -> Member | None:
+    if not args.reviewer_url:
+        return None
+    return Member(name=args.reviewer_model or "reviewer", url=args.reviewer_url, model=args.reviewer_model,
+                  key_file=args.reviewer_key_file)
+
+
+def replay_review(args) -> int:
+    by_id = {it["id"]: it for it in items(args.split)}
+    member = reviewer(args)
+    research = Research(httpx.Client(), "", reviewer=member, rules=args.rules)
+    support = Support(args.label, args)
+    path = RESULTS / args.label / f"review-{member.name}.jsonl"
+    done = {(r["id"], r["seed"]): r for r in read_jsonl(path, repair=True)}
+    counts = {(f, s): 0 for f in (True, False) for s in (True, False, None)}
+    traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
+    with path.open("a") as f:
+        for t in (t for t in traces if t["id"] in by_id and t["error"] is None):
+            answer = next((e["answer"] for e in t["events"] if "answer" in e), None)
+            notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
+            if not answer or not answer["sources"]:
+                continue
+            body = answer["text"].split("\n\nSources:\n")[0]
+            if (t["id"], t["seed"]) not in done:
+                research.seed = {"seed": t["seed"]}
+                flags = research.review(by_id[t["id"]]["question"], [notes[x["id"]] for x in answer["sources"]], body)
+                done[(t["id"], t["seed"])] = rec = {"id": t["id"], "seed": t["seed"], "flags": flags}
+                append_jsonl(f, rec)
+            flagged = {x["sentence"] for x in done[(t["id"], t["seed"])]["flags"]}
+            for sentence, ts in cited_sentences(t):
+                counts[(sentence in flagged, support(t, sentence, ts))] += 1
+    tp, fn, fp, tn = counts[(True, False)], counts[(False, False)], counts[(True, True)], counts[(False, True)]
+    print(f"{member.name} on {args.label}: {sum(counts.values())} cited sentences, "
+          f"{counts[(True, None)] + counts[(False, None)]} without a judge verdict")
+    if tp + fn and fp + tn:
+        sens, spec = tp / (tp + fn), tn / (fp + tn)
+        print(f"sensitivity {tp}/{tp + fn} = {sens:.2f}, specificity {tn}/{fp + tn} = {spec:.2f}, "
+              f"balanced accuracy {(sens + spec) / 2:.2f}")
     return 0
 
 
@@ -251,38 +299,49 @@ def cite_all(text: str) -> str:
     return " ".join(re.sub(r"([.!?]?)$", r" [1]\1", s, count=1) for s in sentences(text))
 
 
+class Support:
+    """The judge's support verdict per cited sentence of a stored answer, kept in <label>/gate_support.jsonl; None
+    when it is not cached and there is no judge."""
+    def __init__(self, label: str, args):
+        self.chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model) if args.judge_url else None
+        self.path = RESULTS / label / "gate_support.jsonl"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.cache = {(r["id"], r["seed"], r["sentence"]): r["supported"] for r in read_jsonl(self.path, repair=True)}
+
+    def __call__(self, t: dict, sentence: str, texts: list[str]) -> bool | None:
+        key = (t["id"], t["seed"], sentence)
+        if key not in self.cache and self.chat:
+            v = judge(self.chat, SUPPORT_PROMPT, f"Sentence: {sentence}\n\nSource text:\n" +
+                      "\n\n---\n\n".join(x[:6000] for x in texts))["verdict"] == "yes" if any(texts) else False
+            self.cache[key] = v
+            with self.path.open("a") as f:
+                append_jsonl(f, {"id": t["id"], "seed": t["seed"], "sentence": sentence, "supported": v})
+        return self.cache.get(key)
+
+
 def replay_gate(args) -> int:
     by_id = {it["id"]: it for it in items(args.split)}
     research = Research(httpx.Client(), "")
-    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model) if args.judge_url else None
-    cache_path = RESULTS / args.label / "gate_support.jsonl"
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    cache = {(r["id"], r["seed"], r["sentence"]): r["supported"] for r in read_jsonl(cache_path, repair=True)}
+    support = Support(args.label, args)
+    chat = support.chat
     counts = {(f, s): 0 for f in (True, False) for s in (True, False, None)}
     problems_seen: dict[str, int] = {}
     traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
-    with cache_path.open("a") as f:
-        for t in (t for t in traces if t["id"] in by_id):
-            answer = next((e["answer"] for e in t["events"] if "answer" in e), None)
-            if not answer:
-                continue
-            texts = {e["note"]["source"]: e["note"].get("text", "") for e in t["events"] if "note" in e}
-            sources = [{**s, "text": texts.get(s["id"], "")} for s in answer["sources"]]
-            body = answer["text"].split("\n\nSources:\n")[0]
-            problems, _ = research.records(sources)
-            failures = check(body, sources, problems, by_id[t["id"]]["question"])
-            flagged = {x["sentence"] for x in failures}
-            for x in failures:
-                kind = re.sub(r"\[\d+\]|\d+(?:[.,]\d+)?", "#", x["problem"]).split(" (")[0]
-                problems_seen[kind] = problems_seen.get(kind, 0) + 1
-            for sentence, ts in cited_sentences(t):
-                key = (t["id"], t["seed"], sentence)
-                if key not in cache and chat:
-                    v = judge(chat, SUPPORT_PROMPT, f"Sentence: {sentence}\n\nSource text:\n" +
-                              "\n\n---\n\n".join(x[:6000] for x in ts))["verdict"] == "yes" if any(ts) else False
-                    cache[key] = v
-                    append_jsonl(f, {"id": t["id"], "seed": t["seed"], "sentence": sentence, "supported": v})
-                counts[(sentence in flagged, cache.get(key))] += 1
+    for t in (t for t in traces if t["id"] in by_id):
+        answer = next((e["answer"] for e in t["events"] if "answer" in e), None)
+        if not answer:
+            continue
+        texts = {e["note"]["source"]: e["note"].get("text", "") for e in t["events"] if "note" in e}
+        sources = [{**s, "text": texts.get(s["id"], "")} for s in answer["sources"]]
+        body = answer["text"].split("\n\nSources:\n")[0]
+        problems, _ = research.records(sources)
+        failures = check(body, sources, problems, by_id[t["id"]]["question"])
+        flagged = {x["sentence"] for x in failures}
+        for x in failures:
+            kind = re.sub(r"\[\d+\]|\d+(?:[.,]\d+)?", "#", x["problem"]).split(" (")[0]
+            problems_seen[kind] = problems_seen.get(kind, 0) + 1
+        for sentence, ts in cited_sentences(t):
+            counts[(sentence in flagged, support(t, sentence, ts))] += 1
     unsupported, supported = counts[(True, False)] + counts[(False, False)], counts[(True, True)] + counts[(False, True)]
     print(f"cited sentences: {sum(counts.values())}; flagged {counts[(True, False)] + counts[(True, True)] + counts[(True, None)]}")
     if chat or supported + unsupported:
@@ -353,7 +412,7 @@ def report(args) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "score", "report", "replay", "failures", "gate"])
+    ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -368,13 +427,18 @@ def main() -> int:
     ap.add_argument("--gate", action="store_true", help="run, replay: the loop with its gate (salve.research.check)")
     ap.add_argument("--rules", type=Path, default=RULES, help="run, replay: the rules folder (default salve/rules)")
     ap.add_argument("--role", choices=["reader", "writer"], help="replay: the role to run again")
+    ap.add_argument("--reviewer-url", help="run, replay, review: the reviewer model's server (another model than --url)")
+    ap.add_argument("--reviewer-model", help="its model name (also the name in review-<name>.jsonl)")
+    ap.add_argument("--reviewer-key-file")
     ap.add_argument("--source", help="replay: the label whose stored traces are replayed")
     args = ap.parse_args()
     if args.command == "score" and not args.judge_url:
         ap.error("score needs --judge-url")
+    if args.command == "review" and not args.reviewer_url:
+        ap.error("review needs --reviewer-url")
     if args.command == "replay" and not (args.role and args.source):
         ap.error("replay needs --role and --source")
-    return {"run": run, "score": score, "report": report, "replay": replay, "failures": failures,
+    return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
             "gate": replay_gate}[args.command](args)
 
 

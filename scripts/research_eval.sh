@@ -7,7 +7,7 @@
 # Env: LABEL (research-base), SPLIT (heldout), SEEDS (3), MODEL (GGUF), SERVE_DEV (CUDA1), PORT (8097),
 #      JUDGE_ID (provider server ID, deepseek-v4.1-flash), BASE (a label to compare with in the report),
 #      JUDGE=later: run the traces only, without the judge; score and report afterwards with JUDGE=only,
-#      GATE=1 (the loop with its gate).
+#      GATE=1 (the loop with its gate), REVIEWER_ID (a provider server ID: that model reviews the answers).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,6 +40,15 @@ run() {
         judge_key=$(server_var "$JUDGE_ID" KEY)
         curl -sS -m 5 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
     fi
+    local reviewer=()
+    if [[ -n ${REVIEWER_ID:-} ]]; then
+        local rurl rkey
+        rurl=$(server_var "$REVIEWER_ID" URL)
+        [[ -n $rurl ]] || { echo "no server URL for REVIEWER_ID=$REVIEWER_ID" >&2; return 1; }
+        rkey=$(server_var "$REVIEWER_ID" KEY)
+        curl -sS -m 5 "${rurl%/v1}/health" >/dev/null || { echo "reviewer does not answer /health" >&2; return 1; }
+        reviewer=(--reviewer-url "$rurl" --reviewer-model "$REVIEWER_ID" ${rkey:+--reviewer-key-file "$rkey"})
+    fi
     if [[ $JUDGE != only ]]; then run_traces || return 1; fi
     [[ $JUDGE == later ]] && { echo "== traces done; score with JUDGE=only"; return 0; }
     echo "== score with $JUDGE_ID"
@@ -66,7 +75,7 @@ run_traces() {
 
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
-        $([[ ${GATE:-0} == 1 ]] && echo --gate) || return 1
+        $([[ ${GATE:-0} == 1 ]] && echo --gate) "${reviewer[@]}" || return 1
 }
 
 if run; then echo "== done"; else echo "== failed (rc $?)"; fi

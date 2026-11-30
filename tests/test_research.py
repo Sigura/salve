@@ -263,3 +263,45 @@ def test_rules_files_are_appended_to_their_role_only(tmp_path):
         list(Research(httpx.Client(), fake.url, recorded([]), rules=tmp_path).run(QUESTION))
     assert systems["writer"].endswith("\n\nRules:\n- Say how many people a trial had.")
     assert systems["queries"] == research.PLAN_PROMPT and systems["note"] == research.READ_PROMPT
+
+
+def test_parse_review_keeps_only_flags_on_real_sentences():
+    reply = "Sentence 2: 40% is 28% in note [1] -> say 28%\nsentence 9: no such sentence -> x\nOK otherwise"
+    assert research.parse_review(reply, 3) == [{"n": 2, "problem": "40% is 28% in note [1] -> say 28%"}]
+    assert research.parse_review("OK", 3) == []
+
+
+def test_reviewer_flags_are_judged_by_the_writer_before_a_rewrite():
+    def writer(messages, body):
+        name = (body.get("response_format") or {}).get("json_schema", {}).get("name")
+        if name == "flags":
+            assert "Flags:\n1. " in messages[-1]["content"] and "\n2. " in messages[-1]["content"]
+            return json.dumps({"flags": [{"n": 1, "valid": True}, {"n": 2, "valid": False}]})
+        if name:
+            return doctor(messages, body)
+        if len(messages) > 2:
+            assert '"It is common [1].": common contradicts note 1 -> say rare' in messages[-1]["content"]
+            assert "Lactic acidosis is serious" not in messages[-1]["content"]
+            return "It is rare [1]. Lactic acidosis is serious [1]."
+        return "It is common [1]. Lactic acidosis is serious [1]."
+    def reviewer(messages, body):
+        assert body["model"] == "medgemma" and messages[0]["content"] == research.REVIEW_PROMPT
+        assert "Answer:\n1. It is common [1].\n2. Lactic acidosis is serious [1]." in messages[-1]["content"]
+        return "sentence 1: common contradicts note 1 -> say rare\nsentence 2: too strong -> soften"
+    with FakeLLM(writer) as fake, FakeLLM(reviewer) as rev:
+        member = research.Member(name="medgemma", url=rev.url, model="medgemma")
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), reviewer=member).run(QUESTION))
+    review = next(e["review"] for e in evs if "review" in e)
+    assert [f["n"] for f in review["flags"]] == [1, 2] and review["valid"] == [1]
+    assert evs[-1]["answer"]["text"].startswith("It is rare [1]. Lactic acidosis is serious [1].")
+
+
+def test_an_ok_review_costs_no_rewrite():
+    calls: list[str] = []
+    def writer(messages, body):
+        calls.append((body.get("response_format") or {}).get("json_schema", {}).get("name") or "write")
+        return doctor(messages, body)
+    with FakeLLM(writer) as fake, FakeLLM(lambda m, b: "OK") as rev:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), reviewer=research.Member("q", rev.url)).run(QUESTION))
+    assert next(e["review"] for e in evs if "review" in e) == {"flags": [], "valid": []}
+    assert calls.count("write") == 1 and "flags" not in calls

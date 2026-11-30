@@ -451,3 +451,18 @@ still stripped after the 2 rewrites).
 Expected: reference found about 0.33 (the retrieval check's 10/30), so the planner and search still own most misses;
 fact right 0.25-0.4; the gate fails at turn 0 in 20-40% of answers, mostly numbers, and strips a sentence in under
 10% after the rewrites; about 3.5 minutes per question with the rewrites.
+
+## Research loop: the reviewer (expected, written before the replay and the rows)
+
+`Research(reviewer=Member)`, off by default (`run --reviewer-url/--reviewer-model`, `REVIEWER_ID=<provider server>`
+in `scripts/research_eval.sh`). The reviewer gets the question, the notes and the answer with numbered sentences, and
+answers `OK` or at most 10 lines `sentence N: problem -> fix`; the writer judges each flag from the notes, and only the
+valid ones go into one rewrite; the gate stays last. Local models only: the writer is the doctor (E), the reviewer
+another model of the scored panel (MedGemma or stock Qwen3.8), and the switched pair as well.
+
+Replay first (`research_eval.py review --label <stored label> --reviewer-url ...`), flags against the judge's
+per-cited-sentence verdicts, positive = unsupported. Expected: balanced accuracy 0.55-0.65 (a reviewer of the same
+size as the writer, on the same notes, sees overclaims the gate cannot, but flags supported sentences too); the
+reviewer whose balanced accuracy is higher on dev goes into the end-to-end rows. Rows (held out, paired against the
+same loop without it): quality +0.02 to +0.06, fact right within ±0.03, seconds +20 to +40% (one review call, a flag
+judgement and a rewrite in a minority of answers). If the replay's balanced accuracy is under 0.55, no row is run.

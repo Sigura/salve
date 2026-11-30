@@ -16,6 +16,7 @@ from typing import Callable, Iterator
 import httpx
 
 from salve import ddx
+from salve.consilium import Member
 from salve.pipeline import THINK_RE, loading
 
 log = logging.getLogger("salve")
@@ -67,6 +68,32 @@ WRITE_PROMPT = """You answer a medical question from numbered notes on sources, 
 Every sentence that states a finding ends with the number of the note it comes from, like [2] or [1][3].
 Name the study type and population when they limit the finding. If the notes do not answer the question, say so.
 Do not list the sources; the service adds them."""
+
+
+REVIEW_PROMPT = """You review an answer to a medical question. You get the question, the numbered notes the answer was
+written from, and the answer with its sentences numbered. Check each sentence against the notes it cites: does the
+note say it, with the same numbers and for the same population? Reply "OK" when every sentence holds. Otherwise reply
+with at most 10 lines, one per problem, exactly in the form
+sentence N: problem -> fix
+and nothing else."""
+
+FLAG_PROMPT = """A reviewer flagged sentences of your answer to a medical question. For each flag, decide from the notes
+alone whether it is right: "valid": true when the notes show the sentence is wrong as the flag says, false when the
+notes support the sentence as written. Reply with JSON only."""
+
+FLAG_SCHEMA = {"type": "object", "properties": {"flags": {"type": "array", "items": {
+    "type": "object", "properties": {"n": {"type": "integer"}, "valid": {"type": "boolean"}}, "required": ["n", "valid"]}}},
+    "required": ["flags"]}
+
+FLAG_RE = re.compile(r"^\s*sentence\s+(\d+)\s*:\s*(.+?)\s*$", re.I | re.M)
+REVIEW_FLAGS = 10
+
+
+def parse_review(reply: str, n_sentences: int) -> list[dict]:
+    """The reviewer's flags as {"n", "problem"}: lines `sentence N: problem -> fix` with N a sentence of the answer,
+    at most REVIEW_FLAGS; [] for OK or a reply without such lines."""
+    flags = [{"n": int(m[1]), "problem": m[2]} for m in FLAG_RE.finditer(reply) if 0 < int(m[1]) <= n_sentences]
+    return flags[:REVIEW_FLAGS]
 
 
 def plain(text: str) -> str:
@@ -255,10 +282,14 @@ def source_line(n: int, h: dict) -> str:
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
-                 gate: bool = False, rules: Path = RULES):
+                 gate: bool = False, rules: Path = RULES, reviewer: Member | None = None):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
-        writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt."""
+        writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
+        `reviewer`: another model that checks the answer against the notes; the writer judges each of its flags
+        before a rewrite."""
+        self.reviewer = reviewer
+        self.reviewer_client = reviewer.client() if reviewer else None
         self.gate = gate
         self.rules_dir = rules
         self.client = client
@@ -319,14 +350,43 @@ class Research:
                           "note", READ_SCHEMA, 600)
         return {**note, "year": h["year"]}
 
-    def write(self, question: str, notes: list[dict], fix: tuple[str, list[dict]] | None = None) -> str:
-        """The answer from the notes; with `fix` (the previous answer and the gate's failures), that answer rewritten."""
-        listing = "\n\n".join(
+    def listing(self, notes: list[dict]) -> str:
+        return "\n\n".join(
             f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
             f"{' (preprint)' if n.get('preprint') else ''}\n{n['fact']}\nQuotes: " + " | ".join(n["quotes"])
             for i, n in enumerate(notes, 1))
+
+    def review(self, question: str, notes: list[dict], text: str) -> list[dict]:
+        """The reviewer's flags on the answer, {"n", "sentence", "problem"}."""
+        numbered = sentences(text)
+        body = "\n".join(f"{i}. {x}" for i, x in enumerate(numbered, 1))
+        d = ddx.call(self.reviewer_client, self.reviewer.url,
+                     [{"role": "system", "content": REVIEW_PROMPT + self.rules("reviewer")},
+                      {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}\n\nAnswer:\n{body}"}],
+                     model=self.reviewer.model, max_tokens=600, temperature=0, **self.seed)
+        reply = THINK_RE.sub("", d["choices"][0]["message"].get("content") or "")
+        return [{**f, "sentence": numbered[f["n"] - 1]} for f in parse_review(reply, len(numbered))]
+
+    def reviewed(self, question: str, notes: list[dict], text: str):
+        """The reviewer's flags, each judged by the writer from the notes; one rewrite on the valid ones. Yields
+        {"review": {flags, valid}}; returns the text."""
+        flags = self.review(question, notes, text)
+        valid: list[dict] = []
+        if flags:
+            lines = "\n".join(f'{f["n"]}. "{f["sentence"]}": {f["problem"]}' for f in flags)
+            verdicts = self._json(FLAG_PROMPT, f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}\n\n"
+                                  f"Answer:\n{text}\n\nFlags:\n{lines}", "flags", FLAG_SCHEMA, 300)
+            ok = {v["n"] for v in verdicts.get("flags", []) if v.get("valid")}
+            valid = [f for f in flags if f["n"] in ok]
+        yield {"review": {"flags": flags, "valid": [f["n"] for f in valid]}}
+        if valid:
+            text = self.write(question, notes, fix=(text, [{"sentence": f["sentence"], "problem": f["problem"]} for f in valid]))
+        return text
+
+    def write(self, question: str, notes: list[dict], fix: tuple[str, list[dict]] | None = None) -> str:
+        """The answer from the notes; with `fix` (the previous answer and the gate's failures), that answer rewritten."""
         messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
-                    {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{listing}"}]
+                    {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}"}]
         if fix:
             lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
             messages += [{"role": "assistant", "content": fix[0]},
@@ -435,6 +495,8 @@ class Research:
                 sources.append(h)
         if notes:
             text = self.write(question, notes)
+            if self.reviewer:
+                text = yield from self.reviewed(question, notes, text)
             if self.gate:
                 text, sources = yield from self.checked(question, notes, sources, text)
         else:

@@ -38,7 +38,8 @@ def setup(monkeypatch, tmp_path):
 def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
                 judge_model=None, workers=2, base=None, ids=None, gate=False,
-                rules=research_eval.RULES, role=None, source=None)
+                rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
+                reviewer_key_file=None)
     return Namespace(**{**base, **kw})
 
 
@@ -140,3 +141,19 @@ def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():
     src = [{"id": "ref", "text": "Then 100 mg a day.", "preprint": False}]
     assert [f["problem"] for f in research_eval.check(research_eval.cite_all(fact), src, {})] == [
         "200 mg is not in the text of [1]"]
+
+
+def test_review_replay_scores_flags_against_the_judge(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake, FakeLLM(lambda m, b: "sentence 1: overstated -> soften") as rev:
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01")) == 0
+        capsys.readouterr()
+        a = args(split="heldout", judge_url=fake.url, reviewer_url=rev.url, reviewer_model="medgemma")
+        assert research_eval.replay_review(a) == 0
+        assert research_eval.replay_review(a) == 0
+        assert len(rev.requests) == 1
+    out = capsys.readouterr().out
+    assert "medgemma on base: 1 cited sentences, 0 without a judge verdict" in out
+    assert "balanced accuracy" not in out
+    flags = json.loads((tmp_path / "base" / "review-medgemma.jsonl").read_text().splitlines()[0])["flags"]
+    assert flags == [{"n": 1, "problem": "overstated -> soften", "sentence": "Lactic acidosis on metformin is rare [1]."}]
