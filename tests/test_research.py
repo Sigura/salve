@@ -129,3 +129,11 @@ def test_research_endpoint_streams_events(tmp_path):
             events = [json.loads(l[6:]) for l in s.iter_lines() if l.startswith("data: ")]
     assert events[0]["plan"] and events[-1]["answer"]["sources"]
     assert not list(tmp_path.iterdir())
+
+
+def test_research_waits_for_a_loading_model(tmp_path, monkeypatch):
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    with FakeLLM(doctor, wake=2) as fake:
+        pipe = Pipeline(Settings(model_url=fake.url, key_file=None, calibration_file=tmp_path / "none.json"))
+        evs = list(Research(pipe.client, fake.url, recorded([]), wait_loaded=pipe.wait_loaded).run(QUESTION))
+    assert [next(iter(e)) for e in evs][:3] == ["loading", "loading", "plan"] and "answer" in evs[-1]

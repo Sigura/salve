@@ -10,12 +10,12 @@ import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from typing import Iterator
+from typing import Callable, Iterator
 
 import httpx
 
 from salve import ddx
-from salve.pipeline import THINK_RE
+from salve.pipeline import THINK_RE, loading
 
 log = logging.getLogger("salve")
 
@@ -137,8 +137,11 @@ def source_line(n: int, h: dict) -> str:
 
 
 class Research:
-    def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500):
+    def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
+                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(())):
+        """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up."""
         self.client = client
+        self.wait_loaded = wait_loaded
         self.url = url
         self.web = web or httpx.Client(timeout=httpx.Timeout(60, connect=10), headers={"User-Agent": "salve/0.1"})
         self.max_tokens = max_tokens
@@ -188,10 +191,17 @@ class Research:
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
     def run(self, question: str) -> Iterator[dict]:
-        """Yields {"plan"}, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
+        """Yields {"loading"} while the model loads, {"plan"}, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
         {"answer": {text, sources, seconds}}."""
         t0 = time.monotonic()
-        queries = self.plan(question)
+        yield from self.wait_loaded()
+        try:
+            queries = self.plan(question)
+        except RuntimeError as e:
+            if not loading(e):
+                raise
+            yield from self.wait_loaded()
+            queries = self.plan(question)
         yield {"plan": queries}
         with ThreadPoolExecutor(max(1, len(queries))) as pool:
             results = list(pool.map(lambda q: search(self.web, q["query"]), queries))

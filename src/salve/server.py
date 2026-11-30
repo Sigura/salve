@@ -55,7 +55,8 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
     lib = library
-    res = research or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens)
+    res = research or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens,
+                                 wait_loaded=pipe.wait_loaded)
     page = PAGE.read_text()
 
     @app.middleware("http")
