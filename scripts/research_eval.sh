@@ -6,6 +6,7 @@
 # Stop it afterwards with: devbox serve stop research-eval
 # Env: LABEL (research-base), SPLIT (heldout), SEEDS (3), MODEL (GGUF), SERVE_DEV (CUDA1), PORT (8097),
 #      JUDGE_ID (provider server ID, deepseek-v4.1-flash), BASE (a label to compare with in the report),
+#      JUDGE=later: run the traces only, without the judge; score and report afterwards with JUDGE=only,
 #      GATE=1 (the loop with its gate).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +17,7 @@ SEEDS=${SEEDS:-3}
 MODEL=${MODEL:-models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf}
 PORT=${PORT:-8097}
 JUDGE_ID=${JUDGE_ID:-deepseek-v4.1-flash}
+JUDGE=${JUDGE:-now}
 
 server_var() { # <id> <URL|KEY> -> value of LLM_SERVER_<ID>_<what>
     local name
@@ -30,11 +32,23 @@ run() {
     done
     [[ -f $MODEL ]] || { echo "no model $MODEL" >&2; return 1; }
     [[ -f eval/data/research.jsonl ]] || { echo "no eval/data/research.jsonl" >&2; return 1; }
-    local judge_url judge_key
-    judge_url=$(server_var "$JUDGE_ID" URL)
-    [[ -n $judge_url ]] || { echo "no server URL for JUDGE_ID=$JUDGE_ID (not started with --llm?)" >&2; return 1; }
-    judge_key=$(server_var "$JUDGE_ID" KEY)
-    curl -sS -m 5 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
+    [[ $JUDGE == now || $JUDGE == later || $JUDGE == only ]] || { echo "JUDGE must be now, later or only" >&2; return 1; }
+    local judge_url="" judge_key=""
+    if [[ $JUDGE != later ]]; then
+        judge_url=$(server_var "$JUDGE_ID" URL)
+        [[ -n $judge_url ]] || { echo "no server URL for JUDGE_ID=$JUDGE_ID (not started with --llm?)" >&2; return 1; }
+        judge_key=$(server_var "$JUDGE_ID" KEY)
+        curl -sS -m 5 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
+    fi
+    if [[ $JUDGE != only ]]; then run_traces || return 1; fi
+    [[ $JUDGE == later ]] && { echo "== traces done; score with JUDGE=only"; return 0; }
+    echo "== score with $JUDGE_ID"
+    python -I eval/research_eval.py score --label "$LABEL" --judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"}
+    echo "== report"
+    python -I eval/research_eval.py report --label "$LABEL" --split "$SPLIT" ${BASE:+--base "$BASE"}
+}
+
+run_traces() {
     curl -sS -m 30 -o /dev/null "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=aspirin&format=json&pageSize=1" \
         || { echo "Europe PMC unreachable from this container" >&2; return 1; }
 
@@ -52,11 +66,7 @@ run() {
 
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
-        $([[ ${GATE:-0} == 1 ]] && echo --gate)
-    echo "== score with $JUDGE_ID"
-    python -I eval/research_eval.py score --label "$LABEL" --judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"}
-    echo "== report"
-    python -I eval/research_eval.py report --label "$LABEL" --split "$SPLIT" ${BASE:+--base "$BASE"}
+        $([[ ${GATE:-0} == 1 ]] && echo --gate) || return 1
 }
 
 if run; then echo "== done"; else echo "== failed (rc $?)"; fi
