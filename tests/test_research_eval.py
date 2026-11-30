@@ -132,3 +132,11 @@ def test_replay_reruns_one_role_on_stored_traces(monkeypatch, tmp_path, capsys):
     assert w["replay_of"] == "base" and w["error"] is None
     assert [e for e in w["events"] if "note" in e] == [e for e in base["events"] if "note" in e]
     assert w["events"][-1]["answer"]["text"] == base["events"][-1]["answer"]["text"]
+
+
+def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():
+    fact = "Usually 200 mg on the first day. Then 100 mg a day"
+    assert research_eval.cite_all(fact) == "Usually 200 mg on the first day [1]. Then 100 mg a day [1]"
+    src = [{"id": "ref", "text": "Then 100 mg a day.", "preprint": False}]
+    assert [f["problem"] for f in research_eval.check(research_eval.cite_all(fact), src, {})] == [
+        "200 mg is not in the text of [1]"]

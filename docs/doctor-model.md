@@ -425,8 +425,10 @@ failure. Quotes not found verbatim in the read text are dropped from the note be
 writer as `"sentence": problem` lines, at most 2 rewrites; what still fails loses its citations and is marked as the
 model's own knowledge; only cited sources stay, renumbered.
 
-Built on dev only: reference answers (each dev item's fact cited to its reference text) flag 0/30, with 16 of the 30
-facts carrying a checked number.
+Built on dev only: reference answers (each sentence of a dev item's fact cited to its reference text) flag 0/30, with
+16 of the 30 facts carrying a checked number. The first version of this check cited the fact as a whole after its
+final period, so no number was checked; cited per sentence, it flagged rs-tx-10 (the Lancet's "1·0 mmol/L"), and the
+number check now reads a middle dot as a decimal point.
 
 Expected, replay over the `research-base` held-out traces (`research_eval.py gate --label research-base`, judge
 verdicts per cited sentence): catch share 0.15-0.35 of the judge-unsupported sentences (the gate sees wrong numbers,

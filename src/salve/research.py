@@ -31,7 +31,7 @@ REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Pr
 TAG_RE = re.compile(r"<[^>]+>")
 CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
-NUMBER_RE = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%|percent\b|-?fold\b|mg/dL\b|mmol/L\b|mcg\b|µg\b|mg\b|kg\b|g\b|mL\b|ml\b)",
+NUMBER_RE = re.compile(r"(?<![\w.,·])(\d+(?:[.,·]\d+)?)\s*(%|percent\b|-?fold\b|mg/dL\b|mmol/L\b|mcg\b|µg\b|mg\b|kg\b|g\b|mL\b|ml\b)",
                        re.I)
 OWN = " (the model's own knowledge, not from the sources found)"
 GATE_TURNS = 2
@@ -157,8 +157,10 @@ def squash(text: str) -> str:
 
 
 def number_in(value: str, text: str) -> bool:
-    for v in {value, value.replace(",", "."), value.replace(".", ",")}:
-        if re.search(rf"(?<![\d.,]){re.escape(v)}(?![\d]|[.,]\d)", text):
+    # The Lancet writes decimals with a middle dot (1·0 mmol/L).
+    digits = re.split(r"[.,·]", value)
+    for v in {sep.join(digits) for sep in ".,·"}:
+        if re.search(rf"(?<![\d.,·]){re.escape(v)}(?![\d]|[.,·]\d)", text):
             return True
     return False
 

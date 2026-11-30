@@ -48,7 +48,7 @@ from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
-from salve.research import GATE_TURNS, RULES, Research, check  # noqa: E402
+from salve.research import GATE_TURNS, RULES, Research, check, sentences  # noqa: E402
 
 RESULTS = HERE / "results" / "research"
 CITE_RE = re.compile(r"\[(\d+)\]")
@@ -246,6 +246,11 @@ def failures(args) -> int:
     return 0
 
 
+def cite_all(text: str) -> str:
+    """Each sentence of `text` cited [1], the citation before its closing punctuation as the writer puts it."""
+    return " ".join(re.sub(r"([.!?]?)$", r" [1]\1", s, count=1) for s in sentences(text))
+
+
 def replay_gate(args) -> int:
     by_id = {it["id"]: it for it in items(args.split)}
     research = Research(httpx.Client(), "")
@@ -292,7 +297,7 @@ def replay_gate(args) -> int:
         src = {"id": "ref", "text": source_text(web, ref, it["where"]), "preprint": False, "doi": ref.get("doi"),
                "title": ref.get("title", ""), "year": ref.get("year")}
         problems, _ = research.records([src]) if src["doi"] else ({}, [])
-        alarms += [f"{it['id']}: {x['problem']}" for x in check(it["fact"] + " [1]", [src], problems, it["question"])]
+        alarms += [f"{it['id']}: {x['problem']}" for x in check(cite_all(it["fact"]), [src], problems, it["question"])]
     print(f"reference answers flagged: {len(alarms)}/{len(by_id)}")
     for a in alarms:
         print(f"  {a}")

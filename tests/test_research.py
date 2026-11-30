@@ -201,6 +201,9 @@ def test_check_flags_numbers_preprints_and_unknown_citations():
                {"id": "b", "text": "A preprint: 12 mg daily.", "preprint": True}]
     ok = "Mortality fell by 28% [1]. At 55 kg she needs a lower dose [1]. A preprint reports 12 mg daily [2]."
     assert research.check(ok, sources, {}, question="She weighs 55 kg.") == []
+    lancet = [{"id": "c", "text": "21% per 1·0 mmol/L lower LDL", "preprint": False}]
+    assert research.check("Events fell 21% per 1.0 mmol/L [1]. And per 1·0 mmol/L [1].", lancet, {}) == []
+    assert [f["problem"] for f in research.check("Per 2·0 mmol/L [1].", lancet, {})] == ["2·0 mmol/L is not in the text of [1]"]
     bad = "Mortality fell by 40% [1]. One study used 12 mg [2]. Another found more [3]."
     assert [f["problem"] for f in research.check(bad, sources, {"a": "is retracted"})] == [
         "40% is not in the text of [1]", "[1] is retracted", "[2] is a preprint and the sentence does not say so",
