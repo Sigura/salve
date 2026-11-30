@@ -37,7 +37,8 @@ def setup(monkeypatch, tmp_path):
 
 def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
-                judge_model=None, workers=2, base=None, ids=None, gate=False)
+                judge_model=None, workers=2, base=None, ids=None, gate=False,
+                rules=research_eval.RULES, role=None, source=None)
     return Namespace(**{**base, **kw})
 
 
@@ -78,3 +79,56 @@ def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
     with FakeLLM(doctor_and_judge) as fake:
         research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01"))
     assert "1 runs to do" in capsys.readouterr().out and json.loads(p.read_text())["error"] is None
+
+
+def test_failures_per_role_on_dev_only(monkeypatch, tmp_path, capsys):
+    dev = [{**it, "split": "dev"} for it in ITEMS] + [{**ITEMS[0], "id": "rs-tx-03", "split": "dev"},
+                                                       {**ITEMS[0], "id": "rs-tx-04", "split": "heldout"}]
+    monkeypatch.setattr(research_eval, "RESULTS", tmp_path)
+    monkeypatch.setattr(research_eval, "load", lambda: dev)
+    def trace(qid: str, events: list[dict]) -> None:
+        p = tmp_path / "x" / "seed0" / f"{qid}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"id": qid, "seed": 0, "events": events, "seconds": 1, "error": None}))
+    ref_hit = {"hits": [{"id": "31618624", "pmid": "31618624", "source": "europepmc", "title": "t"}]}
+    fail = {"sentence": "It is 45% [1].", "problem": "45% is not in the text of [1]"}
+    trace("rs-tx-01", [ref_hit, {"note": {"source": "31618624", "relevant": True, "fact": "rare"}},
+                       {"gate": {"turn": 0, "failures": [fail]}}, {"gate": {"turn": 1, "failures": [fail]}},
+                       {"gate": {"turn": 2, "failures": [fail]}}])
+    trace("rs-tx-02", [{"plan": [{"terms": "apixaban dose", "kind": "main"}]}, {"hits": []}])
+    trace("rs-tx-03", [ref_hit, {"note": {"source": "31618624", "relevant": False, "fact": ""}}])
+    trace("rs-tx-04", [{"hits": []}])
+    (tmp_path / "x" / "scores.jsonl").write_text(json.dumps(
+        {"id": "rs-tx-01", "seed": 0, "fact_right": False, "fact_why": "says 45%", "cited": 2, "supported": 1}) + "\n")
+    assert research_eval.failures(args(label="x")) == 0
+    out = capsys.readouterr().out
+    assert "x, dev: 3 traces, 2 not scored, reader notes not judged" in out
+    assert "## planner: 1\n- rs-tx-02 seed 0: queries apixaban dose" in out
+    assert "## reader: 1\n- rs-tx-03 seed 0: reference noted as not relevant" in out
+    assert "## writer: 1\n- rs-tx-01 seed 0: says 45%" in out
+    assert "## writer unsupported: 1\n- rs-tx-01 seed 0: 1 of 2 cited sentences" in out
+    assert "## gate turn 0: 1" in out and '## gate stripped: 1\n- rs-tx-01 seed 0: 45% is not in the text of [1] in "It is 45% [1]."' in out
+    assert "rs-tx-04" not in out
+
+
+def test_replay_reruns_one_role_on_stored_traces(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path / "results")
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "writer.md").write_text("- Name the study type.\n")
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01")) == 0
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="w", rules=rules)) == 0
+        writer_calls = fake.requests[before:]
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="reader", source="base", label="r")) == 0
+        reader_calls = fake.requests[before:]
+    assert len(writer_calls) == 1 and not writer_calls[0].get("response_format")
+    assert writer_calls[0]["messages"][0]["content"].endswith("Rules:\n- Name the study type.")
+    assert [b["response_format"]["json_schema"]["name"] for b in reader_calls[:-1]] == ["note"] * (len(reader_calls) - 1)
+    base = json.loads((tmp_path / "results" / "base" / "seed0" / "rs-tx-01.json").read_text())
+    w = json.loads((tmp_path / "results" / "w" / "seed0" / "rs-tx-01.json").read_text())
+    assert w["replay_of"] == "base" and w["error"] is None
+    assert [e for e in w["events"] if "note" in e] == [e for e in base["events"] if "note" in e]
+    assert w["events"][-1]["answer"]["text"] == base["events"][-1]["answer"]["text"]

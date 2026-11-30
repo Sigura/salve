@@ -437,3 +437,15 @@ Expected, the row with the gate against the same search without it (held out, 3 
 +0.08; fact right within ±0.03 (stripping keeps the sentence, only its citation goes); seconds +10 to +25% (a rewrite
 costs one writer call, needed in a minority of answers). If the replay's false alarms exceed 0.05, the number check is
 fixed on dev before the row is run.
+
+## Research loop: dev traces for failure counts (expected, written before the run)
+
+`research-dev` (30 dev questions x 3 seeds, the loop of this branch: citation-sorted search and the gate on; GPU free
+at the time, not GPU 1 or the baseline's). Its traces are what step 4 counts failures on, per role: planner (the
+reference is in no query's hits), reader (the reference was read but its note misses the fact), writer (a note has
+the fact, the answer does not; or a cited sentence the judge does not support), gate (failures at turn 0, and what is
+still stripped after the 2 rewrites).
+
+Expected: reference found about 0.33 (the retrieval check's 10/30), so the planner and search still own most misses;
+fact right 0.25-0.4; the gate fails at turn 0 in 20-40% of answers, mostly numbers, and strips a sentence in under
+10% after the rewrites; about 3.5 minutes per question with the rewrites.

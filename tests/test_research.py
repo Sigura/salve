@@ -246,3 +246,17 @@ def test_gate_strips_what_still_fails_after_two_fixes():
     answer = evs[-1]["answer"]
     assert answer["text"] == "Lactic acidosis occurs in 45% of users" + research.OWN + "."
     assert answer["sources"] == []
+
+
+def test_rules_files_are_appended_to_their_role_only(tmp_path):
+    (tmp_path / "writer.md").write_text("- Say how many people a trial had.\n")
+    (tmp_path / "planner.md").write_text("")
+    systems: dict[str, str] = {}
+    def spy(messages, body):
+        name = (body.get("response_format") or {}).get("json_schema", {}).get("name", "writer")
+        systems[name] = messages[0]["content"]
+        return doctor(messages, body)
+    with FakeLLM(spy) as fake:
+        list(Research(httpx.Client(), fake.url, recorded([]), rules=tmp_path).run(QUESTION))
+    assert systems["writer"].endswith("\n\nRules:\n- Say how many people a trial had.")
+    assert systems["queries"] == research.PLAN_PROMPT and systems["note"] == research.READ_PROMPT

@@ -10,6 +10,7 @@ import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
 from typing import Callable, Iterator
 
 import httpx
@@ -19,6 +20,7 @@ from salve.pipeline import THINK_RE, loading
 
 log = logging.getLogger("salve")
 
+RULES = Path(__file__).resolve().parents[2] / "salve" / "rules"
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 CROSSREF = "https://api.crossref.org"
 FDA = "https://api.fda.gov/drug/label.json"
@@ -251,17 +253,24 @@ def source_line(n: int, h: dict) -> str:
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
-                 gate: bool = False):
+                 gate: bool = False, rules: Path = RULES):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
-        writer."""
+        writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt."""
         self.gate = gate
+        self.rules_dir = rules
         self.client = client
         self.seed = {"seed": seed} if seed is not None else {}
         self.wait_loaded = wait_loaded
         self.url = url
         self.web = web or httpx.Client(timeout=httpx.Timeout(60, connect=10), headers={"User-Agent": "salve/0.1"})
         self.max_tokens = max_tokens
+
+    def rules(self, role: str) -> str:
+        """The role's rules file, read on each call so a replay can point at another folder; "" while it is empty."""
+        path = self.rules_dir / f"{role}.md"
+        text = path.read_text().strip() if path.exists() else ""
+        return f"\n\nRules:\n{text}" if text else ""
 
     def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int) -> dict:
         d = ddx.call(self.client, self.url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -275,7 +284,7 @@ class Research:
             raise RuntimeError(f"{name} returned no JSON ({choice.get('finish_reason')}): {raw[:200]!r}") from e
 
     def plan(self, question: str) -> list[dict]:
-        out = self._json(PLAN_PROMPT, question, "queries", PLAN_SCHEMA, 400)
+        out = self._json(PLAN_PROMPT + self.rules("planner"), question, "queries", PLAN_SCHEMA, 400)
         year = date.today().year
         queries = []
         for q in [q for q in out.get("queries", []) if q.get("terms", "").strip()][:6]:
@@ -290,19 +299,21 @@ class Research:
 
     def read(self, question: str, h: dict) -> dict | None:
         """The source's note, on its open-access text when there is one, else the abstract; None without either.
-        h["read"] says which text was read, or why none was."""
-        body, failed = None, ""
-        if h["open_access"]:
-            try:
-                body = full_text(self.web, h["pmcid"])
-            except httpx.HTTPError as e:
-                failed = f"; full text failed: {type(e).__name__}"
-        text = "\n\n".join(x for x in (h["abstract"], body) if x)[:READ_CHARS]
-        kind = "label" if h["source"] == "openfda" else "abstract"
-        h["text"], h["read"] = text, ("full text" if body else kind if text else "no text") + failed
+        h["read"] says which text was read, or why none was. A replay's hit already has its "text" and "read"."""
+        if h.get("text") is None:
+            body, failed = None, ""
+            if h["open_access"]:
+                try:
+                    body = full_text(self.web, h["pmcid"])
+                except httpx.HTTPError as e:
+                    failed = f"; full text failed: {type(e).__name__}"
+            text = "\n\n".join(x for x in (h["abstract"], body) if x)[:READ_CHARS]
+            kind = "label" if h["source"] == "openfda" else "abstract"
+            h["text"], h["read"] = text, ("full text" if body else kind if text else "no text") + failed
+        text = h["text"]
         if not text:
             return None
-        note = self._json(READ_PROMPT, f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
+        note = self._json(READ_PROMPT + self.rules("reader"), f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
                           "note", READ_SCHEMA, 600)
         return {**note, "year": h["year"]}
 
@@ -312,7 +323,7 @@ class Research:
             f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
             f"{' (preprint)' if n.get('preprint') else ''}\n{n['fact']}\nQuotes: " + " | ".join(n["quotes"])
             for i, n in enumerate(notes, 1))
-        messages = [{"role": "system", "content": WRITE_PROMPT},
+        messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
                     {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{listing}"}]
         if fix:
             lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
@@ -393,13 +404,23 @@ class Research:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
         hits = merge([h for h, _ in fetched])
         yield {"hits": [{k: v for k, v in h.items() if k != "abstract"} for h in hits]}
+        yield from self.answer(question, hits, t0, trace)
+
+    def answer(self, question: str, hits: list[dict], t0: float, trace: bool = False,
+               stored: dict[str, dict] | None = None) -> Iterator[dict]:
+        """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
+        "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
         notes, sources = [], []
         for h in hits:
             if h["retracted"]:
                 h["read"] = "retracted"
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
-            note = self.read(question, h)
+            if stored is not None:
+                kept = stored.get(h["id"])
+                note = {k: v for k, v in kept.items() if k not in ("source", "read", "text", "quotes_dropped")} if kept else None
+            else:
+                note = self.read(question, h)
             if note is None:
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
@@ -418,7 +439,7 @@ class Research:
             text = "The sources found do not answer this question."
         listing = "\n".join(source_line(i, h) for i, h in enumerate(sources, 1))
         seconds = round(time.monotonic() - t0, 2)
-        log.info("research queries=%d hits=%d notes=%d out=%d s=%.1f", len(queries), len(hits), len(notes), len(text), seconds)
+        log.info("research hits=%d notes=%d out=%d s=%.1f", len(hits), len(notes), len(text), seconds)
         yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else ""),
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
                                                           "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
