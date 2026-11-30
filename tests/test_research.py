@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from fake_server import FakeLLM
 from salve import research
 from salve.pipeline import Pipeline, Settings
-from salve.research import Research, crossref, full_text, merge, search
+from salve.research import Research, crossref, full_text, label, merge, search
 from salve.server import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,11 +16,14 @@ DATA = Path(__file__).resolve().parent / "data" / "research"
 QUESTION = "My father has kidney disease and takes metformin. Is he at risk of lactic acidosis?"
 
 
-def recorded(seen: list[str], full_text_times_out: bool = False, retracted: str | None = None):
-    """Europe PMC and Crossref answered from the responses recorded on 2026-11-30."""
+def recorded(seen: list[str], full_text_times_out: bool = False, retracted: str | None = None,
+             failing_query: str | None = None):
+    """Europe PMC, openFDA (trimmed to the fields read) and Crossref answered from responses recorded on 2026-11-30."""
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(str(request.url))
         path = request.url.path
+        if failing_query and failing_query in request.url.params.get("query", ""):
+            return httpx.Response(500)
         if full_text_times_out and path.endswith("/fullTextXML"):
             raise httpx.ReadTimeout("timed out", request=request)
         if request.url.host == "www.ebi.ac.uk" and path.endswith("/search"):
@@ -32,6 +35,10 @@ def recorded(seen: list[str], full_text_times_out: bool = False, retracted: str 
             return httpx.Response(200, json=d)
         if request.url.host == "www.ebi.ac.uk" and path.endswith("/PMC13568782/fullTextXML"):
             return httpx.Response(200, content=(DATA / "epmc_fulltext_PMC13568782.xml").read_bytes())
+        if request.url.host == "api.fda.gov" and path == "/drug/label.json":
+            if '"apixaban"' in request.url.params["search"].lower():
+                return httpx.Response(200, content=(DATA / "openfda_label_apixaban.json").read_bytes())
+            return httpx.Response(404, json={"error": {"code": "NOT_FOUND", "message": "No matches found!"}})
         if request.url.host == "api.crossref.org" and path == "/works/10.1016/j.diabres.2019.107879":
             return httpx.Response(200, content=(DATA / "crossref_10.1016_j.diabres.2019.107879.json").read_bytes())
         return httpx.Response(404)
@@ -137,3 +144,47 @@ def test_research_waits_for_a_loading_model(tmp_path, monkeypatch):
         pipe = Pipeline(Settings(model_url=fake.url, key_file=None, calibration_file=tmp_path / "none.json"))
         evs = list(Research(pipe.client, fake.url, recorded([]), wait_loaded=pipe.wait_loaded).run(QUESTION))
     assert [next(iter(e)) for e in evs][:3] == ["loading", "loading", "plan"] and "answer" in evs[-1]
+
+
+def test_label_is_the_dosage_section_of_the_newest_label():
+    [h] = label(recorded([]), "Apixaban")
+    assert h["source"] == "openfda" and h["id"] == "label:41a133ef-e461-48ad-8221-b735bdd0ec25" and h["year"] == 2026
+    assert h["title"] == "ELIQUIS (Apixaban) label: dosage and administration"
+    assert "2.5 mg twice daily in patients with at least two of the following characteristics" in h["abstract"]
+    assert label(recorded([]), "nodrugatall") == []
+
+
+def test_drugs_in_the_plan_bring_their_labels_into_the_answer():
+    def with_drug(messages, body):
+        if (body.get("response_format") or {}).get("json_schema", {}).get("name") == "queries":
+            return json.dumps({"queries": [{"terms": "apixaban dose elderly", "kind": "main"},
+                                           {"terms": "apixaban bleeding", "kind": "harms"},
+                                           {"terms": "apixaban dosing", "kind": "review"}], "drugs": ["Apixaban", "apixaban "]})
+        return doctor(messages, body)
+    seen: list[str] = []
+    with FakeLLM(with_drug) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded(seen)).run("Should my 82-year-old mother take less apixaban?"))
+    assert evs[0]["plan"][0] == {"terms": "apixaban", "kind": "label", "query": "apixaban"} and len(evs[0]["plan"]) == 4
+    note = next(e["note"] for e in evs if "note" in e and e["note"]["source"].startswith("label:"))
+    assert note["read"] == "label"
+    answer = evs[-1]["answer"]
+    assert "ELIQUIS (apixaban) label: dosage and administration (2026). DailyMed setid 41a133ef" in answer["text"]
+    assert answer["sources"][0]["source"] == "openfda" and answer["sources"][0]["set_id"].startswith("41a133ef")
+    assert sum("api.fda.gov" in u for u in seen) == 1
+
+
+def test_label_prefers_a_single_ingredient_product():
+    d = json.loads((DATA / "openfda_label_apixaban.json").read_text())
+    combo = json.loads(json.dumps(d["results"][0]))
+    combo["set_id"], combo["openfda"]["generic_name"] = "combo", ["APIXABAN AND ASPIRIN"]
+    d["results"].insert(0, combo)
+    web = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=d)))
+    assert label(web, "apixaban")[0]["set_id"] == "41a133ef-e461-48ad-8221-b735bdd0ec25"
+
+
+def test_a_failed_search_is_reported_and_the_rest_still_answers():
+    with FakeLLM(doctor) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([], failing_query="PUB_YEAR")).run(QUESTION))
+    failed = [e["search_failed"] for e in evs if "search_failed" in e]
+    assert len(failed) == 1 and failed[0]["kind"] == "recent" and failed[0]["error"].startswith("HTTPStatusError")
+    assert evs[-1]["answer"]["sources"]
