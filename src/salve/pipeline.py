@@ -22,6 +22,7 @@ PROMPT_FILE = Path(__file__).resolve().parents[2] / "salve" / "prompt.md"
 CALIBRATION_FILE = Path(__file__).resolve().parents[2] / "salve" / "calibration.json"
 CASE_CHARS = 6000
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
+LOAD_POLL_SEC = 2.0
 CHARS_PER_TOKEN = 3.5  # conservative for English medical text; the budget is in characters
 
 
@@ -40,6 +41,7 @@ class Settings:
     merge_url: str | None = os.environ.get("SALVE_MERGE_URL")
     panel: str = os.environ.get("SALVE_PANEL", "")
     panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
+    load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
 
     @property
     def key(self) -> str | None:
@@ -69,6 +71,11 @@ def visible(raw: str) -> str:
     return out
 
 
+def loading(e: Exception) -> bool:
+    """The model server refused because it is loading the weights (waking from sleep): wait, then ask again."""
+    return "503" in str(e)[:40] and "Loading model" in str(e)
+
+
 def trim(messages: list[dict], budget_chars: int) -> list[dict]:
     """Drop the oldest turns until the history fits; the newest user message always stays."""
     kept = list(messages)
@@ -84,6 +91,7 @@ class Pipeline:
         self.s = settings or Settings()
         self.system = self.s.prompt_file.read_text().strip()
         self.conversations: dict[str, Conversation] = {}
+        self.last_load_sec: float | None = None
         self.lock = threading.Lock()
         self.client = httpx.Client(timeout=httpx.Timeout(self.s.timeout_sec, connect=10),
                                    headers={"Authorization": f"Bearer {self.s.key}"} if self.s.key else {})
@@ -95,6 +103,29 @@ class Pipeline:
         r = self.client.get(f"{self.s.model_url}/models", timeout=10)
         r.raise_for_status()
         return r.json()["data"][0]["id"]
+
+    def wait_loaded(self) -> Iterator[dict]:
+        """While the model server answers 503 (loading the weights), {"loading": {"seconds", "expected"}} every
+        LOAD_POLL_SEC; `expected` is how long the last load took, None before the first. Returns once it is up."""
+        url = self.s.model_url.rstrip("/").removesuffix("/v1") + "/health"
+        t0 = time.monotonic()
+        waited = False
+        while True:
+            r = self.client.get(url, timeout=10)
+            if r.status_code == 404:  # a server without llama-server's /health: its own 503s still come back below
+                return
+            if r.status_code == 200:
+                if waited:
+                    self.last_load_sec = time.monotonic() - t0
+                    log.info("model loaded after %.0f s", self.last_load_sec)
+                return
+            seconds = time.monotonic() - t0
+            if r.status_code != 503 or seconds > self.s.load_timeout_sec:
+                raise RuntimeError(f"model server answered {r.status_code} after {seconds:.0f} s: {r.text[:200]}")
+            waited = True
+            yield {"loading": {"seconds": round(seconds),
+                               "expected": round(self.last_load_sec) if self.last_load_sec else None}}
+            time.sleep(LOAD_POLL_SEC)
 
     def expire(self) -> None:
         cutoff = time.monotonic() - self.s.ttl_sec
@@ -158,11 +189,15 @@ class Pipeline:
             turns = [m["content"] for m in conv.messages if m["role"] == "user"] if conv else []
         return "\n\n".join(turns + [text])[-CASE_CHARS:]
 
-    def ladder(self, conversation: str, text: str, panel: bool) -> Iterator[dict]:
+    def ladder(self, conversation: str, text: str, panel: bool, retry: bool = True) -> Iterator[dict]:
         """Trace events, then {"ddx": result} (None when it is not a diagnostic question or the pass failed)."""
         try:
             yield from self.consilium.run(self.case_text(conversation, text), panel=panel)
         except (httpx.HTTPError, RuntimeError) as e:
+            if retry and loading(e):
+                yield from self.wait_loaded()
+                yield from self.ladder(conversation, text, panel, retry=False)
+                return
             log.warning("ddx failed: %s: %s", type(e).__name__, str(e)[:200])
             yield {"trace": {"step": "ddx", "error": f"{type(e).__name__}: {str(e)[:200]}"}}
             yield {"ddx": None}
@@ -173,6 +208,7 @@ class Pipeline:
         `context` (project documents) is added to the system prompt."""
         mode = mode or ("ladder" if self.s.ddx else "off")
         result = None
+        yield from self.wait_loaded()
         if mode != "off":
             for ev in self.ladder(conversation, text, panel=mode == "panel"):
                 if "ddx" in ev:
@@ -191,10 +227,19 @@ class Pipeline:
         model = "?"
         raw = ""
         emitted = 0
-        with self.client.stream("POST", f"{self.s.model_url}/chat/completions", json=body) as r:
-            if r.status_code != 200:
-                r.read()
-                raise RuntimeError(f"model server answered {r.status_code}: {r.text[:200]}")
+        for attempt in range(2):
+            r = self.client.send(self.client.build_request("POST", f"{self.s.model_url}/chat/completions", json=body),
+                                 stream=True)
+            if r.status_code == 200:
+                break
+            r.read()
+            r.close()
+            e = RuntimeError(f"model server answered {r.status_code}: {r.text[:200]}")
+            if attempt or not loading(e):
+                raise e
+            yield from self.wait_loaded()
+            t0 = time.monotonic()
+        try:
             for line in r.iter_lines():
                 if not line.startswith("data: ") or line == "data: [DONE]":
                     continue
@@ -210,6 +255,8 @@ class Pipeline:
                     emitted = len(shown)
                     parts.append(delta)
                     yield {"delta": delta}
+        finally:
+            r.close()
         seconds = time.monotonic() - t0
         if model == "?":
             try:
