@@ -194,3 +194,55 @@ def test_a_failed_search_is_reported_and_the_rest_still_answers():
     failed = [e["search_failed"] for e in evs if "search_failed" in e]
     assert len(failed) == 1 and failed[0]["kind"] == "recent" and failed[0]["error"].startswith("HTTPStatusError")
     assert evs[-1]["answer"]["sources"]
+
+
+def test_check_flags_numbers_preprints_and_unknown_citations():
+    sources = [{"id": "a", "text": "Mortality fell by 28% (95% CI 20 to 35).", "preprint": False},
+               {"id": "b", "text": "A preprint: 12 mg daily.", "preprint": True}]
+    ok = "Mortality fell by 28% [1]. At 55 kg she needs a lower dose [1]. A preprint reports 12 mg daily [2]."
+    assert research.check(ok, sources, {}, question="She weighs 55 kg.") == []
+    bad = "Mortality fell by 40% [1]. One study used 12 mg [2]. Another found more [3]."
+    assert [f["problem"] for f in research.check(bad, sources, {"a": "is retracted"})] == [
+        "40% is not in the text of [1]", "[1] is retracted", "[2] is a preprint and the sentence does not say so",
+        "[3] is not a source; the sources are [1] to [2]"]
+
+
+def test_record_problems_against_the_doi_record():
+    h = {"title": "Metformin and lactic acidosis in kidney disease", "year": 2019, "doi": "10.1/x"}
+    rec = {"title": "Metformin and lactic acidosis in kidney disease.", "year": 2020, "type": "journal-article",
+           "retracted": False}
+    assert research.record_problem(h, rec) is None
+    assert research.record_problem(h, {**rec, "retracted": True}) == "is retracted"
+    assert research.record_problem(h, {**rec, "title": "Statins in the elderly"}).startswith("has a title that does not")
+    assert research.record_problem(h, {**rec, "year": 2012}) == "has the year 2019, its DOI record 2012"
+
+
+def gated_doctor(answers: list[str]):
+    def answer(messages, body):
+        if (body.get("response_format") or {}).get("json_schema"):
+            return doctor(messages, body)
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+    return answer
+
+
+def test_gate_sends_failures_back_and_keeps_only_cited_sources():
+    with FakeLLM(gated_doctor(["Lactic acidosis occurs in 45% of users [1]. It is rare [2].",
+                               "Lactic acidosis on metformin is rare [1]."])) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), gate=True).run(QUESTION))
+    gates = [e["gate"] for e in evs if "gate" in e]
+    assert [g["turn"] for g in gates] == [0, 1]
+    assert gates[0]["failures"] == [{"sentence": "Lactic acidosis occurs in 45% of users [1].",
+                                     "problem": "45% is not in the text of [1]"}]
+    assert gates[1]["failures"] == []
+    answer = evs[-1]["answer"]
+    assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
+    assert [s["pmid"] for s in answer["sources"]] == ["31618624"]
+
+
+def test_gate_strips_what_still_fails_after_two_fixes():
+    with FakeLLM(gated_doctor(["Lactic acidosis occurs in 45% of users [1]."])) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), gate=True).run(QUESTION))
+    assert [e["gate"]["turn"] for e in evs if "gate" in e] == [0, 1, 2]
+    answer = evs[-1]["answer"]
+    assert answer["text"] == "Lactic acidosis occurs in 45% of users" + research.OWN + "."
+    assert answer["sources"] == []

@@ -413,3 +413,27 @@ Expected on the held-out row (60 x 3 seeds, paired against `research-base`): ref
 0.3), mostly papers; fact right +0.05 to +0.15, less than found because a found paper still has to be read and cited
 right; quality within ±0.05; seconds +0 to +15% (the extra searches run in parallel, Europe PMC answers in 5-15 s).
 If found rises and fact right does not, the next change is in the reader or writer, not the search.
+
+## Research loop: the gate (expected, written before the replay and the row)
+
+`salve.research.check`, deterministic, off by default (`Research(gate=True)`, `research_eval.py run --gate`,
+`GATE=1 scripts/research_eval.sh`). Per cited sentence: each `[n]` is a source; each number with a unit or `%` is in
+the cited sources' text or in the question (the patient's own numbers); a cited preprint is called one; the cited
+paper's Crossref record is not retracted, its title (word overlap ≥ 0.5) and year (±1) match, and posted content
+marks it a preprint. A DOI Crossref does not know (DataCite) or a failed fetch is reported as unchecked, not as a
+failure. Quotes not found verbatim in the read text are dropped from the note before writing. Failures go back to the
+writer as `"sentence": problem` lines, at most 2 rewrites; what still fails loses its citations and is marked as the
+model's own knowledge; only cited sources stay, renumbered.
+
+Built on dev only: reference answers (each dev item's fact cited to its reference text) flag 0/30, with 16 of the 30
+facts carrying a checked number.
+
+Expected, replay over the `research-base` held-out traces (`research_eval.py gate --label research-base`, judge
+verdicts per cited sentence): catch share 0.15-0.35 of the judge-unsupported sentences (the gate sees wrong numbers,
+bad `[n]` and unmarked preprints; most unsupported sentences overclaim in words, which it cannot see); false alarms
+at most 0.05 of the judge-supported ones (rounding, numbers converted by the reader); reference answers 0/60 flagged.
+
+Expected, the row with the gate against the same search without it (held out, 3 seeds, paired): quality +0.03 to
++0.08; fact right within ±0.03 (stripping keeps the sentence, only its citation goes); seconds +10 to +25% (a rewrite
+costs one writer call, needed in a minority of answers). If the replay's false alarms exceed 0.05, the number check is
+fixed on dev before the row is run.

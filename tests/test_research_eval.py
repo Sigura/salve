@@ -37,7 +37,7 @@ def setup(monkeypatch, tmp_path):
 
 def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
-                judge_model=None, workers=2, base=None, ids=None)
+                judge_model=None, workers=2, base=None, ids=None, gate=False)
     return Namespace(**{**base, **kw})
 
 

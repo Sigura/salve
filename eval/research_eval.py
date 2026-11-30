@@ -9,12 +9,17 @@ score   judges each trace: "fact right" (the answer states the reference fact) a
         among the loop's sources). Appends to eval/results/research/<label>/scores.jsonl; resumable.
 report  per split: means with per-seed values, solved in all seeds, seconds; with --base, the paired difference
         per question with a bootstrap interval.
+gate    replays the gate (salve.research.check) over a label's stored answers, without the model: per cited sentence
+        flagged or not against the judge's support verdict (catch share, false alarms), and over reference answers
+        (each item's fact cited to its reference text), where it must flag nothing. Judge verdicts are kept in
+        eval/results/research/<label>/gate_support.jsonl.
 
 Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
 
-usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B]
+usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate]
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
        eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
+       eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
 """
 import argparse
 import json
@@ -29,12 +34,12 @@ import httpx
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from llm import Chat, parse_json_object, read_key  # noqa: E402
-from research_set import load  # noqa: E402
+from research_set import load, source_text  # noqa: E402
 from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
-from salve.research import Research  # noqa: E402
+from salve.research import Research, check  # noqa: E402
 
 RESULTS = HERE / "results" / "research"
 CITE_RE = re.compile(r"\[(\d+)\]")
@@ -71,7 +76,7 @@ def run(args) -> int:
     print(f"{len(todo)} runs to do for {args.label}")
     for n, (seed, it) in enumerate(todo, 1):
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
-                            wait_loaded=pipe.wait_loaded, seed=seed)
+                            wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate)
         t0 = time.monotonic()
         events, error = [], None
         try:
@@ -150,6 +155,59 @@ def score(args) -> int:
     return 0
 
 
+def replay_gate(args) -> int:
+    by_id = {it["id"]: it for it in items(args.split)}
+    research = Research(httpx.Client(), "")
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model) if args.judge_url else None
+    cache_path = RESULTS / args.label / "gate_support.jsonl"
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache = {(r["id"], r["seed"], r["sentence"]): r["supported"] for r in read_jsonl(cache_path, repair=True)}
+    counts = {(f, s): 0 for f in (True, False) for s in (True, False, None)}
+    problems_seen: dict[str, int] = {}
+    traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
+    with cache_path.open("a") as f:
+        for t in (t for t in traces if t["id"] in by_id):
+            answer = next((e["answer"] for e in t["events"] if "answer" in e), None)
+            if not answer:
+                continue
+            texts = {e["note"]["source"]: e["note"].get("text", "") for e in t["events"] if "note" in e}
+            sources = [{**s, "text": texts.get(s["id"], "")} for s in answer["sources"]]
+            body = answer["text"].split("\n\nSources:\n")[0]
+            problems, _ = research.records(sources)
+            failures = check(body, sources, problems, by_id[t["id"]]["question"])
+            flagged = {x["sentence"] for x in failures}
+            for x in failures:
+                kind = re.sub(r"\[\d+\]|\d+(?:[.,]\d+)?", "#", x["problem"]).split(" (")[0]
+                problems_seen[kind] = problems_seen.get(kind, 0) + 1
+            for sentence, ts in cited_sentences(t):
+                key = (t["id"], t["seed"], sentence)
+                if key not in cache and chat:
+                    v = judge(chat, SUPPORT_PROMPT, f"Sentence: {sentence}\n\nSource text:\n" +
+                              "\n\n---\n\n".join(x[:6000] for x in ts))["verdict"] == "yes" if any(ts) else False
+                    cache[key] = v
+                    append_jsonl(f, {"id": t["id"], "seed": t["seed"], "sentence": sentence, "supported": v})
+                counts[(sentence in flagged, cache.get(key))] += 1
+    unsupported, supported = counts[(True, False)] + counts[(False, False)], counts[(True, True)] + counts[(False, True)]
+    print(f"cited sentences: {sum(counts.values())}; flagged {counts[(True, False)] + counts[(True, True)] + counts[(True, None)]}")
+    if chat or supported + unsupported:
+        print(f"catch share (flagged among judged unsupported): {counts[(True, False)]}/{unsupported}")
+        print(f"false alarms (flagged among judged supported): {counts[(True, True)]}/{supported}")
+    for kind, n in sorted(problems_seen.items(), key=lambda x: -x[1]):
+        print(f"  {n:4} {kind}")
+    web = httpx.Client(timeout=httpx.Timeout(120, connect=10), headers={"User-Agent": "salve/0.1"})
+    alarms = []
+    for it in by_id.values():
+        ref = it["reference"]
+        src = {"id": "ref", "text": source_text(web, ref, it["where"]), "preprint": False, "doi": ref.get("doi"),
+               "title": ref.get("title", ""), "year": ref.get("year")}
+        problems, _ = research.records([src]) if src["doi"] else ({}, [])
+        alarms += [f"{it['id']}: {x['problem']}" for x in check(it["fact"] + " [1]", [src], problems, it["question"])]
+    print(f"reference answers flagged: {len(alarms)}/{len(by_id)}")
+    for a in alarms:
+        print(f"  {a}")
+    return 0
+
+
 def per_question(recs: list[dict], key: str) -> dict[str, float]:
     by: dict[str, list[float]] = {}
     for r in recs:
@@ -199,7 +257,7 @@ def report(args) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "score", "report"])
+    ap.add_argument("command", choices=["run", "score", "report", "gate"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -211,10 +269,11 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
     ap.add_argument("--base", help="report: the label to compare with, paired per question")
+    ap.add_argument("--gate", action="store_true", help="run: the loop with its gate (salve.research.check)")
     args = ap.parse_args()
     if args.command == "score" and not args.judge_url:
         ap.error("score needs --judge-url")
-    return {"run": run, "score": score, "report": report}[args.command](args)
+    return {"run": run, "score": score, "report": report, "gate": replay_gate}[args.command](args)
 
 
 if __name__ == "__main__":

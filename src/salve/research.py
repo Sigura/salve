@@ -27,6 +27,12 @@ MAX_SOURCES = 8
 READ_CHARS = 12000
 REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Practice Guideline")
 TAG_RE = re.compile(r"<[^>]+>")
+CITE_RE = re.compile(r"\[(\d+)\]")
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+NUMBER_RE = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%|percent\b|-?fold\b|mg/dL\b|mmol/L\b|mcg\b|µg\b|mg\b|kg\b|g\b|mL\b|ml\b)",
+                       re.I)
+OWN = " (the model's own knowledge, not from the sources found)"
+GATE_TURNS = 2
 
 PLAN_PROMPT = """You turn a medical question into literature search queries for Europe PMC.
 Give 3 to 6 queries. Each query is a few search terms, never a sentence: generic drug names (never brand names
@@ -140,6 +146,83 @@ def crossref(web: httpx.Client, doi: str) -> dict | None:
             "type": m.get("type"), "retracted": any(u.get("type") == "retraction" for u in updates)}
 
 
+def sentences(text: str) -> list[str]:
+    return [x.strip() for x in SENTENCE_RE.split(text) if x.strip()]
+
+
+def squash(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+def number_in(value: str, text: str) -> bool:
+    for v in {value, value.replace(",", "."), value.replace(".", ",")}:
+        if re.search(rf"(?<![\d.,]){re.escape(v)}(?![\d]|[.,]\d)", text):
+            return True
+    return False
+
+
+def words(title: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", title.lower()))
+
+
+def record_problem(h: dict, rec: dict | None) -> str | None:
+    """What is wrong with a cited paper against its DOI record; None when nothing is."""
+    if rec["retracted"]:
+        return "is retracted"
+    a, b = words(h["title"]), words(rec["title"])
+    if a and b and len(a & b) / len(a | b) < 0.5:
+        return f"has a title that does not match its DOI record ({rec['title'][:120]})"
+    if h["year"] and rec["year"] and abs(h["year"] - rec["year"]) > 1:
+        return f"has the year {h['year']}, its DOI record {rec['year']}"
+    return None
+
+
+def check(text: str, sources: list[dict], problems: dict[str, str], question: str = "") -> list[dict]:
+    """The gate's failures in an answer body: {"sentence", "problem"} per cited sentence whose [n] is not a source,
+    whose number with a unit or % is in none of the cited sources' text (nor in the question, where the patient's own
+    numbers come from), that cites a preprint without saying so, or that cites a source with a record problem
+    (`problems`, by source id)."""
+    out = []
+    for sentence in sentences(text):
+        nums = [int(n) for n in CITE_RE.findall(sentence)]
+        if not nums:
+            continue
+        cited = [sources[n - 1] for n in nums if 0 < n <= len(sources)]
+        for n in sorted({n for n in nums if not 0 < n <= len(sources)}):
+            out.append({"sentence": sentence, "problem": f"[{n}] is not a source; the sources are [1] to [{len(sources)}]"})
+        bare = CITE_RE.sub(" ", sentence)
+        for value, unit in NUMBER_RE.findall(bare):
+            if cited and not number_in(value, question) and not any(number_in(value, h.get("text", "")) for h in cited):
+                out.append({"sentence": sentence, "problem": f"{value}{'' if unit == '%' else ' '}{unit} is not in the "
+                            f"text of {''.join(f'[{n}]' for n in nums)}"})
+        for n in sorted(set(nums)):
+            if not 0 < n <= len(sources):
+                continue
+            h = sources[n - 1]
+            if h.get("preprint") and "preprint" not in sentence.lower():
+                out.append({"sentence": sentence, "problem": f"[{n}] is a preprint and the sentence does not say so"})
+            if h["id"] in problems:
+                out.append({"sentence": sentence, "problem": f"[{n}] {problems[h['id']]}"})
+    return out
+
+
+def strip_failed(text: str, failures: list[dict]) -> str:
+    """Each failed sentence loses its citations and is marked as the model's own knowledge."""
+    for sentence in dict.fromkeys(f["sentence"] for f in failures):
+        bare = " ".join(CITE_RE.sub("", sentence).split())
+        end = bare[-1] if bare and bare[-1] in ".!?" else ""
+        text = text.replace(sentence, (bare[:-1] if end else bare).rstrip() + OWN + (end or "."), 1)
+    return text
+
+
+def keep_cited(text: str, sources: list[dict]) -> tuple[str, list[dict]]:
+    """Only the sources the text cites, renumbered in their order."""
+    used = sorted({int(n) for n in CITE_RE.findall(text) if 0 < int(n) <= len(sources)})
+    new = {old: i for i, old in enumerate(used, 1)}
+    return (CITE_RE.sub(lambda m: f"[{new[int(m[1])]}]" if int(m[1]) in new else m[0], text),
+            [sources[n - 1] for n in used])
+
+
 def merge(results: list[list[dict]], limit: int = MAX_SOURCES) -> list[dict]:
     """Round robin over the queries' ranked hits, the same paper once (by PMID, DOI or id), sources without any
     text left out, at most `limit`."""
@@ -167,9 +250,12 @@ def source_line(n: int, h: dict) -> str:
 
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
-                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None):
+                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
+                 gate: bool = False):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
-        every model call (the eval's seeds)."""
+        every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
+        writer."""
+        self.gate = gate
         self.client = client
         self.seed = {"seed": seed} if seed is not None else {}
         self.wait_loaded = wait_loaded
@@ -220,15 +306,65 @@ class Research:
                           "note", READ_SCHEMA, 600)
         return {**note, "year": h["year"]}
 
-    def write(self, question: str, notes: list[dict]) -> str:
+    def write(self, question: str, notes: list[dict], fix: tuple[str, list[dict]] | None = None) -> str:
+        """The answer from the notes; with `fix` (the previous answer and the gate's failures), that answer rewritten."""
         listing = "\n\n".join(
             f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
             f"{' (preprint)' if n.get('preprint') else ''}\n{n['fact']}\nQuotes: " + " | ".join(n["quotes"])
             for i, n in enumerate(notes, 1))
-        d = ddx.call(self.client, self.url, [{"role": "system", "content": WRITE_PROMPT},
-                                             {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{listing}"}],
-                     max_tokens=self.max_tokens, temperature=0.3, **self.seed)
+        messages = [{"role": "system", "content": WRITE_PROMPT},
+                    {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{listing}"}]
+        if fix:
+            lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
+            messages += [{"role": "assistant", "content": fix[0]},
+                         {"role": "user", "content": "A checker found these problems in your answer:\n" + lines +
+                          "\nRewrite the whole answer with each one fixed: use only numbers the cited note has, cite "
+                          "the note a claim comes from, say so when a source is a preprint, and leave out a claim "
+                          "no note supports. Keep everything else."}]
+        d = ddx.call(self.client, self.url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
+
+    def records(self, sources: list[dict]) -> tuple[dict[str, str], list[str]]:
+        """Record problems of the sources with a DOI, by id, and the ids whose record could not be fetched or that
+        Crossref does not know (DataCite DOIs). A DOI that Crossref calls posted content marks its source a preprint."""
+        def fetch(h: dict) -> dict | None:
+            return crossref(self.web, h["doi"])
+        with_doi = [h for h in sources if h.get("doi")]
+        problems, unchecked = {}, []
+        with ThreadPoolExecutor(max(1, len(with_doi))) as pool:
+            futures = [(h, pool.submit(fetch, h)) for h in with_doi]
+        for h, fut in futures:
+            try:
+                rec = fut.result()
+            except httpx.HTTPError:
+                unchecked.append(h["id"])
+                continue
+            if rec is None:
+                unchecked.append(h["id"])
+                continue
+            if rec["type"] == "posted-content":
+                h["preprint"] = True
+            problem = record_problem(h, rec)
+            if problem:
+                problems[h["id"]] = problem
+        return problems, unchecked
+
+    def checked(self, question: str, notes: list[dict], sources: list[dict], text: str):
+        """The gate: up to GATE_TURNS rewrites on its failures, then what still fails is stripped of citations and
+        marked; only cited sources stay. Yields {"gate": {turn, failures, unchecked}}; returns (text, sources)."""
+        problems, unchecked = self.records(sources)
+        for h, n in zip(sources, notes):
+            n["preprint"] = h["preprint"]
+        for turn in range(GATE_TURNS + 1):
+            failures = check(text, sources, problems, question)
+            yield {"gate": {"turn": turn, "failures": failures, "unchecked": unchecked}}
+            if not failures:
+                break
+            if turn < GATE_TURNS:
+                text = self.write(question, notes, fix=(text, failures))
+            else:
+                text = strip_failed(text, failures)
+        return keep_cited(text, sources)
 
     def run(self, question: str, trace: bool = False) -> Iterator[dict]:
         """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
@@ -267,12 +403,17 @@ class Research:
             if note is None:
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
+            if self.gate:
+                kept = [q for q in note["quotes"] if squash(q) and squash(q) in squash(h["text"])]
+                note = {**note, "quotes": kept, "quotes_dropped": len(note["quotes"]) - len(kept)}
             yield {"note": {"source": h["id"], "read": h["read"], **note, **({"text": h["text"]} if trace else {})}}
             if note.get("relevant") and note.get("fact", "").strip():
                 notes.append({**note, "preprint": h["preprint"]})
                 sources.append(h)
         if notes:
             text = self.write(question, notes)
+            if self.gate:
+                text, sources = yield from self.checked(question, notes, sources, text)
         else:
             text = "The sources found do not answer this question."
         listing = "\n".join(source_line(i, h) for i, h in enumerate(sources, 1))
