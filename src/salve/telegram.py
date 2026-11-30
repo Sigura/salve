@@ -24,6 +24,13 @@ RESUME_LIST = 10
 COPY_MAX = 256  # Telegram's limit for a copy_text button
 CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
 LETTER_RE = re.compile(r"[^\W\d_]")
+CODE_BLOCK_RE = re.compile(r"```[\w+-]*\n?(.*?)```", re.S)
+INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
+HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*$", re.M)
+BULLET_RE = re.compile(r"^(\s*)[*+-]\s+", re.M)
+BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
+ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])")
+LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
 
 Topics are projects (turn on Threaded Mode for this bot in @BotFather to get topics):
@@ -61,6 +68,29 @@ def loading_text(ev: dict) -> str:
 
 class TelegramError(RuntimeError):
     pass
+
+
+def md_html(text: str) -> str:
+    """The model's Markdown as Telegram HTML: bold, italic, code, links, headings in bold, list bullets as •.
+    Unclosed markers (a streamed answer cut mid-way) stay as text."""
+    held: list[str] = []
+
+    def hold(tag: str):
+        def f(m: re.Match) -> str:
+            held.append(f"<{tag}>{html.escape(m[1], quote=False)}</{tag}>")
+            return f"\x00{len(held) - 1}\x00"
+        return f
+    text = INLINE_CODE_RE.sub(hold("code"), CODE_BLOCK_RE.sub(hold("pre"), text))
+
+    def link(m: re.Match) -> str:
+        held.append(f'<a href="{html.escape(m[2])}">{html.escape(m[1], quote=False)}</a>')
+        return f"\x00{len(held) - 1}\x00"
+    text = html.escape(LINK_RE.sub(link, text), quote=False)
+    text = HEADING_RE.sub(lambda m: "<b>" + m[1].replace("**", "") + "</b>", text)
+    text = BULLET_RE.sub(lambda m: m[1] + "• ", text)
+    text = BOLD_RE.sub(lambda m: f"<b>{m[1] or m[2]}</b>", text)
+    text = ITALIC_RE.sub(lambda m: f"<i>{m[1] or m[2]}</i>", text)
+    return re.sub(r"\x00(\d+)\x00", lambda m: held[int(m[1])], text)
 
 
 def split(text: str, size: int = MSG_CHARS) -> list[str]:
@@ -335,14 +365,24 @@ class Bot:
         self.call("sendChatAction", **where, action="typing")
         shown: list[tuple[int, str]] = [(self.call("sendMessage", **where, text="Thinking…")["message_id"], "Thinking…")]
 
+        def send(method: str, piece: str, **params) -> dict:
+            """As HTML from the answer's Markdown; as plain text when Telegram cannot parse that HTML."""
+            try:
+                return self.call(method, **params, text=md_html(piece), parse_mode="HTML")
+            except TelegramError as e:
+                if "parse entities" not in str(e):
+                    raise
+                log.warning("telegram: HTML rejected, sent as plain text: %s", str(e)[:200])
+                return self.call(method, **params, text=piece)
+
         def show(full: str) -> None:
             for i, piece in enumerate(split(full)):
                 if i < len(shown):
                     if shown[i][1] != piece:
-                        self.call("editMessageText", chat_id=where["chat_id"], message_id=shown[i][0], text=piece)
+                        send("editMessageText", piece, chat_id=where["chat_id"], message_id=shown[i][0])
                         shown[i] = (shown[i][0], piece)
                 else:
-                    shown.append((self.call("sendMessage", **where, text=piece)["message_id"], piece))
+                    shown.append((send("sendMessage", piece, **where)["message_id"], piece))
 
         parts: list[str] = []
         last = time.monotonic()
