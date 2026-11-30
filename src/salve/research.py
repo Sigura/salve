@@ -84,8 +84,9 @@ def query_string(terms: str, kind: str, year: int) -> str:
     return terms
 
 
-def search(web: httpx.Client, query: str, size: int = PER_QUERY) -> list[dict]:
-    r = web.get(f"{EPMC}/search", params={"query": query, "format": "json", "resultType": "core", "pageSize": size})
+def search(web: httpx.Client, query: str, size: int = PER_QUERY, sort: str | None = None) -> list[dict]:
+    r = web.get(f"{EPMC}/search", params={"query": query, "format": "json", "resultType": "core", "pageSize": size,
+                                          **({"sort": sort} if sort else {})})
     r.raise_for_status()
     return [hit(x) for x in r.json().get("resultList", {}).get("result", [])]
 
@@ -190,8 +191,14 @@ class Research:
     def plan(self, question: str) -> list[dict]:
         out = self._json(PLAN_PROMPT, question, "queries", PLAN_SCHEMA, 400)
         year = date.today().year
-        queries = [{**q, "query": query_string(q["terms"].strip(), q["kind"], year)}
-                   for q in out.get("queries", []) if q.get("terms", "").strip()][:6]
+        queries = []
+        for q in [q for q in out.get("queries", []) if q.get("terms", "").strip()][:6]:
+            terms = q["terms"].strip()
+            queries.append({**q, "query": query_string(terms, q["kind"], year)})
+            # Europe PMC's default ranking favours the newest papers; the most cited ones on the same terms in title
+            # or abstract bring back the classic trials and reviews.
+            if q["kind"] != "recent":
+                queries.append({**q, "query": query_string(f"TITLE_ABS:({terms})", q["kind"], year), "sort": "CITED desc"})
         drugs = list(dict.fromkeys(d.strip().lower() for d in out.get("drugs", []) if d.strip()))[:3]
         return [{"terms": d, "kind": "label", "query": d} for d in drugs] + queries
 
@@ -238,7 +245,9 @@ class Research:
         yield {"plan": queries}
         def fetch(q: dict) -> tuple[list[dict], str | None]:
             try:
-                return (label if q["kind"] == "label" else search)(self.web, q["query"]), None
+                if q["kind"] == "label":
+                    return label(self.web, q["query"]), None
+                return search(self.web, q["query"], sort=q.get("sort")), None
             except httpx.HTTPError as e:
                 return [], f"{type(e).__name__}: {str(e)[:200]}"
         with ThreadPoolExecutor(max(1, len(queries))) as pool:

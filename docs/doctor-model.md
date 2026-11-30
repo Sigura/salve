@@ -387,3 +387,29 @@ none on topic.
 Expected: reference found low (0.2-0.35, the label third higher), fact right 0.3-0.45, quality 0.6-0.8 (what is
 cited is mostly supported; the loss is in what is never found). If so, the first change to measure against this row
 is the search ranking, not a rules file.
+
+## Research loop: citation-sorted search (expected, written before the run)
+
+Change: each main, harms and review query is also searched as `TITLE_ABS:(terms)` with `sort=CITED desc`, its hits
+merged round robin right after the default-ranked ones; the recent query is unchanged.
+
+Chosen on retrieval alone, dev only (2026-11-30): the planner's queries for the 30 dev questions (seed 0, GPU 3), then
+Europe PMC per variant, no reader or writer. Reference among the 8 kept sources (the eval's "reference found"):
+
+| search | found | labels | papers | reference anywhere in the fetched hits | kept sources from 2026 |
+|---|---|---|---|---|---|
+| default ranking (now) | 3/30 | 3/3 | 0/27 | 3 | 0.96 |
+| + `sort=CITED desc` on the same query | 4/30 | 3/3 | 1/27 | 6 | 0.65 |
+| + `TITLE_ABS` and `sort=CITED desc` (this change) | 10/30 | 3/3 | 7/27 | 15 | 0.59 |
+| same, cited hits merged first | 11/30 | 3/3 | 8/27 | 15 | 0.54 |
+
+Citation sort over full text brings back highly cited papers off topic (GBD, Lancet commissions); restricted to title
+and abstract it stays on topic. Merging the cited hits first gains one dev question, within noise, so it is left out.
+
+The dev numbers also say the baseline expectation above is too high for papers: with 0/27 dev papers found, the
+baseline's reference found is likely near the label share alone (about 0.1), not 0.2-0.35.
+
+Expected on the held-out row (60 x 3 seeds, paired against `research-base`): reference found +0.15 to +0.25 (to about
+0.3), mostly papers; fact right +0.05 to +0.15, less than found because a found paper still has to be read and cited
+right; quality within ±0.05; seconds +0 to +15% (the extra searches run in parallel, Europe PMC answers in 5-15 s).
+If found rises and fact right does not, the next change is in the reader or writer, not the search.

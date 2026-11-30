@@ -101,7 +101,13 @@ def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):
     assert [next(iter(e)) for e in evs] == ["plan", "hits", "skipped"] + ["note"] * 4 + ["answer"]
     assert evs[2]["skipped"] == {"source": "PMC9226589", "read": "no text"}
     plan = evs[0]["plan"]
-    assert "PUB_TYPE" in plan[2]["query"] and re.search(r"PUB_YEAR:\[\d{4} TO \d{4}\]", plan[3]["query"])
+    assert [(q["kind"], q.get("sort")) for q in plan] == [
+        ("main", None), ("main", "CITED desc"), ("harms", None), ("harms", "CITED desc"),
+        ("review", None), ("review", "CITED desc"), ("recent", None)]
+    assert "PUB_TYPE" in plan[4]["query"] and re.search(r"PUB_YEAR:\[\d{4} TO \d{4}\]", plan[6]["query"])
+    assert plan[1]["query"] == "TITLE_ABS:(metformin lactic acidosis)"
+    assert plan[5]["query"].startswith("(TITLE_ABS:(metformin lactic acidosis)) AND (PUB_TYPE:")
+    assert sum("sort=CITED+desc" in u for u in seen) == 3
     reads = {e["note"]["source"]: e["note"]["read"] for e in evs if "note" in e}
     assert reads["42730203"] == "full text" and reads["31618624"] == "abstract"
     answer = evs[-1]["answer"]
@@ -164,7 +170,7 @@ def test_drugs_in_the_plan_bring_their_labels_into_the_answer():
     seen: list[str] = []
     with FakeLLM(with_drug) as fake:
         evs = list(Research(httpx.Client(), fake.url, recorded(seen)).run("Should my 82-year-old mother take less apixaban?"))
-    assert evs[0]["plan"][0] == {"terms": "apixaban", "kind": "label", "query": "apixaban"} and len(evs[0]["plan"]) == 4
+    assert evs[0]["plan"][0] == {"terms": "apixaban", "kind": "label", "query": "apixaban"} and len(evs[0]["plan"]) == 7
     note = next(e["note"] for e in evs if "note" in e and e["note"]["source"].startswith("label:"))
     assert note["read"] == "label"
     answer = evs[-1]["answer"]
