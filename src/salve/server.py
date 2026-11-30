@@ -7,7 +7,8 @@ or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_
 SALVE_TTL_SEC, SALVE_SAMPLING, and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC; the page's library:
 SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
-without it search and picking document parts are off).
+without it search and picking document parts are off); the Telegram bot: TG_BOT_TOKEN (or in the repo's .env;
+without it the bot is off), SALVE_TG_USERS (comma-separated Telegram user ids allowed to chat; also read from .env).
 """
 import hmac
 import json
@@ -26,10 +27,24 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from salve.library import Embedder, Library, NotFound
 from salve.pipeline import Pipeline, Settings
+from salve.telegram import Bot
 
 log = logging.getLogger("salve")
 PAGE = Path(__file__).resolve().parent / "page.html"
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
+DOTENV = Path(__file__).resolve().parents[2] / ".env"
+
+
+def env(name: str, default: str = "") -> str:
+    """The environment's value, else the repo's .env (KEY=value lines), else the default."""
+    if name in os.environ:
+        return os.environ[name]
+    if DOTENV.exists():
+        for line in DOTENV.read_text().splitlines():
+            key, sep, value = line.strip().partition("=")
+            if sep and key.strip() == name:
+                return value.strip().strip("\"'")
+    return default
 
 
 def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None) -> FastAPI:
@@ -233,7 +248,13 @@ def main() -> int:
     data_dir = Path(os.path.expanduser(os.environ.get("SALVE_DATA_DIR", "~/.local/share/salve")))
     embed_url = os.environ.get("SALVE_EMBED_URL")
     library = Library(data_dir, Embedder(embed_url) if embed_url else None)
-    app = create_app(Pipeline(settings), token, library)
+    pipeline = Pipeline(settings)
+    app = create_app(pipeline, token, library)
+    tg_token = env("TG_BOT_TOKEN")
+    if tg_token:
+        users = {int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u}
+        threading.Thread(target=Bot(tg_token, pipeline, users).run, daemon=True).start()
+        print(f"salve-server: telegram bot on, {len(users)} allowed user(s) (SALVE_TG_USERS)")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "
           f"the chat page saves to {data_dir}; embeddings {embed_url or 'off (no SALVE_EMBED_URL)'}")
     if sock:
