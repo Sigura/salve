@@ -21,6 +21,7 @@ log = logging.getLogger("salve")
 
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 CROSSREF = "https://api.crossref.org"
+FDA = "https://api.fda.gov/drug/label.json"
 PER_QUERY = 5
 MAX_SOURCES = 8
 READ_CHARS = 12000
@@ -31,12 +32,14 @@ PLAN_PROMPT = """You turn a medical question into literature search queries for 
 Give 3 to 6 queries. Each query is a few search terms, never a sentence: generic drug names (never brand names
 alone), the condition, the outcome. Kinds: "main" for the question itself, exactly one "harms" (adverse effects,
 risks), exactly one "review" (a guideline, systematic review or meta-analysis is wanted), exactly one "recent"
-(the same topic, limited by the service to the last 5 years). Reply with JSON only."""
+(the same topic, limited by the service to the last 5 years). "drugs": the generic names of the drugs the
+question asks about (at most 3; none when it names no drug); their US drug labels are read too. Reply with JSON only."""
 
 PLAN_SCHEMA = {"type": "object", "properties": {"queries": {"type": "array", "minItems": 3, "maxItems": 6, "items": {
     "type": "object", "properties": {"terms": {"type": "string"},
                                      "kind": {"type": "string", "enum": ["main", "harms", "review", "recent"]}},
-    "required": ["terms", "kind"]}}}, "required": ["queries"]}
+    "required": ["terms", "kind"]}},
+    "drugs": {"type": "array", "maxItems": 3, "items": {"type": "string"}}}, "required": ["queries", "drugs"]}
 
 READ_PROMPT = """You read one source for a medical question and write a note on what it says about the question.
 "fact": what this source found that bears on the question, in one or two sentences, with its numbers.
@@ -69,7 +72,7 @@ def hit(r: dict) -> dict:
             "types": types, "preprint": r.get("source") == "PPR" or "Preprint" in types,
             "retracted": any(t.lower().startswith("retracted publication") for t in types),
             "open_access": r.get("isOpenAccess") == "Y" and bool(r.get("pmcid")),
-            "abstract": plain(r.get("abstractText", ""))}
+            "abstract": plain(r.get("abstractText", "")), "source": "europepmc"}
 
 
 def query_string(terms: str, kind: str, year: int) -> str:
@@ -85,6 +88,27 @@ def search(web: httpx.Client, query: str, size: int = PER_QUERY) -> list[dict]:
     r = web.get(f"{EPMC}/search", params={"query": query, "format": "json", "resultType": "core", "pageSize": size})
     r.raise_for_status()
     return [hit(x) for x in r.json().get("resultList", {}).get("result", [])]
+
+
+def label(web: httpx.Client, generic: str) -> list[dict]:
+    """The newest openFDA label of the drug with a dosage section, as a hit whose text is that section; a
+    single-ingredient label before a combination; [] when openFDA has none."""
+    name = re.sub(r"[^\w\s-]", "", generic).strip()
+    r = web.get(FDA, params={"search": f'openfda.generic_name:"{name}" AND _exists_:dosage_and_administration',
+                             "limit": 10, "sort": "effective_time:desc"})
+    if r.status_code == 404:  # openFDA's answer when nothing matches
+        return []
+    r.raise_for_status()
+    results = r.json()["results"]
+
+    def combination(x: dict) -> bool:
+        return any(re.search(r",| and ", g, re.I) for g in x.get("openfda", {}).get("generic_name") or [])
+    x = next((x for x in results if not combination(x)), results[0])
+    brand = (x.get("openfda", {}).get("brand_name") or [name])[0]
+    return [{"id": f"label:{x['set_id']}", "set_id": x["set_id"], "pmid": None, "pmcid": None, "doi": None,
+             "title": f"{brand} ({name}) label: dosage and administration", "year": int(x["effective_time"][:4]) if x.get("effective_time") else None,
+             "types": ["Drug label"], "preprint": False, "retracted": False, "open_access": False,
+             "abstract": " ".join(x["dosage_and_administration"][0].split()), "source": "openfda"}]
 
 
 def full_text(web: httpx.Client, pmcid: str) -> str | None:
@@ -131,6 +155,8 @@ def merge(results: list[list[dict]], limit: int = MAX_SOURCES) -> list[dict]:
 
 
 def source_line(n: int, h: dict) -> str:
+    if h["source"] == "openfda":
+        return f"[{n}] {h['title']} ({h['year']}). DailyMed setid {h['set_id']}"
     ids = ", ".join(x for x in (f"PMID {h['pmid']}" if h["pmid"] else "", f"doi:{h['doi']}" if h["doi"] else "") if x)
     flags = "".join([" (preprint)" if h["preprint"] else "", " (retracted)" if h["retracted"] else ""])
     return f"[{n}] {h['title']} ({h['year']}){flags}. {ids}"
@@ -160,8 +186,10 @@ class Research:
     def plan(self, question: str) -> list[dict]:
         out = self._json(PLAN_PROMPT, question, "queries", PLAN_SCHEMA, 400)
         year = date.today().year
-        return [{**q, "query": query_string(q["terms"].strip(), q["kind"], year)}
-                for q in out.get("queries", []) if q.get("terms", "").strip()][:6]
+        queries = [{**q, "query": query_string(q["terms"].strip(), q["kind"], year)}
+                   for q in out.get("queries", []) if q.get("terms", "").strip()][:6]
+        drugs = list(dict.fromkeys(d.strip().lower() for d in out.get("drugs", []) if d.strip()))[:3]
+        return [{"terms": d, "kind": "label", "query": d} for d in drugs] + queries
 
     def read(self, question: str, h: dict) -> dict | None:
         """The source's note, on its open-access text when there is one, else the abstract; None without either.
@@ -173,7 +201,8 @@ class Research:
             except httpx.HTTPError as e:
                 failed = f"; full text failed: {type(e).__name__}"
         text = "\n\n".join(x for x in (h["abstract"], body) if x)[:READ_CHARS]
-        h["text"], h["read"] = text, ("full text" if body else "abstract" if text else "no text") + failed
+        kind = "label" if h["source"] == "openfda" else "abstract"
+        h["text"], h["read"] = text, ("full text" if body else kind if text else "no text") + failed
         if not text:
             return None
         note = self._json(READ_PROMPT, f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
@@ -191,7 +220,7 @@ class Research:
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
     def run(self, question: str) -> Iterator[dict]:
-        """Yields {"loading"} while the model loads, {"plan"}, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
+        """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
         {"answer": {text, sources, seconds}}."""
         t0 = time.monotonic()
         yield from self.wait_loaded()
@@ -203,9 +232,17 @@ class Research:
             yield from self.wait_loaded()
             queries = self.plan(question)
         yield {"plan": queries}
+        def fetch(q: dict) -> tuple[list[dict], str | None]:
+            try:
+                return (label if q["kind"] == "label" else search)(self.web, q["query"]), None
+            except httpx.HTTPError as e:
+                return [], f"{type(e).__name__}: {str(e)[:200]}"
         with ThreadPoolExecutor(max(1, len(queries))) as pool:
-            results = list(pool.map(lambda q: search(self.web, q["query"]), queries))
-        hits = merge(results)
+            fetched = list(pool.map(fetch, queries))
+        for q, (_, error) in zip(queries, fetched):
+            if error:
+                yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
+        hits = merge([h for h, _ in fetched])
         yield {"hits": [{k: v for k, v in h.items() if k != "abstract"} for h in hits]}
         notes, sources = [], []
         for h in hits:
@@ -230,5 +267,6 @@ class Research:
         log.info("research queries=%d hits=%d notes=%d out=%d s=%.1f", len(queries), len(hits), len(notes), len(text), seconds)
         yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else ""),
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
-                                                          "preprint", "retracted", "read")} for h in sources],
+                                                          "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
+                                      for h in sources],
                           "seconds": seconds}}
