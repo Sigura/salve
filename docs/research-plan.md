@@ -1,8 +1,11 @@
 # Research answers: plan
 
-Proposal for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on. Nothing of
-it exists yet; this file is the plan, and each step lands as its own commit with its numbers in
-`docs/doctor-model.md`.
+Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
+as its own commit with its numbers in `docs/doctor-model.md`.
+
+Status (2026-11-30): steps 1 and 2 merged (#2-#8); the code of steps 3-6 and the search ranking change is in #9
+(gate and reviewer off by default, rules files empty). Runs: the baseline row is running; the dev traces, the gate
+and reviewer replays, the first rules and every row with its comparison to the written expectation are still to do.
 
 ## Hosts
 
@@ -64,4 +67,5 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 6. `salve/AGENTS.md` (under 40 lines): how to run the eval and replays, how a rule gets in and out, what the gate
    checks, the standing rules.
 
-Open: which panel model reviews (Qwen3.8 per Prompt 4, if it is in `SALVE_PANEL`); whether PubMed eutils is allowed.
+Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
+Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.
