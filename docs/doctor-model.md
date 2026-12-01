@@ -496,3 +496,22 @@ Split by reference and outcome (180 runs):
 So the search ranking stays the first change to measure (`research-cited`, running), and quality has room the gate
 and reviewer rows can show. Judge speed for reference: about 30-40 s per prompt (sglang fp8, experts on CPU), 5 hours
 for the 875 calls of this row.
+
+## Research loop: the no-research control and when to stop (expected, written 2026-12-01 before the research-cited and gate results)
+
+The baseline leaves open whether the loop beats the doctor answering alone. Fact right without the reference found
+was 28/159 (0.18), but those answers also had off-topic sources in front of them, and the 38 that cite nothing had no
+fact right, so 0.18 is only a hint of the doctor's own level.
+
+Control row `research-none` (not built yet: needs a `run` mode where the doctor answers the question directly, no
+planner, search, reader or gate): 60 held-out questions x 3 seeds, scored on fact right only (reference found is 0
+and quality undefined, nothing is cited). Expected: fact right 0.15-0.25, about 20-40 s per question.
+
+Stop criterion, fixed now so the held-out results cannot shape it: once the research-cited row and the gate row are
+scored, the loop stays an opt-in (`/research`, the chat toggle) and is made a default nowhere unless
+- fact right is at least 0.35 and above `research-none` with the paired bootstrap interval excluding 0, and
+- of the cited sentences, the judge supports at least 0.6.
+
+If either fails, that is recorded here with the numbers; the reviewer and rules files are then measured only if
+their expected gain could close the gap (reviewer: quality +0.02 to +0.06), otherwise the next work is retrieval and
+the reader, or the loop is dropped.
