@@ -36,10 +36,12 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
 """
 import argparse
 import json
+import math
 import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -53,7 +55,8 @@ from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
 from salve.consilium import Member  # noqa: E402
-from salve.research import GATE_TURNS, RULES, Research, check, sentences  # noqa: E402
+from salve.research import (GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research, check, merge, query_string,  # noqa: E402
+                            search, sentences)
 
 RESULTS = HERE / "results" / "research"
 CITE_RE = re.compile(r"\[(\d+)\]")
@@ -371,6 +374,101 @@ def replay_gate(args) -> int:
     return 0
 
 
+YEAR_RANGE_RE = re.compile(r"\b(?:19|20)\d\d\s*[-–]\s*(?:19|20)\d\d\b")
+REVIEW_WORDS_RE = re.compile(r"\b(?:systematic|reviews?|meta-?analys[ie]s|guidelines?)\b", re.I)
+WORD_RE = re.compile(r"[a-z][a-z0-9-]{2,}")
+STOP = set("the and for with that this from are was were has have what which when does should can not".split())
+POOL, FETCH = 25, 100
+
+
+def words_of(text: str) -> set[str]:
+    return set(WORD_RE.findall(text.lower())) - STOP
+
+
+def rerank(question: str, terms: list[str], labels: list[dict], results: list[list[dict]]) -> list[dict]:
+    """The top POOL of each query merged once, ranked by the question's and the queries' words in title (twice) and
+    abstract, each word weighted by its rarity in the pool; labels first, as merge puts them."""
+    pool = merge([r[:POOL] for r in results], limit=10**6)
+    want = words_of(question + " " + " ".join(terms))
+    docs = [(words_of(h["title"]), words_of(h["abstract"])) for h in pool]
+    df = {w: sum(w in t or w in a for t, a in docs) for w in want}
+    idf = {w: math.log((len(docs) + 1) / (df[w] + 0.5)) for w in want}
+    score = [sum(idf[w] * (2 if w in t else 1) for w in want if w in t or w in a) for t, a in docs]
+    ranked = [h for _, h in sorted(zip(score, pool), key=lambda x: -x[0])]
+    return (labels + ranked)[:MAX_SOURCES]
+
+
+def retrieval(args) -> int:
+    """Replays the search on a label's stored planner queries (dev only, Europe PMC, no model): the reference
+    paper in the kept sources per variant of the pool and the cut."""
+    by_id = {it["id"]: it for it in items("dev")}
+    traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
+    traces = [t for t in traces if t["id"] in by_id and by_id[t["id"]]["reference"]["source"] != "openfda"
+              and any("plan" in e for e in t["events"])]
+    year = date.today().year
+
+    def variant(q: dict, name: str) -> dict:
+        terms = q["terms"]
+        if name == "no-year" and q["kind"] == "recent":
+            terms = " ".join(YEAR_RANGE_RE.sub(" ", terms).split()) or terms
+        if name == "review-words" and q["kind"] == "review":
+            terms = " ".join(REVIEW_WORDS_RE.sub(" ", terms).split()) or terms
+        cited = q.get("sort") == "CITED desc"
+        return {**q, "query": query_string(f"TITLE_ABS:({terms})" if cited else terms, q["kind"], year)}
+
+    names = ["loop", "no-year", "review-words"]
+    plans = {(t["id"], t["seed"]): [q for q in next(e["plan"] for e in t["events"] if "plan" in e) if q["kind"] != "label"]
+             for t in traces}
+    path = RESULTS / args.label / "retrieval.jsonl"
+    cache = {(r["query"], r["sort"]): r["hits"] for r in read_jsonl(path, repair=True)}
+    want = {(variant(q, n)["query"], q.get("sort")) for qs in plans.values() for q in qs for n in names}
+    todo = sorted(k for k in want if k not in cache)
+    print(f"{len(want)} queries, {len(todo)} to fetch", flush=True)
+    web = httpx.Client(timeout=90)
+
+    def fetch(key: tuple[str, str | None]) -> tuple[tuple, list[dict]]:
+        for attempt in range(3):
+            try:
+                hits = search(web, key[0], size=FETCH, sort=key[1])
+                return key, [{**h, "abstract": h["abstract"] if i < POOL else h["abstract"][:1]} for i, h in enumerate(hits)]
+            except httpx.HTTPError:
+                if attempt == 2:
+                    raise
+                time.sleep(10 * (attempt + 1))
+    with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
+        for n, (key, hits) in enumerate(pool.map(fetch, todo), 1):
+            cache[key] = hits
+            append_jsonl(f, {"query": key[0], "sort": key[1], "hits": hits})
+            if n % 50 == 0:
+                print(f"fetched {n}/{len(todo)}", flush=True)
+
+    found: dict[str, dict[str, int]] = {}
+    for t in traces:
+        pmid, question = by_id[t["id"]]["reference"]["pmid"], by_id[t["id"]]["question"]
+        stored = next(e["hits"] for e in t["events"] if "hits" in e)
+        labels = [{**h, "abstract": h["title"]} for h in stored if h.get("source") == "openfda"]
+        qs = plans[(t["id"], t["seed"])]
+        def results(name: str, k: int = PER_QUERY) -> list[list[dict]]:
+            return [cache[(variant(q, name)["query"], q.get("sort"))][:k] for q in qs]
+        kept = {"loop (5 per query, 8 kept)": (labels + merge(results("loop")))[:MAX_SOURCES],
+                "no year ranges in the recent query": (labels + merge(results("no-year")))[:MAX_SOURCES],
+                "review query without review words": (labels + merge(results("review-words")))[:MAX_SOURCES],
+                "rerank top 25 per query, 8 kept": rerank(question, [q["terms"] for q in qs], labels, results("loop", POOL))}
+        anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, POOL, FETCH)}
+        for name, hits in {**anywhere, **kept}.items():
+            per_q = found.setdefault(name, {})
+            per_q[t["id"]] = per_q.get(t["id"], 0) + any(h.get("pmid") == pmid for h in hits)
+    base = found["loop (5 per query, 8 kept)"]
+    print(f"\n{args.label}: {len(traces)} runs on {len(base)} dev paper questions\n")
+    print("| search | runs with the reference | questions | gained | lost |\n|---|---|---|---|---|")
+    for name, per_q in found.items():
+        gained = sorted(q for q in per_q if per_q[q] > base[q])
+        lost = sorted(q for q in per_q if per_q[q] < base[q])
+        print(f"| {name} | {sum(per_q.values())}/{len(traces)} | {sum(v > 0 for v in per_q.values())}/{len(per_q)} | "
+              f"{len(gained)} {' '.join(gained)} | {len(lost)} {' '.join(lost)} |")
+    return 0
+
+
 def per_question(recs: list[dict], key: str) -> dict[str, float]:
     by: dict[str, list[float]] = {}
     for r in recs:
@@ -420,7 +518,7 @@ def report(args) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate"])
+    ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -450,7 +548,7 @@ def main() -> int:
     if args.command == "replay" and not (args.role and args.source):
         ap.error("replay needs --role and --source")
     return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
-            "gate": replay_gate}[args.command](args)
+            "gate": replay_gate, "retrieval": retrieval}[args.command](args)
 
 
 if __name__ == "__main__":

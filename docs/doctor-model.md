@@ -516,3 +516,22 @@ scored, the loop stays an opt-in (`/research`, the chat toggle) and is made a de
 If either fails, that is recorded here with the numbers; the reviewer and rules files are then measured only if
 their expected gain could close the gap (reviewer: quality +0.02 to +0.06), otherwise the next work is retrieval and
 the reader, or the loop is dropped.
+
+## Research loop: search pool and cut, dev replay (expected, written 2026-12-01 before the replay)
+
+On `research-dev` (citation-sorted search and the gate) the reference paper is in none of the 8 kept sources on
+64/90 runs (24/30 questions). Replay on the stored planner queries of all 90 dev runs, Europe PMC only, no model and
+no judge (`research_eval.py retrieval --label research-dev`): each paper query is fetched once with 100 hits in its own
+sort, and smaller pages are its top k. Labels are left as the loop has them. Variants, each against the loop as it is
+(5 hits per query, round-robin merge, 8 kept):
+1. pool: the reference anywhere in the top 5, 25 or 100 of any query (the ceiling for any cut);
+2. rerank: the top 25 per query merged, then ranked by how many of the question's and the queries' words the title
+   (counted twice) and abstract hold, weighted by rarity in the pool; 8 kept;
+3. the recent query without year ranges the planner put in its terms (18 of the 90 runs);
+4. the review query without the words its publication-type filter already covers (review, systematic, meta-analysis,
+   guideline; all 90 runs have them).
+
+Expected: the reference in the top 5 of some query on about the loop's share (26/90 runs), in the top 25 on 40-50%
+and in the top 100 on 50-65%; the rerank keeps it on 35-45% of runs (+10 to +20 runs); 3 within ±2 runs; 4 within
+±5 runs. A variant goes into the loop only if it gains on at least 3 dev questions and loses none; then it is a
+held-out row against `research-cited`.
