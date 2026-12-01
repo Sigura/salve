@@ -562,3 +562,15 @@ Result (2026-12-01, 278 distinct queries, 81 runs on the 27 dev paper questions;
 Follow-up on the same cache (expected, written before computing): (a) the citation-sorted twins first in the round
 robin, after the labels: kept on 28-34 runs, no question lost; (b) 12 kept instead of 8 (reader cost +50%): 28-34
 runs. Rule as above: into the loop only with a gain on at least 3 dev questions and none lost.
+
+| cut | runs with the reference kept | questions | gained | lost |
+|---|---|---|---|---|
+| loop (8 kept, round robin in plan order) | 21/81 | 7/27 | | |
+| (a) citation-sorted twins first, 8 kept | 27/81 | 9/27 | 2 (rs-dx-09, rs-rk-02) | 0 |
+| (b) 12 kept | 30/81 | 10/27 | 3 (rs-dx-09, rs-rk-02, rs-tx-04) | 0 |
+
+(a) gains 6 runs, just under the expected 28-34, and 2 questions, under the bar of 3: out. (b) gains 9 runs (within
+28-34) on 3 questions and loses none: it passes the dev bar, at 4 more reader calls per question (about +50% reading
+time). Its next step is a held-out row against `research-cited` with only the cut changed; not run yet. Even then the
+reference is kept on at most 36/81 dev runs (the top-5 pool) unless the planner's queries change: 39/81 runs have it
+in no query's top 100, so the planner owns the larger share of what is left.

@@ -453,7 +453,11 @@ def retrieval(args) -> int:
         kept = {"loop (5 per query, 8 kept)": (labels + merge(results("loop")))[:MAX_SOURCES],
                 "no year ranges in the recent query": (labels + merge(results("no-year")))[:MAX_SOURCES],
                 "review query without review words": (labels + merge(results("review-words")))[:MAX_SOURCES],
-                "rerank top 25 per query, 8 kept": rerank(question, [q["terms"] for q in qs], labels, results("loop", POOL))}
+                "rerank top 25 per query, 8 kept": rerank(question, [q["terms"] for q in qs], labels, results("loop", POOL)),
+                "citation-sorted twins first, 8 kept": (labels + merge(
+                    [r for q, r in zip(qs, results("loop")) if q.get("sort")] +
+                    [r for q, r in zip(qs, results("loop")) if not q.get("sort")]))[:MAX_SOURCES],
+                "12 kept": (labels + merge(results("loop"), limit=12))[:12]}
         anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, POOL, FETCH)}
         for name, hits in {**anywhere, **kept}.items():
             per_q = found.setdefault(name, {})
