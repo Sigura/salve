@@ -58,7 +58,7 @@ run() {
 }
 
 run_traces() {
-    curl -sS -m 30 -o /dev/null "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=aspirin&format=json&pageSize=1" \
+    curl -sS -m 60 -o /dev/null "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=aspirin&format=json&pageSize=1" \
         || { echo "Europe PMC unreachable from this container" >&2; return 1; }
 
     local log=work/serve-$LABEL.log
