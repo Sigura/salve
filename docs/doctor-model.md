@@ -494,5 +494,5 @@ Split by reference and outcome (180 runs):
 - Seconds: 120 per question, below the smoke run's 3 minutes.
 
 So the search ranking stays the first change to measure (`research-cited`, running), and quality has room the gate
-and reviewer rows can show. Judge speed for reference: about 30-40 s per prompt (sglang fp8, experts on CPU), 7 hours
+and reviewer rows can show. Judge speed for reference: about 30-40 s per prompt (sglang fp8, experts on CPU), 5 hours
 for the 875 calls of this row.
