@@ -26,7 +26,7 @@ gate    replays the gate (salve.research.check) over a label's stored answers, w
 
 Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
 
-usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate] [--rules DIR]
+usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate] [--rules DIR] [--no-research]
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
        eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
        eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR]
@@ -88,16 +88,24 @@ def run(args) -> int:
         return p.exists() and json.loads(p.read_text())["error"] is None
     todo = [(seed, it) for seed in range(args.seeds) for it in items(args.split, args.ids) if not done(seed, it["id"])]
     print(f"{len(todo)} runs to do for {args.label}")
+    sampling = settings.sampling
     for n, (seed, it) in enumerate(todo, 1):
-        research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
-                            wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                            reviewer=reviewer(args))
         t0 = time.monotonic()
         events, error = [], None
         try:
-            for ev in research.run(it["question"], trace=True):
-                if "loading" not in ev:
-                    events.append(ev)
+            if args.no_research:
+                settings.sampling = {**sampling, "seed": seed}
+                conversation = f"{args.label}/{seed}/{it['id']}"
+                d = pipe.consult(conversation, it["question"], mode="off")
+                pipe.forget(conversation)
+                events.append({"answer": {"text": d["answer"], "sources": [], "seconds": d["seconds"], "issues": d["issues"]}})
+            else:
+                research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
+                                    wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
+                                    reviewer=reviewer(args))
+                for ev in research.run(it["question"], trace=True):
+                    if "loading" not in ev:
+                        events.append(ev)
         except (httpx.HTTPError, RuntimeError) as e:
             error = f"{type(e).__name__}: {str(e)[:300]}"
         rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
@@ -425,6 +433,9 @@ def main() -> int:
     ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
     ap.add_argument("--base", help="report: the label to compare with, paired per question")
     ap.add_argument("--gate", action="store_true", help="run, replay: the loop with its gate (salve.research.check)")
+    ap.add_argument("--no-research", action="store_true",
+                    help="run: the control row, the doctor's plain chat answer (Pipeline.consult, ladder off) without "
+                         "search or sources; only fact right is meaningful")
     ap.add_argument("--rules", type=Path, default=RULES, help="run, replay: the rules folder (default salve/rules)")
     ap.add_argument("--role", choices=["reader", "writer"], help="replay: the role to run again")
     ap.add_argument("--reviewer-url", help="run, replay, review: the reviewer model's server (another model than --url)")

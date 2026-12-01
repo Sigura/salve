@@ -503,8 +503,9 @@ The baseline leaves open whether the loop beats the doctor answering alone. Fact
 was 28/159 (0.18), but those answers also had off-topic sources in front of them, and the 38 that cite nothing had no
 fact right, so 0.18 is only a hint of the doctor's own level.
 
-Control row `research-none` (not built yet: needs a `run` mode where the doctor answers the question directly, no
-planner, search, reader or gate): 60 held-out questions x 3 seeds, scored on fact right only (reference found is 0
+Control row `research-none` (`run --no-research`, `NO_RESEARCH=1`: the doctor's plain chat answer, the bot's system
+prompt and sampling with the seed, the diagnosis ladder off; no planner, search, reader or gate): 60 held-out questions
+x 3 seeds, scored on fact right only (reference found is 0
 and quality undefined, nothing is cited). Expected: fact right 0.15-0.25, about 20-40 s per question.
 
 Stop criterion, fixed now so the held-out results cannot shape it: once the research-cited row and the gate row are

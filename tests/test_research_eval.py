@@ -37,7 +37,7 @@ def setup(monkeypatch, tmp_path):
 
 def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
-                judge_model=None, workers=2, base=None, ids=None, gate=False,
+                judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None)
     return Namespace(**{**base, **kw})
@@ -65,6 +65,18 @@ def test_run_score_report(monkeypatch, tmp_path, capsys):
     assert "| base | heldout | 0.500 (0.500, 0.500) | 1.000 (1.000, 1.000) | 1.000 (1.000, 1.000) | 2/2 |" in out
     assert "quality: base - base = +0.000 over 2 questions" in out
 
+
+def test_no_research_run_answers_without_search_and_scores_fact_only(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(research_eval, "Research", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("searched")))
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, no_research=True)) == 0
+        chats = [b for b in fake.requests if b.get("stream")]
+        assert len(chats) == 4 and {b.get("seed") for b in chats} == {0, 1}
+        assert all(b["messages"][-1]["content"] in {it["question"] for it in ITEMS} for b in chats)
+        assert research_eval.score(args(judge_url=fake.url)) == 0
+    scores = [json.loads(l) for l in (tmp_path / "base" / "scores.jsonl").read_text().splitlines()]
+    assert len(scores) == 4 and all(s["fact_right"] and not s["reference_found"] for s in scores)
 
 def test_cited_sentences_map_citations_to_source_texts():
     trace = {"events": [{"note": {"source": "a", "text": "A text"}}, {"note": {"source": "b", "text": "B text"}},

@@ -7,7 +7,8 @@
 # Env: LABEL (research-base), SPLIT (heldout), SEEDS (3), MODEL (GGUF), SERVE_DEV (CUDA1), PORT (8097),
 #      JUDGE_ID (provider server ID, deepseek-v4.1-flash), BASE (a label to compare with in the report),
 #      JUDGE=later: run the traces only, without the judge; score and report afterwards with JUDGE=only,
-#      GATE=1 (the loop with its gate), REVIEWER_ID (a provider server ID: that model reviews the answers).
+#      GATE=1 (the loop with its gate), REVIEWER_ID (a provider server ID: that model reviews the answers),
+#      NO_RESEARCH=1 (the control row: the doctor's plain chat answer, no search).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -75,7 +76,8 @@ run_traces() {
 
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
-        $([[ ${GATE:-0} == 1 ]] && echo --gate) "${reviewer[@]}" || return 1
+        $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
+        "${reviewer[@]}" || return 1
 }
 
 if run; then echo "== done"; else echo "== failed (rc $?)"; fi
