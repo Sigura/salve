@@ -466,3 +466,33 @@ size as the writer, on the same notes, sees overclaims the gate cannot, but flag
 reviewer whose balanced accuracy is higher on dev goes into the end-to-end rows. Rows (held out, paired against the
 same loop without it): quality +0.02 to +0.06, fact right within ±0.03, seconds +20 to +40% (one review call, a flag
 judgement and a rewrite in a minority of answers). If the replay's balanced accuracy is under 0.55, no row is run.
+
+## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
+
+Traces 2026-11-30/12-01 on GPU 3 (main's loop: default Europe PMC ranking, no gate, no reviewer); judge
+deepseek-v4.1-flash (sglang fp8, llm_coder's `judge` service).
+
+| label | split | reference found | fact right | quality | solved in all seeds | seconds |
+|---|---|---|---|---|---|---|
+| research-base | heldout | 0.117 (0.117, 0.117, 0.117) | 0.261 (0.250, 0.267, 0.267) | 0.434 (0.412, 0.454, 0.435) | 12/60 | 120 |
+
+Split by reference and outcome (180 runs):
+
+| | runs | reference found | fact right |
+|---|---|---|---|
+| openFDA label (7 questions) | 21 | 21 | 19 |
+| paper (53 questions) | 159 | 0 | 28 |
+
+- Reference found: 0.117, every hit a label, 0/159 for papers. The first expectation (0.2-0.35) was wrong; the
+  revision from the dev retrieval check (about 0.1, papers near 0) holds.
+- Fact right: 0.261, below the expected 0.3-0.45. With the reference found it is 19/21; without it 28/159 (0.18),
+  from the model's own knowledge or another source.
+- Quality: 0.434, well below the expected 0.6-0.8. 38 answers cite nothing and score 0 by definition (none of them
+  has the fact right); over the 411 cited sentences of the rest, the judge supports 220 (0.535). The expectation's
+  premise ("what is cited is mostly supported") is wrong: half the cited sentences overclaim or cite the wrong
+  source, which is what the gate and the reviewer are for.
+- Seconds: 120 per question, below the smoke run's 3 minutes.
+
+So the search ranking stays the first change to measure (`research-cited`, running), and quality has room the gate
+and reviewer rows can show. Judge speed for reference: about 30-40 s per prompt (sglang fp8, experts on CPU), 7 hours
+for the 875 calls of this row.
