@@ -574,3 +574,41 @@ runs. Rule as above: into the loop only with a gain on at least 3 dev questions 
 time). Its next step is a held-out row against `research-cited` with only the cut changed; not run yet. Even then the
 reference is kept on at most 36/81 dev runs (the top-5 pool) unless the planner's queries change: 39/81 runs have it
 in no query's top 100, so the planner owns the larger share of what is left.
+
+## Research loop: dev traces result (`research-dev`, dev, 3 seeds, scored 2026-12-02)
+
+The loop of this branch (citation-sorted search, the gate on), 30 dev questions x 3 seeds on GPU 3; judge
+deepseek-v4.1-flash. Dev numbers, not comparable with the held-out rows.
+
+| label | split | reference found | fact right | quality | solved in all seeds | seconds |
+|---|---|---|---|---|---|---|
+| research-dev | dev | 0.289 (0.333, 0.300, 0.233) | 0.467 (0.500, 0.533, 0.367) | 0.587 (0.640, 0.597, 0.524) | 9/30 | 146 |
+
+Against the expectation:
+- Reference found 0.289, near the expected 0.33 (the retrieval check's 10/30 was seed 0 only; seed 0 here is 0.333).
+- Fact right 0.467, above the expected 0.25-0.4. With the reference found 22/26, without it 20/64.
+- The gate fails at turn 0 in 11/90 answers (0.12), below the expected 20-40%; all 28 failures are numbers, as
+  expected. After the rewrites a sentence is stripped in 3/90 answers (under the expected 10%).
+- 146 s per question, below the expected 3.5 minutes.
+- Quality 0.587: 15 answers cite nothing; of the 293 cited sentences the judge supports 208 (0.71).
+
+Failure counts (`research_eval.py failures --label research-dev`, `work/failures-research-dev.txt`; reader notes not
+judged yet, that part needs the judge from a `--llm` service):
+
+| role | runs | distinct dev questions | candidate for a rule (>= 3 questions) |
+|---|---|---|---|
+| planner: reference in no kept source | 64 | 24 | yes |
+| reader (unjudged part) | 0 | 0 | no |
+| writer: reference note has the fact, answer does not | 4 | 2 | no |
+| writer: a cited sentence the judge does not support | 50 | 25 | yes, but the pattern is not known yet |
+| gate turn 0 | 28 sentences in 11 answers | 4 | yes |
+| gate stripped | 7 sentences in 3 answers | 2 | no |
+
+- Gate turn 0: every failure is a percentage not in the cited text. Two kinds: the writer converts a ratio into a
+  percentage (rs-dx-05: hazard ratio 1.64 written as "64%"), and percentages that are in no note (rs-dx-03: 25%,
+  12%, 7.5%, 10%, the same in all 3 seeds). A writer rule ("give numbers exactly as the note has them; do not turn
+  ratios into percentages") is the candidate; its replay is a `replay --role writer` on these traces, both arms.
+- Writer unsupported: 25 questions, so it qualifies, but the scores keep no per-sentence reason. Writing a rule needs
+  the judge's reason per unsupported sentence first (a judged pass over the 85 sentences).
+- Planner: 24 questions; the search replay above says 39/81 paper runs have the reference in no query's top 100. A
+  planner rule is a `run --rules` on dev, with the doctor on a card.
