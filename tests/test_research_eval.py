@@ -169,3 +169,19 @@ def test_review_replay_scores_flags_against_the_judge(monkeypatch, tmp_path, cap
     assert "balanced accuracy" not in out
     flags = json.loads((tmp_path / "base" / "review-medgemma.jsonl").read_text().splitlines()[0])["flags"]
     assert flags == [{"n": 1, "problem": "overstated -> soften", "sentence": "Lactic acidosis on metformin is rare [1]."}]
+
+
+def test_rerank_keeps_labels_first_then_the_paper_on_the_question_words():
+    def paper(i, title, abstract):
+        return {"id": i, "pmid": i, "doi": None, "title": title, "abstract": abstract, "open_access": False}
+    off = [paper(str(n), f"Global burden of disease {n}", "Mortality across countries.") for n in range(10)]
+    on = paper("99", "Metformin and lactic acidosis in kidney disease", "Lactic acidosis on metformin was rare.")
+    label = {"id": "label:x", "pmid": None, "doi": None, "title": "apixaban label", "abstract": "a", "open_access": False}
+    kept = research_eval.rerank("Is metformin lactic acidosis a worry with kidney disease?", ["metformin lactic acidosis"],
+                                [label], [off, off[:3] + [on]])
+    assert kept[0] is label and kept[1]["id"] == "99" and len(kept) == research_eval.MAX_SOURCES
+
+
+def test_retrieval_variants_strip_year_ranges_and_review_words():
+    assert research_eval.YEAR_RANGE_RE.sub(" ", "PSA screening 2019-2024").split() == ["PSA", "screening"]
+    assert research_eval.REVIEW_WORDS_RE.sub(" ", "PSA screening systematic review meta-analysis").split() == ["PSA", "screening"]

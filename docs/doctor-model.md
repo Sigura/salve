@@ -535,3 +535,30 @@ Expected: the reference in the top 5 of some query on about the loop's share (26
 and in the top 100 on 50-65%; the rerank keeps it on 35-45% of runs (+10 to +20 runs); 3 within ±2 runs; 4 within
 ±5 runs. A variant goes into the loop only if it gains on at least 3 dev questions and loses none; then it is a
 held-out row against `research-cited`.
+
+Result (2026-12-01, 278 distinct queries, 81 runs on the 27 dev paper questions; `work/retrieval-research-dev.txt`):
+
+| search | runs with the reference kept | questions | gained | lost |
+|---|---|---|---|---|
+| loop (5 per query, 8 kept) | 21/81 | 7/27 | | |
+| pool: in the top 5 of any query | 36/81 | 12/27 | 5 | 0 |
+| pool: in the top 25 of any query | 36/81 | 12/27 | 5 | 0 |
+| pool: in the top 100 of any query | 42/81 | 14/27 | 7 | 0 |
+| no year ranges in the recent query | 21/81 | 7/27 | 0 | 0 |
+| review query without review words | 21/81 | 7/27 | 2 | 2 |
+| rerank top 25 per query by words, 8 kept | 3/81 | 1/27 | 0 | 6 |
+
+- Where the reference is found at all it is at rank 0-3 of a query (21 runs at rank 0, 12 at 1, 3 at 3, 6 at 25-99),
+  42 of 48 times in a citation-sorted twin (36 the main one). So pages of 25 add nothing, and 100 add 6 runs at ranks
+  no cut would keep. The expectation (top 25 on 40-50%, top 100 on 50-65%) was too high; the top 5 share (36/81, 0.44)
+  is above the expected 26/90 because the loop throws half of it away.
+- The rerank by question words loses the reference on 6 questions and gains none: it ranks wordy on-topic papers over
+  the highly cited review or trial the citation sort put first. Out.
+- Year ranges and review words: no effect (0/0, 2/2). Out.
+- The loss is the cut: the reference is in a query's top 5 on 36 runs and kept on 21. Round robin takes rank 0 of
+  every query first (up to 3 labels and 7 paper queries, more than 8 slots), so the reference at rank 1-3 of the
+  main twin is never reached.
+
+Follow-up on the same cache (expected, written before computing): (a) the citation-sorted twins first in the round
+robin, after the labels: kept on 28-34 runs, no question lost; (b) 12 kept instead of 8 (reader cost +50%): 28-34
+runs. Rule as above: into the loop only with a gain on at least 3 dev questions and none lost.
