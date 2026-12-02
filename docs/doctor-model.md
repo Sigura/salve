@@ -778,3 +778,19 @@ of the baseline's not-found runs was not the doctor's own level; the loop's writ
 Stop criterion, fact-right part (final once `research-cited` is fully scored): the loop is not above
 `research-none`; on the partial scores it is 0.08 below. So far the loop stays opt-in. The dev row
 `research-none-dev` decides whether the draft-first writer replay runs (its expectation above).
+
+## Research loop: planner rule, dev row, reference found (`research-dev-planner`, traces done 2026-12-02 19:28)
+
+Deterministic part, from the traces (no judge yet), 90 runs each, 0 errors:
+
+| label | reference found | runs without the reference kept | questions never found (all seeds) | seconds |
+|---|---|---|---|---|
+| research-dev | 0.289 | 64 | 19 | 146 |
+| research-dev-retry | 0.322 | 61 | 20 | 240 |
+| research-dev-planner | 0.400 | 54 | 18 | 139 |
+
+Against the expectation: found +0.078 over `research-dev-retry` (expected +0.05 to +0.12); the targeted failure from
+61 to 54 runs (expected 35-45); by question, found in more seeds on 5, fewer on 2. The rule bar (the failure at least
+halves, no dev question worse) is not met on this count, as expected; the rule stays a candidate until fact right
+is scored (`research-dev-planner-facts`), then it is decided. The retry row's 240 s against 146 s is not in its
+expected +0-15%; not yet looked into.
