@@ -138,8 +138,10 @@ def get(web: httpx.Client, url: str, params: dict | None = None) -> httpx.Respon
             r = web.get(url, params=params)
             if r.status_code < 500:
                 return r
-        except httpx.TransportError:
-            pass
+            reason = f"HTTP {r.status_code}"
+        except httpx.TransportError as e:
+            reason = type(e).__name__
+        log.warning("retry %d/%d %s: %s", attempt + 1, TRIES - 1, httpx.URL(url).host, reason)
         time.sleep(RETRY_WAIT * (attempt + 1))
     return web.get(url, params=params)
 
@@ -477,7 +479,8 @@ class Research:
 
     def run(self, question: str, trace: bool = False) -> Iterator[dict]:
         """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
-        {"answer": {text, sources, seconds}}. With `trace`, each note carries the text it was read on (eval only)."""
+        {"answer": {text, sources, seconds, stages}}; stages are the seconds of plan, search, read, write and check
+        (reviewer and gate). With `trace`, each note carries the text it was read on (eval only)."""
         t0 = time.monotonic()
         yield from self.wait_loaded()
         try:
@@ -487,6 +490,7 @@ class Research:
                 raise
             yield from self.wait_loaded()
             queries = self.plan(question)
+        stages = {"plan": round(time.monotonic() - t0, 2)}
         yield {"plan": queries}
         def fetch(q: dict) -> tuple[list[dict], str | None]:
             try:
@@ -497,20 +501,23 @@ class Research:
                 return [], f"{type(e).__name__}: {str(e)[:200]}"
         with ThreadPoolExecutor(max(1, min(SEARCH_WORKERS, len(queries)))) as pool:
             fetched = list(pool.map(fetch, queries))
+        stages["search"] = round(time.monotonic() - t0 - stages["plan"], 2)
         for q, (_, error) in zip(queries, fetched):
             if error:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
         hits = merge([h for h, _ in fetched], limit=self.keep)
         yield {"hits": [{k: v for k, v in h.items() if k != "abstract"} for h in hits]}
-        yield from self.answer(question, hits, t0, trace)
+        yield from self.answer(question, hits, t0, trace, stages=stages)
 
     def answer(self, question: str, hits: list[dict], t0: float, trace: bool = False,
-               stored: dict[str, dict] | None = None) -> Iterator[dict]:
+               stored: dict[str, dict] | None = None, stages: dict[str, float] | None = None) -> Iterator[dict]:
         """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
         "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
         self.drafted = self.draft(question) if self.draft else None
         if self.drafted is not None:
             yield {"draft": self.drafted}
+        stages = dict(stages or {})
+        lap = time.monotonic()
         notes, sources = [], []
         for h in hits:
             if h["retracted"]:
@@ -532,12 +539,18 @@ class Research:
             if note.get("relevant") and note.get("fact", "").strip():
                 notes.append({**note, "preprint": h["preprint"]})
                 sources.append(h)
+        stages["read"] = round(time.monotonic() - lap, 2)
         if notes:
+            lap = time.monotonic()
             text = self.write(question, notes)
+            stages["write"] = round(time.monotonic() - lap, 2)
+            lap = time.monotonic()
             if self.reviewer:
                 text = yield from self.reviewed(question, notes, text)
             if self.gate:
                 text, sources = yield from self.checked(question, notes, sources, text)
+            if self.reviewer or self.gate:
+                stages["check"] = round(time.monotonic() - lap, 2)
         else:
             text = self.drafted or "The sources found do not answer this question."
         listing = "\n".join(source_line(i, h) for i, h in enumerate(sources, 1))
@@ -548,4 +561,4 @@ class Research:
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
                                                           "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
                                       for h in sources],
-                          "seconds": seconds}}
+                          "seconds": seconds, "stages": stages}}

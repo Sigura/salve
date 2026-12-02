@@ -137,6 +137,7 @@ def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):
     assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
     assert "PMID 31618624, doi:10.1016/j.diabres.2019.107879" in answer["text"]
     assert len(answer["sources"]) == 4
+    assert list(answer["stages"]) == ["plan", "search", "read", "write"]
     assert seen and not any(w in u.lower() for u in seen for w in ("father", "takes"))
 
 
@@ -331,7 +332,7 @@ def test_an_ok_review_costs_no_rewrite():
     assert calls.count("write") == 1 and "flags" not in calls
 
 
-def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_client_error(monkeypatch):
+def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_client_error(monkeypatch, caplog):
     monkeypatch.setattr(research, "RETRY_WAIT", 0)
     answers = iter([503, "drop", 200])
     def handler(request):
@@ -340,6 +341,8 @@ def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_
             raise httpx.RemoteProtocolError("Server disconnected", request=request)
         return httpx.Response(a)
     assert research.get(httpx.Client(transport=httpx.MockTransport(handler)), "https://www.ebi.ac.uk/x").status_code == 200
+    assert [r.getMessage() for r in caplog.records] == [
+        "retry 1/2 www.ebi.ac.uk: HTTP 503", "retry 2/2 www.ebi.ac.uk: RemoteProtocolError"]
     calls = []
     web = httpx.Client(transport=httpx.MockTransport(lambda req: calls.append(1) or httpx.Response(404)))
     assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 404 and len(calls) == 1

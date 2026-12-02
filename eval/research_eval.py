@@ -122,7 +122,9 @@ def run(args) -> int:
         rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, seed, it["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
-        print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{' ' + error if error else ''}", flush=True)
+        stages = next((e["answer"].get("stages") for e in events if "answer" in e), None)
+        stages = " (" + " ".join(f"{k} {v:.0f}" for k, v in stages.items()) + ")" if stages else ""
+        print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{stages}{' ' + error if error else ''}", flush=True)
     return 0
 
 
