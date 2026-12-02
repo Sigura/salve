@@ -5,9 +5,11 @@
 #       ARMS="research-dev-write research-dev-draft:research-none-dev" scripts/research_replay.sh
 # Env: SOURCE (the label replayed), ARMS (space-separated LABEL or LABEL:DRAFT_FROM, a --no-research label whose
 #      answers are the drafts), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
-#      PORT (8097), JUDGE_ID (deepseek-v4.1-flash), JUDGE=later (replays only; score later with JUDGE=only),
+#      PORT (8097), SERVE_RESTARTS (3, as in research_eval.sh), JUDGE_ID (deepseek-v4.1-flash),
+#      JUDGE=later (replays only; score later with JUDGE=only),
 #      FACT_ONLY=1 (score and report fact right only: one judge call per answer).
 set -euo pipefail
+export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
 
 SOURCE=${SOURCE:?SOURCE: the label to replay}
@@ -28,7 +30,8 @@ server_var() { # <id> <URL|KEY> -> value of LLM_SERVER_<ID>_<what>
 replays() {
     local log=work/serve-replay-$SOURCE.log
     echo "== serve $MODEL on ${SERVE_DEV:-CUDA1} :$PORT -> $log"
-    scripts/serve.sh "$MODEL" "$PORT" > "$log" 2>&1 &
+    echo "--- $(date -Is) serve $MODEL on ${SERVE_DEV:-CUDA1}" >> "$log"
+    scripts/serve.sh "$MODEL" "$PORT" >> "$log" 2>&1 &
     local spid=$!
     trap 'kill $spid 2>/dev/null; wait $spid 2>/dev/null || true; trap - RETURN' RETURN
     for _ in $(seq 1 120); do

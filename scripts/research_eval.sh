@@ -5,12 +5,14 @@
 #   devbox serve research-eval --llm local -- scripts/research_eval.sh
 # Stop it afterwards with: devbox serve stop research-eval
 # Env: LABEL (research-base), SPLIT (heldout), SEEDS (3), MODEL (GGUF), SERVE_DEV (CUDA1), PORT (8097),
+#      SERVE_RESTARTS (3: restarts of a llama-server that exits mid-run; the run redoes the question it lost),
 #      JUDGE_ID (provider server ID, deepseek-v4.1-flash), BASE (a label to compare with in the report),
 #      JUDGE=later: run the traces only, without the judge; score and report afterwards with JUDGE=only,
 #      GATE=1 (the loop with its gate), REVIEWER_ID (a provider server ID: that model reviews the answers),
 #      NO_RESEARCH=1 (the control row: the doctor's plain chat answer, no search), RULES (a rules folder instead of
 #      salve/rules, e.g. a candidate under salve/rules-candidates), KEEP (merged hits kept for the reader, 8).
 set -euo pipefail
+export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
 
 LABEL=${LABEL:-research-base}
