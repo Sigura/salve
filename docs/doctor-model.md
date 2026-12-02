@@ -712,3 +712,11 @@ Expected, from the dev replay (21 -> 30 of 81 paper runs, +3 questions, none los
 
 Admitted into the loop (default 12) if reference found gains at least 0.03 with the paired interval excluding 0 and
 fact right does not drop; otherwise the default stays 8 and the result is recorded here.
+
+## Research loop: gate row decision (2026-12-02)
+
+Skipped, by the owner's decision on the replay numbers above: catch share 0.04 makes the row's expected quality gain
+(+0.03 to +0.08) unlikely, and the row costs about 6 GPU hours. The gate stays opt-in (`GATE=1`, `Research(gate=True)`)
+for what it does catch: unlabelled preprints and `[n]` that point at no source. The stop criterion is read on
+`research-cited` (and `research-keep12`, if admitted) against `research-none`. Unsupported sentences that overclaim in
+words are left to the reviewer (step 5), the only part of the loop that reads meaning.
