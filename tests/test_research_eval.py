@@ -39,7 +39,8 @@ def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
-                reviewer_key_file=None, keep=research_eval.MAX_SOURCES)
+                reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
+                draft_from=None)
     return Namespace(**{**base, **kw})
 
 
@@ -145,6 +146,22 @@ def test_replay_reruns_one_role_on_stored_traces(monkeypatch, tmp_path, capsys):
     assert w["replay_of"] == "base" and w["error"] is None
     assert [e for e in w["events"] if "note" in e] == [e for e in base["events"] if "note" in e]
     assert w["events"][-1]["answer"]["text"] == base["events"][-1]["answer"]["text"]
+
+
+def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01")) == 0
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01", label="none", no_research=True)) == 0
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01", label="live", draft=True)) == 0
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="d", draft_from="none")) == 0
+        writer_calls = fake.requests[before:]
+    trace = lambda label: json.loads((tmp_path / label / "seed0" / "rs-tx-01.json").read_text())
+    draft = trace("none")["events"][-1]["answer"]["text"]
+    assert len(writer_calls) == 1 and f"Draft:\n{draft}\n\nNotes:" in writer_calls[0]["messages"][-1]["content"]
+    assert {"draft": draft} in trace("d")["events"] and trace("d")["error"] is None
+    assert any("draft" in e for e in trace("live")["events"]) and trace("live")["error"] is None
 
 
 def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():

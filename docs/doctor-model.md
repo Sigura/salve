@@ -740,3 +740,24 @@ Next step if on the not-found runs the doctor alone is at least 0.08 above the l
 5 more questions right than wrong): a draft-first writer (the doctor's own answer, then the notes to cite, correct or
 mark it as own knowledge), replayed on the dev traces with both arms. Otherwise the writer stays as it is and the
 held-out gap is recorded as unexplained.
+
+## Research loop: draft-first writer, dev replay (expected, written 2026-12-02 before any replay)
+
+Change (opt-in, default off): `Research(draft=f)`, `run --draft`. Before the notes are written up, the doctor gives
+its plain chat answer (as in `research-none`); the writer (`DRAFT_WRITE_PROMPT`) keeps that draft, cites the notes
+that support a sentence, corrects a sentence a note contradicts, adds a missing finding from the notes, and leaves
+the rest without a number; the answer ends with "Sentences without a number are the model's own knowledge". With no
+relevant note the answer is the draft. `replay --role writer --draft-from L` takes the drafts from the stored
+answers of a `--no-research` label (same question and seed), so the replay needs no extra generation.
+
+Runs only if the dev no-research row passes its condition above. Replays on the `research-dev-retry` traces (dev,
+3 seeds, gate on as in that row), both arms on the same notes and seeds:
+- A `research-dev-write`: `replay --role writer --gate` (the current writer);
+- B `research-dev-draft`: the same with `--draft-from research-none-dev`.
+
+Expected, B against A: fact right on the runs where the reference was not found to within 0.05 of
+`research-none-dev` on the same runs (A about 0.3); on found runs no lower than A - 0.03; overall +0.08 to +0.20.
+Supported share of cited sentences at least 0.6 (fewer cited sentences, each tied to a note). Seconds: B's writer
+input is longer by the draft (about 400 words), +5 to +15% writer time.
+Admitted as the `/research` writer if overall fact right gains at least 0.08 with the paired interval excluding 0,
+no more than 2 dev questions lose, and the supported share stays at least 0.6; then one held-out row confirms.

@@ -83,6 +83,14 @@ def trace_path(label: str, seed: int, qid: str) -> Path:
     return RESULTS / label / f"seed{seed}" / f"{qid}.json"
 
 
+def alone(pipe: Pipeline, settings: Settings, sampling: dict, seed: int, conversation: str, question: str) -> dict:
+    """The doctor's plain chat answer (the bot's system prompt, the ladder off) with the seed."""
+    settings.sampling = {**sampling, "seed": seed}
+    d = pipe.consult(conversation, question, mode="off")
+    pipe.forget(conversation)
+    return d
+
+
 def run(args) -> int:
     settings = Settings(model_url=args.url, key_file=args.key_file)
     pipe = Pipeline(settings)
@@ -96,16 +104,16 @@ def run(args) -> int:
         t0 = time.monotonic()
         events, error = [], None
         try:
+            conversation = f"{args.label}/{seed}/{it['id']}"
             if args.no_research:
-                settings.sampling = {**sampling, "seed": seed}
-                conversation = f"{args.label}/{seed}/{it['id']}"
-                d = pipe.consult(conversation, it["question"], mode="off")
-                pipe.forget(conversation)
+                d = alone(pipe, settings, sampling, seed, conversation, it["question"])
                 events.append({"answer": {"text": d["answer"], "sources": [], "seconds": d["seconds"], "issues": d["issues"]}})
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args), keep=args.keep)
+                                    reviewer=reviewer(args), keep=args.keep,
+                                    draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
+                                    if args.draft else None)
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
@@ -189,11 +197,21 @@ def replay(args) -> int:
     todo = [t for t in sources if t["id"] in want and t["error"] is None
             and not (trace_path(args.label, t["seed"], t["id"]).exists()
                      and json.loads(trace_path(args.label, t["seed"], t["id"]).read_text())["error"] is None)]
-    print(f"{len(todo)} {args.role} replays to do for {args.label} from {args.source}")
+    drafts = {}
+    if args.draft_from:
+        for p in sorted((RESULTS / args.draft_from).glob("seed*/*.json")):
+            d = json.loads(p.read_text())
+            text = next((e["answer"]["text"] for e in d["events"] if "answer" in e), None)
+            if d["error"] is None and text:
+                drafts[(d["id"], d["seed"])] = text
+        todo = [t for t in todo if (t["id"], t["seed"]) in drafts]
+    print(f"{len(todo)} {args.role} replays to do for {args.label} from {args.source}"
+          + (f" with drafts from {args.draft_from}" if args.draft_from else ""))
     for n, t in enumerate(todo, 1):
+        draft = drafts.get((t["id"], t["seed"]))
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                             wait_loaded=pipe.wait_loaded, seed=t["seed"], gate=args.gate, rules=args.rules,
-                            reviewer=reviewer(args))
+                            reviewer=reviewer(args), draft=(lambda q, d=draft: d) if draft else None)
         notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
         skipped = {e["skipped"]["source"]: e["skipped"]["read"] for e in t["events"] if "skipped" in e}
         hits = [{**h, "text": notes[h["id"]].get("text", "") if h["id"] in notes else "",
@@ -540,6 +558,9 @@ def main() -> int:
                          "search or sources; only fact right is meaningful")
     ap.add_argument("--rules", type=Path, default=RULES, help="run, replay: the rules folder (default salve/rules)")
     ap.add_argument("--keep", type=int, default=MAX_SOURCES, help=f"run: merged hits kept for the reader (default {MAX_SOURCES})")
+    ap.add_argument("--draft", action="store_true",
+                    help="run: the draft-first writer, the doctor's plain answer revised with the notes")
+    ap.add_argument("--draft-from", help="replay: a --no-research label whose answers are the drafts (same id and seed)")
     ap.add_argument("--role", choices=["reader", "writer"], help="replay: the role to run again")
     ap.add_argument("--reviewer-url", help="run, replay, review: the reviewer model's server (another model than --url)")
     ap.add_argument("--reviewer-model", help="its model name (also the name in review-<name>.jsonl)")

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from fake_server import FakeLLM
 from salve import research
 from salve.pipeline import Pipeline, Settings
-from salve.research import Research, crossref, full_text, label, merge, search
+from salve.research import OWN_KNOWLEDGE, Research, crossref, full_text, label, merge, search
 from salve.server import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,6 +99,22 @@ def test_run_keeps_only_keep_hits_for_the_reader():
         evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2).run(QUESTION))
     assert len(evs[1]["hits"]) == 2
     assert sum("note" in e or "skipped" in e for e in evs) == 2
+
+
+def test_draft_first_writer_revises_the_doctors_answer():
+    draft = "Metformin rarely causes lactic acidosis."
+    with FakeLLM(doctor) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), draft=lambda q: draft).run(QUESTION))
+        writer = [b for b in fake.requests if not b.get("response_format")]
+    assert {"draft": draft} in evs
+    assert len(writer) == 1 and writer[0]["messages"][0]["content"].startswith("You revise a doctor's draft")
+    assert f"Draft:\n{draft}\n\nNotes:" in writer[0]["messages"][-1]["content"]
+    assert evs[-1]["answer"]["text"].endswith("\n\n" + OWN_KNOWLEDGE)
+
+
+def test_draft_is_the_answer_when_no_source_is_relevant():
+    evs = list(Research(httpx.Client(), "http://unused", draft=lambda q: "D.").answer(QUESTION, [], 0.0))
+    assert evs[-1]["answer"]["text"] == "D.\n\n" + OWN_KNOWLEDGE and evs[-1]["answer"]["sources"] == []
 
 
 def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):

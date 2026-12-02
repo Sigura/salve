@@ -72,6 +72,14 @@ Every sentence that states a finding ends with the number of the note it comes f
 Name the study type and population when they limit the finding. If the notes do not answer the question, say so.
 Do not list the sources; the service adds them."""
 
+DRAFT_WRITE_PROMPT = """You revise a doctor's draft answer to a medical question with numbered notes on sources.
+Keep the draft's content and order. Where a note supports a sentence, end it with the note's number, like [2] or [1][3].
+Where a note contradicts a sentence, correct it to what the note says and cite that note. Leave a sentence no note
+speaks to as it is, without a number. Add a finding from the notes that answers the question and is missing, cited.
+Name the study type and population when they limit a cited finding. Do not list the sources; the service adds them."""
+
+OWN_KNOWLEDGE = "Sentences without a number are the model's own knowledge, not from these sources."
+
 
 REVIEW_PROMPT = """You review an answer to a medical question. You get the question, the numbered notes the answer was
 written from, and the answer with its sentences numbered. Check each sentence against the notes it cites: does the
@@ -299,13 +307,17 @@ def source_line(n: int, h: dict) -> str:
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
-                 gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES):
+                 gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
+                 draft: Callable[[str], str] | None = None):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
         `reviewer`: another model that checks the answer against the notes; the writer judges each of its flags
-        before a rewrite. `keep`: how many merged hits go on to the reader."""
+        before a rewrite. `keep`: how many merged hits go on to the reader. `draft`: the doctor's own answer to a question; with it the
+        writer revises that answer with the notes instead of writing from the notes alone."""
         self.keep = keep
+        self.draft = draft
+        self.drafted: str | None = None
         self.reviewer = reviewer
         self.reviewer_client = reviewer.client() if reviewer else None
         self.gate = gate
@@ -403,15 +415,21 @@ class Research:
 
     def write(self, question: str, notes: list[dict], fix: tuple[str, list[dict]] | None = None) -> str:
         """The answer from the notes; with `fix` (the previous answer and the gate's failures), that answer rewritten."""
-        messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
-                    {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}"}]
+        if self.drafted:
+            messages = [{"role": "system", "content": DRAFT_WRITE_PROMPT + self.rules("writer")},
+                        {"role": "user", "content": f"Question: {question}\n\nDraft:\n{self.drafted}\n\n"
+                                                    f"Notes:\n\n{self.listing(notes)}"}]
+        else:
+            messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
+                        {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}"}]
         if fix:
             lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
             messages += [{"role": "assistant", "content": fix[0]},
                          {"role": "user", "content": "A checker found these problems in your answer:\n" + lines +
                           "\nRewrite the whole answer with each one fixed: use only numbers the cited note has, cite "
-                          "the note a claim comes from, say so when a source is a preprint, and leave out a claim "
-                          "no note supports. Keep everything else."}]
+                          "the note a claim comes from, say so when a source is a preprint, and "
+                          + ("drop the number from a claim no note supports" if self.drafted else
+                             "leave out a claim no note supports") + ". Keep everything else."}]
         d = ddx.call(self.client, self.url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
@@ -490,6 +508,9 @@ class Research:
                stored: dict[str, dict] | None = None) -> Iterator[dict]:
         """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
         "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
+        self.drafted = self.draft(question) if self.draft else None
+        if self.drafted is not None:
+            yield {"draft": self.drafted}
         notes, sources = [], []
         for h in hits:
             if h["retracted"]:
@@ -518,11 +539,12 @@ class Research:
             if self.gate:
                 text, sources = yield from self.checked(question, notes, sources, text)
         else:
-            text = "The sources found do not answer this question."
+            text = self.drafted or "The sources found do not answer this question."
         listing = "\n".join(source_line(i, h) for i, h in enumerate(sources, 1))
         seconds = round(time.monotonic() - t0, 2)
         log.info("research hits=%d notes=%d out=%d s=%.1f", len(hits), len(notes), len(text), seconds)
-        yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else ""),
+        yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else "")
+                                  + ("\n\n" + OWN_KNOWLEDGE if self.drafted else ""),
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
                                                           "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
                                       for h in sources],
