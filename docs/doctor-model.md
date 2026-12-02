@@ -849,3 +849,35 @@ bar. `salve/rules/planner.md` stays empty; the candidate stays in `salve/rules-c
 record. As written before the run, the next planner step is the planner prompt itself ("the condition, the
 outcome"), measured the same way. The extra references it found did not turn into right facts, so the reader and
 writer on found references are checked first (`failures` once the full scores are in).
+
+## Research loop: the doctor alone on dev, result (`research-none-dev`, dev, 3 seeds, scored 2026-12-02 22:42)
+
+| label | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|
+| research-none-dev | 0.433 (0.433, 0.433, 0.433) | 9/30 | 26 |
+| research-dev | 0.467 (0.500, 0.533, 0.367) | 9/30 | 146 |
+| research-dev-retry | 0.522 (0.567, 0.500, 0.500) | 14/30 | 240 |
+
+(The three seeds' equal means are a coincidence: 13/30 right in each, the answers differ between seeds for every
+question.) Alone minus loop: -0.033 against `research-dev` (interval -0.211 to +0.133; better on 9, worse on 10),
+-0.089 against `research-dev-retry` (interval -0.267 to +0.089; better on 6, worse on 10). The held-out gap (alone
++0.08 over `research-cited`) does not show on dev overall.
+
+Split by whether the loop kept the reference (paired per run; questions counted by summed seeds):
+
+| pairing | runs | loop | alone | alone - loop | questions alone better / worse |
+|---|---|---|---|---|---|
+| research-dev, not found | 64 | 0.312 | 0.438 | +0.125 | 9 / 4 |
+| research-dev, found | 26 | 0.846 | 0.423 | -0.423 | 1 / 7 |
+| research-dev-retry, not found | 61 | 0.377 | 0.426 | +0.049 | 5 / 3 |
+| research-dev-retry, found | 29 | 0.828 | 0.448 | -0.379 | 1 / 7 |
+
+Against the expectation: overall 0.433 (expected 0.45-0.60, a little below); not found, alone 0.438 vs the loop's
+0.312 (expected 0.40-0.55 vs 0.31, met); found, alone 0.42 (expected 0.65-0.80, far below: on these questions the
+loop's sources carry the fact the doctor does not know); 26 s (expected about 20).
+
+Condition for the draft-first replay (alone at least 0.08 above the loop on the not-found runs, at least 5 more
+questions right than wrong): met against `research-dev`, the row it was written for (+0.125, 9 - 4 = 5, at the
+edge); not met against `research-dev-retry` (+0.049, 5 - 3 = 2), the row whose traces the replay uses. The retry
+lifted the loop on not-found runs (0.312 -> 0.377), which shrank the gap. Whether the replay runs is the owner's
+call (asked 2026-12-02 22:50).
