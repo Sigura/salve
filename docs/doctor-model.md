@@ -884,3 +884,27 @@ questions right than wrong): met against `research-dev`, the row it was written 
 edge); not met against `research-dev-retry` (+0.049, 5 - 3 = 2), the row whose traces the replay uses. The retry
 lifted the loop on not-found runs (0.312 -> 0.377), which shrank the gap. Whether the replay runs is the owner's
 call (asked 2026-12-02 22:50).
+
+## Research loop: citation-sorted search, held-out result and the stop criterion (`research-cited`, scored 2026-12-02 23:28)
+
+| label | reference found | fact right (seeds) | quality (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-base | 0.117 | 0.261 (0.250, 0.267, 0.267) | 0.434 (0.412, 0.454, 0.435) | 12/60 | 120 |
+| research-cited | 0.267 | 0.439 (0.400, 0.467, 0.450) | 0.604 (0.638, 0.584, 0.590) | 24/60 | 127 |
+| research-none | 0 | 0.517 (0.500, 0.533, 0.517) | - | 22/60 | 19 |
+
+Against the expectation (vs `research-base`): reference found +0.15 (expected +0.15 to +0.25, the low edge); fact
+right +0.178, interval +0.089 to +0.278, better on 15 questions, worse on 2 (expected +0.05 to +0.15, above);
+quality +0.170, interval +0.086 to +0.261, better on 34, worse on 17 (expected within ±0.05, far above: the
+answers citing nothing fell from 38 to 18); seconds +6% (expected +0-15%). The search change stays in.
+
+Stop criterion (written 2026-12-01):
+- fact right at least 0.35: 0.439, met;
+- above `research-none` with the paired interval excluding 0: -0.078, interval -0.189 to +0.039 (better on 13,
+  worse on 16), **not met**;
+- the judge supports at least 0.6 of the cited sentences: 344/540 = 0.637, met.
+
+So the loop stays opt-in (`/research`, the chat toggle) and is made a default nowhere. As written with the
+criterion, the reviewer (quality +0.02 to +0.06) cannot close a fact-right gap, so it is not measured next; the next
+work is the writer on missed searches (the draft-first replay, running), retrieval (`research-keep12`, running) and
+the reader on found references.
