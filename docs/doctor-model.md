@@ -835,3 +835,17 @@ Against the expectation: failed-query runs 30 -> 3 (expected at most 5) and all-
 met. Reference found +0.033 and fact right +0.056 (interval -0.044 to +0.178; better on 6 questions, worse on 3),
 both inside the expected +0.03 to +0.08. Seconds +64%, outside +0-15% (see "why research-dev-retry took 240 s").
 Quality waits for the full scoring. The retry stays in.
+
+## Research loop: planner rule decision (`research-dev-planner`, fact right scored 2026-12-02 22:02)
+
+| label | reference found | runs without the reference kept | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-dev-retry | 0.322 | 61 | 0.522 (0.567, 0.500, 0.500) | 14/30 | 240 |
+| research-dev-planner | 0.400 | 54 | 0.511 (0.467, 0.533, 0.533) | 13/30 | 139 |
+
+Fact right -0.011 (interval -0.133 to +0.122; better on 2 questions, worse on 4), against the expected +0.03 to
++0.08. The targeted failure fell by a ninth (61 -> 54), not by half, and 4 questions got worse: **out** by the rule
+bar. `salve/rules/planner.md` stays empty; the candidate stays in `salve/rules-candidates/planner-concepts/` as a
+record. As written before the run, the next planner step is the planner prompt itself ("the condition, the
+outcome"), measured the same way. The extra references it found did not turn into right facts, so the reader and
+writer on found references are checked first (`failures` once the full scores are in).
