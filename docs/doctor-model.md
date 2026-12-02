@@ -814,8 +814,11 @@ them) and the service logs:
   - its llama-server log (`work/serve-research-dev-retry.log`) was overwritten when devbox restarted the service at
     15:56 (20 lines left; `research-dev` and `research-dev-planner` logs show 39 and 38 generated tok/s);
   - `research.get` did not log its retries, and the traces carry only the total seconds.
-  - Other services sharing GPU 3 then: `research-none` and `research-keep12` were started on CUDA3 :8097 at 12:55
-    (the retry row's card and port) and moved to CUDA2 within a minute; no other overlap is in the logs.
+  - Other services on GPU 3 then: `research-none` tried to start on CUDA3 :8097 13 times from 09:55 to 10:03 and
+    again at 12:54-12:55 (with `research-keep12`); each load failed with "cudaMalloc failed: out of memory" (the
+    retry row held the card) and exited, so no second server stayed on the card. Its 10:03 start failed its
+    prerequisite check with "Europe PMC unreachable from this container", so Europe PMC was failing that morning;
+    slow searches with retries (waits of 5 and 10 s, 60 s timeouts) are the likelier cause, not proven.
 - Consequence for the comparisons: seconds of `research-dev-retry` are not used for any decision; its scores are
   unaffected (the same answers whatever the speed).
 
