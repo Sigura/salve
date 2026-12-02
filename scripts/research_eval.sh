@@ -41,7 +41,7 @@ run() {
         judge_url=$(server_var "$JUDGE_ID" URL)
         [[ -n $judge_url ]] || { echo "no server URL for JUDGE_ID=$JUDGE_ID (not started with --llm?)" >&2; return 1; }
         judge_key=$(server_var "$JUDGE_ID" KEY)
-        curl -sS -m 5 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
+        curl -sS -m 120 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
     fi
     local reviewer=()
     if [[ -n ${REVIEWER_ID:-} ]]; then
@@ -49,7 +49,7 @@ run() {
         rurl=$(server_var "$REVIEWER_ID" URL)
         [[ -n $rurl ]] || { echo "no server URL for REVIEWER_ID=$REVIEWER_ID" >&2; return 1; }
         rkey=$(server_var "$REVIEWER_ID" KEY)
-        curl -sS -m 5 "${rurl%/v1}/health" >/dev/null || { echo "reviewer does not answer /health" >&2; return 1; }
+        curl -sS -m 120 "${rurl%/v1}/health" >/dev/null || { echo "reviewer does not answer /health" >&2; return 1; }
         reviewer=(--reviewer-url "$rurl" --reviewer-model "$REVIEWER_ID" ${rkey:+--reviewer-key-file "$rkey"})
     fi
     if [[ $JUDGE != only ]]; then run_traces || return 1; fi
