@@ -94,6 +94,13 @@ def test_merge_round_robin_without_duplicates():
     assert len(merge([search(web, "a")] * 3, limit=2)) == 2
 
 
+def test_run_keeps_only_keep_hits_for_the_reader():
+    with FakeLLM(doctor) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2).run(QUESTION))
+    assert len(evs[1]["hits"]) == 2
+    assert sum("note" in e or "skipped" in e for e in evs) == 2
+
+
 def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):
     seen: list[str] = []
     with FakeLLM(doctor) as fake:

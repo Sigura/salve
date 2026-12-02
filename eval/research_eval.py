@@ -105,7 +105,7 @@ def run(args) -> int:
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args))
+                                    reviewer=reviewer(args), keep=args.keep)
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
@@ -539,6 +539,7 @@ def main() -> int:
                     help="run: the control row, the doctor's plain chat answer (Pipeline.consult, ladder off) without "
                          "search or sources; only fact right is meaningful")
     ap.add_argument("--rules", type=Path, default=RULES, help="run, replay: the rules folder (default salve/rules)")
+    ap.add_argument("--keep", type=int, default=MAX_SOURCES, help=f"run: merged hits kept for the reader (default {MAX_SOURCES})")
     ap.add_argument("--role", choices=["reader", "writer"], help="replay: the role to run again")
     ap.add_argument("--reviewer-url", help="run, replay, review: the reviewer model's server (another model than --url)")
     ap.add_argument("--reviewer-model", help="its model name (also the name in review-<name>.jsonl)")

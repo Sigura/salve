@@ -39,7 +39,7 @@ def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
-                reviewer_key_file=None)
+                reviewer_key_file=None, keep=research_eval.MAX_SOURCES)
     return Namespace(**{**base, **kw})
 
 

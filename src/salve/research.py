@@ -299,12 +299,13 @@ def source_line(n: int, h: dict) -> str:
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
-                 gate: bool = False, rules: Path = RULES, reviewer: Member | None = None):
+                 gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
         `reviewer`: another model that checks the answer against the notes; the writer judges each of its flags
-        before a rewrite."""
+        before a rewrite. `keep`: how many merged hits go on to the reader."""
+        self.keep = keep
         self.reviewer = reviewer
         self.reviewer_client = reviewer.client() if reviewer else None
         self.gate = gate
@@ -481,7 +482,7 @@ class Research:
         for q, (_, error) in zip(queries, fetched):
             if error:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
-        hits = merge([h for h, _ in fetched])
+        hits = merge([h for h, _ in fetched], limit=self.keep)
         yield {"hits": [{k: v for k, v in h.items() if k != "abstract"} for h in hits]}
         yield from self.answer(question, hits, t0, trace)
 

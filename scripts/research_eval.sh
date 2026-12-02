@@ -9,7 +9,7 @@
 #      JUDGE=later: run the traces only, without the judge; score and report afterwards with JUDGE=only,
 #      GATE=1 (the loop with its gate), REVIEWER_ID (a provider server ID: that model reviews the answers),
 #      NO_RESEARCH=1 (the control row: the doctor's plain chat answer, no search), RULES (a rules folder instead of
-#      salve/rules, e.g. a candidate under salve/rules-candidates).
+#      salve/rules, e.g. a candidate under salve/rules-candidates), KEEP (merged hits kept for the reader, 8).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -79,7 +79,7 @@ run_traces() {
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
-        ${RULES:+--rules "$RULES"} \
+        ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} \
         "${reviewer[@]}" || return 1
 }
 

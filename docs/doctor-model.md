@@ -695,3 +695,20 @@ Rows, dev, 3 seeds, gate on, GPU 3, judge as before:
    +0.08. By the rule bar (the targeted failure at least halves, no dev question worse) it most likely does not pass:
    the expected drop is a third, not a half. If it does not, it stays out and the planner prompt itself ("the
    condition, the outcome") is the next thing to look at, as a prompt change measured the same way.
+
+## Research loop: 12 kept sources, held-out row (expected, written 2026-12-02 before the run)
+
+Switch: `Research(keep=N)`, `run --keep N`, `KEEP=N` in `scripts/research_eval.sh` (default 8, unchanged). Row
+`research-keep12`: `research-cited`'s loop (citation-sorted search, no gate, no rules) with `KEEP=12`, 60 held-out
+questions x 3 seeds, paired against `research-cited`. One more difference than the cut: this row has the Europe PMC
+retry, `research-cited` did not (11/180 of its runs had a failed query); so the comparison is also given on the
+questions where no `research-cited` run had a failed query.
+
+Expected, from the dev replay (21 -> 30 of 81 paper runs, +3 questions, none lost) scaled down for held out:
+- reference found 0.267 -> 0.30-0.36 (+0.04 to +0.10); no question that `research-cited` found in all 3 seeds lost;
+- fact right +0.02 to +0.06 (about half the found gain turns into a right fact, as on dev: 22/26 with it found);
+- quality -0.03 to +0.03 (more notes in front of the writer, more off-topic ones among them);
+- seconds +30% to +50% (4 more reader calls per question).
+
+Admitted into the loop (default 12) if reference found gains at least 0.03 with the paired interval excluding 0 and
+fact right does not drop; otherwise the default stays 8 and the result is recorded here.
