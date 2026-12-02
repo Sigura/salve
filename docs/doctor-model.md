@@ -794,3 +794,32 @@ Against the expectation: found +0.078 over `research-dev-retry` (expected +0.05 
 halves, no dev question worse) is not met on this count, as expected; the rule stays a candidate until fact right
 is scored (`research-dev-planner-facts`), then it is decided. The retry row's 240 s against 146 s is not in its
 expected +0-15%; not yet looked into.
+
+## Research loop: why `research-dev-retry` took 240 s (looked into 2026-12-02)
+
+Expected +0 to +15% over `research-dev` (146 s); measured 240 s (+64%). From the stored traces (no stage times in
+them) and the service logs:
+
+| row | ran | seconds mean / median / p90 | notes | full texts | gate turns | answer words | s per note |
+|---|---|---|---|---|---|---|---|
+| research-dev | 12-01 15:35-19:09 | 146 / 141 / 258 | 6.9 | 2.7 | 1.00 | 166 | 12-25 |
+| research-dev-retry | 12-02 10:01-15:56 | 240 / 233 / 358 | 7.8 | 3.2 | 1.16 | 192 | 27-34 |
+| research-dev-planner | 12-02 16:01-19:28 | 139 / 129 / 189 | 7.8 | 2.0 | 1.11 | 183 | 13-24 |
+
+- Not the retry code: `research-dev-planner` runs the same loop (retries, 4 queries at once) at 139 s.
+- Not more work: the planner row reads as many notes (7.8) and writes as long answers; retry reads ~1 more full text
+  per run, which explains a few percent, not +64%.
+- The slowness is even over all six hours (27-34 s per note in every block of 15 runs), so it is not one burst of
+  Europe PMC failures. Something made the doctor or the searches slower all morning; which one cannot be told now:
+  - its llama-server log (`work/serve-research-dev-retry.log`) was overwritten when devbox restarted the service at
+    15:56 (20 lines left; `research-dev` and `research-dev-planner` logs show 39 and 38 generated tok/s);
+  - `research.get` did not log its retries, and the traces carry only the total seconds.
+  - Other services sharing GPU 3 then: `research-none` and `research-keep12` were started on CUDA3 :8097 at 12:55
+    (the retry row's card and port) and moved to CUDA2 within a minute; no other overlap is in the logs.
+- Consequence for the comparisons: seconds of `research-dev-retry` are not used for any decision; its scores are
+  unaffected (the same answers whatever the speed).
+
+Added so the next slow row can be split: each answer carries `stages` (seconds of plan, search, read, write, and
+check when the gate or reviewer is on), the run's progress line prints them, and `research.get` logs each retry
+(`retry 1/2 www.ebi.ac.uk: HTTP 503`). `scripts/research_eval.sh` will append to the llama-server log with a start line
+instead of overwriting it; that commit waits on `claude/research-draft` until no service runs the script.
