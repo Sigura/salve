@@ -622,7 +622,7 @@ judged yet, that part needs the judge from a `--llm` service):
 |---|---|---|
 | catch share (flagged among judge-unsupported) | 0.15-0.35 | 8/194 (0.041) |
 | false alarms (flagged among judge-supported) | at most 0.05 | 11/217 (0.051) |
-| reference answers flagged | 0/60 | not finished: Europe PMC answered 500 on a reference fetch in two runs (different PMIDs; the same URL answered 200 by hand in between) |
+| reference answers flagged | 0/60 | 2/60 (third run, after a retry on 5xx was added to the reference fetch; the first two runs died on Europe PMC 500/503) |
 
 - Catch share far below the expectation. Of the 194 unsupported sentences the gate flags 8: 3 bad `[n]` (one answer,
   3 seeds), 2 titles that do not match the DOI record, 3 percentages not in the text. The rest overclaim in words,
@@ -632,7 +632,12 @@ judged yet, that part needs the judge from a `--llm` service):
   checks support, not labelling, so these are the gate's policy doing its job, not wrong flags. The number check's
   own false alarms are 3/217 (0.014): "2550 mg" against the label's "2,550 mg" (rs-tx-12, 2 seeds; a thousands
   separator), and "35%" computed from "7 patients" of 20 (rs-rk-24, 1 seed).
-- Flags vary between replays: the first replay flagged 17, the second 19; the 2 title mismatches appear only when
+- The 2 flagged reference answers are the eval set's own wording, not the source's: rs-rk-12's fact says "7-fold"
+  for RR 7.43, rs-rk-15's "12% higher" for RR 1.12. The check does not accept a number derived from the text (a
+  ratio as a percentage or a fold), the same conversion it catches the writer making on dev (hazard ratio 1.64 as
+  "64%"). Whether a derived number should pass is a policy choice; as built, the gate asks for the source's own
+  numbers, and these two facts do not use them.
+- Flags vary between replays: 17, 19 and 18 flagged in three replays; the 2 title mismatches appear only when
   Crossref answers (a failed fetch is "unchecked", by design).
 - The thousands separator is a real gap in the number check, but it was found on held-out answers; by the standing
   rules it can only be fixed from a dev case.
@@ -640,3 +645,31 @@ judged yet, that part needs the judge from a `--llm` service):
 So by the row's condition (false alarms over 0.05 means fix the number check first) the gate is just over, all of
 it from preprint labelling; the number check alone is under. With a catch share of 0.04 the gate row's expected
 quality gain (+0.03 to +0.08) is unlikely; its value is labelling preprints and removing bad `[n]`.
+
+## Research loop: where dev answers go wrong (review, 2026-12-02, dev traces only)
+
+A pass over the poor `research-dev` results to find what to change next; held-out answers are not used for this
+(standing rule). Numbers from the traces, `scores.jsonl` and the search replay cache.
+
+1. **Europe PMC failures inside the loop.** 30/90 dev runs had at least one query fail (read timeouts, 503, dropped
+   connections; the loop sends all 7-14 queries at once and never retries), 8 runs lost every query and answered
+   "the sources found do not answer". Runs with no failed query: found 21/60 (0.35), fact right 32/60 (0.53),
+   quality 0.71; some failed: 5/22, 10/22, 0.46; all failed: 0/8, 0/8, 0. On held out it hit fewer runs
+   (`research-cited` 11/180, `research-base` 6/180: the dev row ran while Europe PMC was slow). Candidate: retry with
+   backoff on 5xx and dropped connections, and a cap on parallel queries. A code fix, not a rule; dev row to confirm.
+2. **The planner's terms are too narrow.** 13 of the 27 dev paper questions never have the reference in any query's
+   top 100 over 3 seeds. Their main queries carry outcome words on top of the concepts ("minor head injury CT scan
+   indication", "PSA screening prostate cancer diagnosis rate", "smoking cessation life expectancy gain"), and every
+   word must match. Hand-written short queries of the core concepts with the citation sort put the reference in the
+   top 5 for 5 of 7 tried (Canadian CT Head Rule at rank 0, pre-eclampsia rank 1, rapid influenza tests rank 2) — by
+   hand, so only a hint. Candidate planner rule: "the main query names 2-4 core concepts only, no outcome or
+   measure words (rate, risk, indication, sensitivity, gain)"; its test is a planner `run --rules` on dev, both arms.
+3. **The cut to 8 sources** (search replay above): 12 kept passes the dev bar.
+4. **Writer numbers** (gate turn 0 on 4 questions): ratios turned into percentages, percentages in no note.
+5. **Writer, reference read but fact missing**: 4 runs on 2 questions (rs-tx-03 leaves out the 50 mg dose in all
+   3 seeds), under the rule bar.
+6. **Unsupported cited sentences** (85 of 293 on 25 questions): the largest quality loss, but the judge's reasons
+   are not kept per sentence; a judged pass over those 85 is needed before any rule.
+
+Order by expected gain per GPU hour: 1 (affects a third of the dev runs, no model change), then 2 and 3 (retrieval,
+which bounds fact right), then 6 (quality), then 4.

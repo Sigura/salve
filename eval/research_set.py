@@ -12,6 +12,7 @@ usage: eval/research_set.py check [ID...]   re-fetches the references and report
 """
 import json
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,15 +28,27 @@ def load(path: Path = SET) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def get(web: httpx.Client, url: str, params: dict, tries: int = 3, wait: float = 10) -> httpx.Response:
+    """GET that waits and tries again on a 5xx or a dropped connection: Europe PMC answers 500/503 to some requests
+    of a burst (2026-12-02) while the same URL answers 200 a moment later."""
+    for attempt in range(tries):
+        try:
+            r = web.get(url, params=params)
+            r.raise_for_status()
+            return r
+        except (httpx.TransportError, httpx.HTTPStatusError) as e:
+            if attempt == tries - 1 or (isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500):
+                raise
+            time.sleep(wait * (attempt + 1))
+
+
 def source_text(web: httpx.Client, ref: dict, where: str) -> str:
     """The text the loop would read for this reference, whitespace collapsed."""
     if ref["source"] == "openfda":
-        r = web.get(FDA, params={"search": f'set_id:"{ref["set_id"]}"', "limit": 1})
-        r.raise_for_status()
+        r = get(web, FDA, {"search": f'set_id:"{ref["set_id"]}"', "limit": 1})
         return " ".join(r.json()["results"][0][ref["section"]][0].split())
-    r = web.get(f"{EPMC}/search", params={"query": f"EXT_ID:{ref['pmid']} AND SRC:MED", "format": "json",
-                                          "resultType": "core", "pageSize": 1})
-    r.raise_for_status()
+    r = get(web, f"{EPMC}/search", {"query": f"EXT_ID:{ref['pmid']} AND SRC:MED", "format": "json",
+                                    "resultType": "core", "pageSize": 1})
     rec = r.json()["resultList"]["result"][0]
     if where == "full text":
         return full_text(web, rec["pmcid"]) or ""
