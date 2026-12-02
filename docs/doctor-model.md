@@ -612,3 +612,31 @@ judged yet, that part needs the judge from a `--llm` service):
   the judge's reason per unsupported sentence first (a judged pass over the 85 sentences).
 - Planner: 24 questions; the search replay above says 39/81 paper runs have the reference in no query's top 100. A
   planner rule is a `run --rules` on dev, with the doctor on a card.
+
+## Research loop: gate replay result (`research-base`, held out, 2026-12-02)
+
+`research_eval.py gate --label research-base` (`scripts/research_gate.sh`; judge verdicts per cited sentence cached in
+`eval/results/research/research-base/gate_support.jsonl`, output `work/gate-research-base.txt`).
+
+| | expected | result |
+|---|---|---|
+| catch share (flagged among judge-unsupported) | 0.15-0.35 | 8/194 (0.041) |
+| false alarms (flagged among judge-supported) | at most 0.05 | 11/217 (0.051) |
+| reference answers flagged | 0/60 | not finished: Europe PMC answered 500 on a reference fetch in two runs (different PMIDs; the same URL answered 200 by hand in between) |
+
+- Catch share far below the expectation. Of the 194 unsupported sentences the gate flags 8: 3 bad `[n]` (one answer,
+  3 seeds), 2 titles that do not match the DOI record, 3 percentages not in the text. The rest overclaim in words,
+  which the gate cannot see; the expectation's "most unsupported sentences overclaim in words" holds, more strongly
+  than guessed.
+- False alarms, by check: 8 are "a preprint, and the sentence does not say so" (rs-dx-11 x 5, rs-tx-30 x 3). The judge
+  checks support, not labelling, so these are the gate's policy doing its job, not wrong flags. The number check's
+  own false alarms are 3/217 (0.014): "2550 mg" against the label's "2,550 mg" (rs-tx-12, 2 seeds; a thousands
+  separator), and "35%" computed from "7 patients" of 20 (rs-rk-24, 1 seed).
+- Flags vary between replays: the first replay flagged 17, the second 19; the 2 title mismatches appear only when
+  Crossref answers (a failed fetch is "unchecked", by design).
+- The thousands separator is a real gap in the number check, but it was found on held-out answers; by the standing
+  rules it can only be fixed from a dev case.
+
+So by the row's condition (false alarms over 0.05 means fix the number check first) the gate is just over, all of
+it from preprint labelling; the number check alone is under. With a catch share of 0.04 the gate row's expected
+quality gain (+0.03 to +0.08) is unlikely; its value is labelling preprints and removing bad `[n]`.
