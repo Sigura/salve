@@ -5,7 +5,8 @@
 #       ARMS="research-dev-write research-dev-draft:research-none-dev" scripts/research_replay.sh
 # Env: SOURCE (the label replayed), ARMS (space-separated LABEL or LABEL:DRAFT_FROM, a --no-research label whose
 #      answers are the drafts), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
-#      PORT (8097), JUDGE_ID (deepseek-v4.1-flash), JUDGE=later (replays only; score later with JUDGE=only).
+#      PORT (8097), JUDGE_ID (deepseek-v4.1-flash), JUDGE=later (replays only; score later with JUDGE=only),
+#      FACT_ONLY=1 (score and report fact right only: one judge call per answer).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -73,9 +74,10 @@ run() {
     for arm in $ARMS; do
         echo "== score ${arm%%:*} with $JUDGE_ID"
         python -I eval/research_eval.py score --label "${arm%%:*}" --judge-url "$judge_url" \
-            ${judge_key:+--judge-key-file "$judge_key"} || return 1
+            ${judge_key:+--judge-key-file "$judge_key"} $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) || return 1
         echo "== report ${arm%%:*}"
-        python -I eval/research_eval.py report --label "${arm%%:*}" --split "$SPLIT" ${first:+--base "$first"} || return 1
+        python -I eval/research_eval.py report --label "${arm%%:*}" --split "$SPLIT" ${first:+--base "$first"} \
+            $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) || return 1
         first=${first:-${arm%%:*}}
     done
 }

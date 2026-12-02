@@ -40,7 +40,7 @@ def args(**kw):
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
-                draft_from=None)
+                draft_from=None, fact_only=False)
     return Namespace(**{**base, **kw})
 
 
@@ -162,6 +162,29 @@ def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(
     assert len(writer_calls) == 1 and f"Draft:\n{draft}\n\nNotes:" in writer_calls[0]["messages"][-1]["content"]
     assert {"draft": draft} in trace("d")["events"] and trace("d")["error"] is None
     assert any("draft" in e for e in trace("live")["events"]) and trace("live")["error"] is None
+
+
+def test_fact_only_score_is_one_call_per_answer_and_the_full_score_reuses_it(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    fact_calls = lambda reqs: sum(b["messages"][0]["content"].startswith("You check one answer") for b in reqs)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url)) == 0
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        first = fake.requests[before:]
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        assert len(fake.requests) == before + len(first)
+        capsys.readouterr()
+        assert research_eval.report(args(fact_only=True)) == 0
+        assert "| base | heldout | 0.500 (0.500, 0.500) | 1.000 (1.000, 1.000) | 2/2 |" in capsys.readouterr().out
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url)) == 0
+        full = fake.requests[before:]
+    assert len(first) == fact_calls(first) == 4 and fact_calls(full) == 0 and full
+    facts = [json.loads(l) for l in (tmp_path / "base" / "facts.jsonl").read_text().splitlines()]
+    scores = [json.loads(l) for l in (tmp_path / "base" / "scores.jsonl").read_text().splitlines()]
+    assert len(facts) == 4 and "quality" not in facts[0]
+    assert sorted((r["id"], r["seed"], r["fact_right"]) for r in scores) == sorted((r["id"], r["seed"], r["fact_right"]) for r in facts)
 
 
 def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():

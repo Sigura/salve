@@ -160,13 +160,20 @@ def judge(chat: Chat, system: str, user: str) -> dict:
     return out
 
 
-def score_one(chat: Chat, item: dict, trace: dict) -> dict:
+def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fact_only: bool = False) -> dict:
+    """The judge's verdicts on one trace; a fact verdict already in `facts` (by id and seed) is reused. With
+    `fact_only`, only the fact verdict (one judge call)."""
     answer = next((e["answer"]["text"] for e in trace["events"] if "answer" in e), "")
     rec = {"id": item["id"], "seed": trace["seed"], "split": item["split"], "kind": item["kind"],
            "seconds": trace["seconds"], "error": trace["error"], "reference_found": reference_found(item, trace)}
     if not answer:
-        return {**rec, "fact_right": False, "quality": 0.0, "cited": 0, "supported": 0}
-    fact = judge(chat, FACT_PROMPT, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}")
+        return {**rec, "fact_right": False} if fact_only else {**rec, "fact_right": False, "quality": 0.0, "cited": 0,
+                                                               "supported": 0}
+    known = (facts or {}).get((item["id"], trace["seed"]))
+    fact = ({"verdict": "yes" if known["fact_right"] else "no", "why": known.get("fact_why", "")} if known else
+            judge(chat, FACT_PROMPT, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
+    if fact_only:
+        return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", "")}
     cited = cited_sentences(trace)
     verdicts = [judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(t[:6000] for t in ts))
                 ["verdict"] == "yes" if any(ts) else False for s, ts in cited]
@@ -176,16 +183,22 @@ def score_one(chat: Chat, item: dict, trace: dict) -> dict:
 
 def score(args) -> int:
     chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
-    path = RESULTS / args.label / "scores.jsonl"
+    scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
+    path = facts_path if args.fact_only else scores
     done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
+    if args.fact_only:
+        done |= {(r["id"], r["seed"]) for r in read_jsonl(scores)}
+    facts = {(r["id"], r["seed"]): r for r in read_jsonl(facts_path)}
     by_id = {it["id"]: it for it in load()}
     traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
     todo = [t for t in traces if (t["id"], t["seed"]) not in done]
-    print(f"{len(todo)} traces to score for {args.label}")
+    print(f"{len(todo)} traces to score for {args.label}" + (" (fact only)" if args.fact_only else
+          f" ({sum((t['id'], t['seed']) in facts for t in todo)} with a fact verdict already)"), flush=True)
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
-        for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t), todo):
+        for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only), todo):
             append_jsonl(f, rec)
-            print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']} quality {rec['quality']:.2f}", flush=True)
+            print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']}"
+                  + ("" if args.fact_only else f" quality {rec['quality']:.2f}"), flush=True)
     return 0
 
 
@@ -498,10 +511,10 @@ def per_question(recs: list[dict], key: str) -> dict[str, float]:
     return {q: sum(v) / len(v) for q, v in by.items()}
 
 
-def summary(recs: list[dict]) -> str:
+def summary(recs: list[dict], keys: tuple[str, ...] = ("reference_found", "fact_right", "quality")) -> str:
     seeds = sorted({r["seed"] for r in recs})
     cols = []
-    for key in ("reference_found", "fact_right", "quality"):
+    for key in keys:
         per_seed = [sum(r[key] for r in recs if r["seed"] == s) / max(1, sum(r["seed"] == s for r in recs)) for s in seeds]
         cols.append(f"{sum(per_seed) / len(per_seed):.3f} ({', '.join(f'{v:.3f}' for v in per_seed)})")
     ids = {r["id"] for r in recs}
@@ -512,19 +525,22 @@ def summary(recs: list[dict]) -> str:
 
 def report(args) -> int:
     def recs(label: str) -> list[dict]:
-        return [r for r in read_jsonl(RESULTS / label / "scores.jsonl")
-                if args.split == "all" or r["split"] == args.split]
+        files = ["facts.jsonl", "scores.jsonl"] if args.fact_only else ["scores.jsonl"]
+        by = {(r["id"], r["seed"]): r for name in files for r in read_jsonl(RESULTS / label / name)}
+        return [r for r in by.values() if args.split == "all" or r["split"] == args.split]
     mine = recs(args.label)
     if not mine:
         print(f"no scores for {args.label}", file=sys.stderr)
         return 1
-    print("| label | split | reference found | fact right | quality | solved in all seeds | seconds |")
-    print("|---|---|---|---|---|---|---|")
+    keys = ("reference_found", "fact_right") if args.fact_only else ("reference_found", "fact_right", "quality")
+    print("| label | split | reference found | fact right |" + ("" if args.fact_only else " quality |")
+          + " solved in all seeds | seconds |")
+    print("|---|---|---|---|---|---|" + ("" if args.fact_only else "---|"))
     for label, rs in [(args.label, mine)] + ([(args.base, recs(args.base))] if args.base else []):
-        print(f"| {label} | {args.split} | {summary(rs)} |")
+        print(f"| {label} | {args.split} | {summary(rs, keys)} |")
     if args.base:
         base = recs(args.base)
-        for key in ("fact_right", "quality"):
+        for key in keys[1:]:
             a, b = per_question(mine, key), per_question(base, key)
             qs = sorted(set(a) & set(b))
             if not qs:
@@ -558,6 +574,9 @@ def main() -> int:
                          "search or sources; only fact right is meaningful")
     ap.add_argument("--rules", type=Path, default=RULES, help="run, replay: the rules folder (default salve/rules)")
     ap.add_argument("--keep", type=int, default=MAX_SOURCES, help=f"run: merged hits kept for the reader (default {MAX_SOURCES})")
+    ap.add_argument("--fact-only", action="store_true",
+                    help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
+                         "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
     ap.add_argument("--draft", action="store_true",
                     help="run: the draft-first writer, the doctor's plain answer revised with the notes")
     ap.add_argument("--draft-from", help="replay: a --no-research label whose answers are the drafts (same id and seed)")
