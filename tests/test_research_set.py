@@ -45,14 +45,3 @@ def test_every_item_names_its_fact_sentence_and_where_it_is():
         else:
             assert it["where"] in ("abstract", "full text") and ref["pmid"], it["id"]
 
-
-def test_get_tries_again_on_a_server_error_but_not_on_a_client_error():
-    import httpx
-    import pytest
-    from research_set import get
-    answers = iter([503, 500, 200])
-    web = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(next(answers), json={})))
-    assert get(web, "https://www.ebi.ac.uk/x", {}, wait=0).status_code == 200
-    web = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(404)))
-    with pytest.raises(httpx.HTTPStatusError):
-        get(web, "https://www.ebi.ac.uk/x", {}, wait=0)

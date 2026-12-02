@@ -26,6 +26,9 @@ EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 CROSSREF = "https://api.crossref.org"
 FDA = "https://api.fda.gov/drug/label.json"
 PER_QUERY = 5
+SEARCH_WORKERS = 4
+TRIES = 3
+RETRY_WAIT = 5.0
 MAX_SOURCES = 8
 READ_CHARS = 12000
 REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Practice Guideline")
@@ -119,9 +122,23 @@ def query_string(terms: str, kind: str, year: int) -> str:
     return terms
 
 
+def get(web: httpx.Client, url: str, params: dict | None = None) -> httpx.Response:
+    """GET that waits and tries again on a 5xx or a failed connection (Europe PMC answers 503, times out or drops
+    some requests of a burst, then answers the same URL a moment later); the last answer or error stands."""
+    for attempt in range(TRIES - 1):
+        try:
+            r = web.get(url, params=params)
+            if r.status_code < 500:
+                return r
+        except httpx.TransportError:
+            pass
+        time.sleep(RETRY_WAIT * (attempt + 1))
+    return web.get(url, params=params)
+
+
 def search(web: httpx.Client, query: str, size: int = PER_QUERY, sort: str | None = None) -> list[dict]:
-    r = web.get(f"{EPMC}/search", params={"query": query, "format": "json", "resultType": "core", "pageSize": size,
-                                          **({"sort": sort} if sort else {})})
+    r = get(web, f"{EPMC}/search", {"query": query, "format": "json", "resultType": "core", "pageSize": size,
+                                    **({"sort": sort} if sort else {})})
     r.raise_for_status()
     return [hit(x) for x in r.json().get("resultList", {}).get("result", [])]
 
@@ -132,8 +149,8 @@ def label(web: httpx.Client, generic: str) -> list[dict]:
     name = re.sub(r"[^\w\s-]", "", generic).strip()
     if not name:
         return []
-    r = web.get(FDA, params={"search": f'openfda.generic_name:"{name}" AND _exists_:dosage_and_administration',
-                             "limit": 10, "sort": "effective_time:desc"})
+    r = get(web, FDA, {"search": f'openfda.generic_name:"{name}" AND _exists_:dosage_and_administration',
+                       "limit": 10, "sort": "effective_time:desc"})
     if r.status_code == 404:  # openFDA's answer when nothing matches
         return []
     r.raise_for_status()
@@ -459,7 +476,7 @@ class Research:
                 return search(self.web, q["query"], sort=q.get("sort")), None
             except httpx.HTTPError as e:
                 return [], f"{type(e).__name__}: {str(e)[:200]}"
-        with ThreadPoolExecutor(max(1, len(queries))) as pool:
+        with ThreadPoolExecutor(max(1, min(SEARCH_WORKERS, len(queries)))) as pool:
             fetched = list(pool.map(fetch, queries))
         for q, (_, error) in zip(queries, fetched):
             if error:

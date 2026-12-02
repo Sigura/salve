@@ -673,3 +673,25 @@ A pass over the poor `research-dev` results to find what to change next; held-ou
 
 Order by expected gain per GPU hour: 1 (affects a third of the dev runs, no model change), then 2 and 3 (retrieval,
 which bounds fact right), then 6 (quality), then 4.
+
+## Research loop: search retry and the planner rule, dev rows (expected, written 2026-12-02 before the runs)
+
+Change in the loop: Europe PMC and openFDA calls go through `research.get`, which waits 5 s, then 10 s and tries
+again on a 5xx or a failed connection (3 tries in all; a 4xx is final); at most 4 queries run at once instead of all
+7-14. Candidate planner rule (`salve/rules-candidates/planner-concepts/planner.md`, from the review above: 13 dev
+paper questions never reach the reference, their queries carry outcome words):
+"Keep each query to 2-4 core concepts (...); leave out outcome and measure words such as rate, indication,
+sensitivity, specificity, prognosis, gain or long-term, except "adverse effects" in the harms query."
+
+Rows, dev, 3 seeds, gate on, GPU 3, judge as before:
+1. `research-dev-retry`: this loop with the retry, no rules. Against `research-dev`: runs with a failed query
+   from 30/90 to at most 5/90, runs with every query failed from 8 to 0; reference found +0.03 to +0.08, fact
+   right +0.03 to +0.08, quality +0.03 to +0.10 (the 15 answers citing nothing drop to about 7); seconds +0 to +15%
+   (retries and fewer parallel calls). Europe PMC's state differs between days, so the failed-query counts are the
+   direct measure, the scores only a check.
+2. `research-dev-planner`: the same with `--rules salve/rules-candidates/planner-concepts`, paired against
+   `research-dev-retry` (both arms, same seeds). The targeted failure (reference in no kept source) from about
+   55-60 runs to 35-45; never-found questions from 13 to 7-10; reference found +0.05 to +0.12; fact right +0.03 to
+   +0.08. By the rule bar (the targeted failure at least halves, no dev question worse) it most likely does not pass:
+   the expected drop is a third, not a half. If it does not, it stays out and the planner prompt itself ("the
+   condition, the outcome") is the next thing to look at, as a prompt change measured the same way.

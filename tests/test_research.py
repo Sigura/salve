@@ -188,7 +188,8 @@ def test_label_prefers_a_single_ingredient_product():
     assert label(web, "apixaban")[0]["set_id"] == "41a133ef-e461-48ad-8221-b735bdd0ec25"
 
 
-def test_a_failed_search_is_reported_and_the_rest_still_answers():
+def test_a_failed_search_is_reported_and_the_rest_still_answers(monkeypatch):
+    monkeypatch.setattr(research, "RETRY_WAIT", 0)
     with FakeLLM(doctor) as fake:
         evs = list(Research(httpx.Client(), fake.url, recorded([], failing_query="PUB_YEAR")).run(QUESTION))
     failed = [e["search_failed"] for e in evs if "search_failed" in e]
@@ -305,3 +306,19 @@ def test_an_ok_review_costs_no_rewrite():
         evs = list(Research(httpx.Client(), fake.url, recorded([]), reviewer=research.Member("q", rev.url)).run(QUESTION))
     assert next(e["review"] for e in evs if "review" in e) == {"flags": [], "valid": []}
     assert calls.count("write") == 1 and "flags" not in calls
+
+
+def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_client_error(monkeypatch):
+    monkeypatch.setattr(research, "RETRY_WAIT", 0)
+    answers = iter([503, "drop", 200])
+    def handler(request):
+        a = next(answers)
+        if a == "drop":
+            raise httpx.RemoteProtocolError("Server disconnected", request=request)
+        return httpx.Response(a)
+    assert research.get(httpx.Client(transport=httpx.MockTransport(handler)), "https://www.ebi.ac.uk/x").status_code == 200
+    calls = []
+    web = httpx.Client(transport=httpx.MockTransport(lambda req: calls.append(1) or httpx.Response(404)))
+    assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 404 and len(calls) == 1
+    web = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(503)))
+    assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 503
