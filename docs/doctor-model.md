@@ -908,3 +908,24 @@ So the loop stays opt-in (`/research`, the chat toggle) and is made a default no
 criterion, the reviewer (quality +0.02 to +0.06) cannot close a fact-right gap, so it is not measured next; the next
 work is the writer on missed searches (the draft-first replay, running), retrieval (`research-keep12`, running) and
 the reader on found references.
+
+## Research loop: 12 kept sources, held-out result (`research-keep12`, traces done 2026-12-03 01:10)
+Paired against `research-cited`, 60 held-out questions x 3 seeds, 180/180 traces, no error traces. Reference found
+needs no judge; fact right and quality are not scored (the row ran with `JUDGE=later`).
+
+| | `research-cited` | `research-keep12` | expected |
+|---|---|---|---|
+| reference found | 0.267 | 0.300 (+0.033, interval 0.000 to +0.083) | 0.30-0.36 (+0.04 to +0.10) |
+| papers found | 27/159 | 33/159 | |
+| questions better / worse (found, seed sum) | | 2 / 0 (rs-rk-13, rs-tx-25, all 3 seeds each) | none lost |
+| on the 49 questions with no failed query in `research-cited` | 0.224 | 0.265 (+0.041) | |
+| runs with a failed query | 11/180 | 2/180 | |
+| notes per run | 7.7 | 11.8 | |
+| seconds median | 115 | 193 (+67%) | +30% to +50% |
+
+Against the bar written before the run: the gain is 0.033, at least 0.03, but the paired interval does not exclude 0
+(its low edge is 0.000: the whole gain is two questions). **Not admitted: the default stays 8.** None of the 16
+questions `research-cited` found in all seeds was lost. The gain is below the expected +0.04 to +0.10 and the time
+cost is above the expected one; the dev replay's +3 questions shrank to +2 on held out. Fact right isn't needed for
+the decision and isn't scored for now (it would take ~180 judge calls while the judge is the bottleneck); `KEEP=N`
+stays as a switch.
