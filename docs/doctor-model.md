@@ -929,3 +929,28 @@ questions `research-cited` found in all seeds was lost. The gain is below the ex
 cost is above the expected one; the dev replay's +3 questions shrank to +2 on held out. Fact right isn't needed for
 the decision and isn't scored for now (it would take ~180 judge calls while the judge is the bottleneck); `KEEP=N`
 stays as a switch.
+
+## Research loop: draft-first writer, dev replay result (`research-dev-draft` vs `research-dev-write`, fact right scored 2026-12-03 01:30)
+Both arms replay the writer on the `research-dev-retry` traces (gate on), the drafts from `research-none-dev`; fact
+right only.
+
+| runs | n | A `research-dev-write` | B `research-dev-draft` | `research-none-dev` | expected B |
+|---|---|---|---|---|---|
+| reference not found | 61 | 0.393 | 0.426 | 0.426 | within 0.05 of the doctor alone (met) |
+| reference found | 29 | 0.828 | 0.828 | 0.448 | at least A - 0.03 (met) |
+| all | 90 | 0.533 | 0.556 | 0.433 | A +0.08 to +0.20 (+0.022: not met) |
+
+- B against A: +0.022, interval −0.067 to +0.122; better on 5 questions, worse on 4 (rs-dx-07 3→2, rs-dx-09 3→1,
+  rs-dx-10 1→0, rs-rk-08 3→2); 13/30 solved in all seeds vs 14/30.
+- B against the doctor alone: +0.122, interval −0.000 to +0.267; better on 10, worse on 5.
+- Seconds (replay, writer and gate only): median 31 vs 8; expected +5 to +15% writer time. The draft is rewritten in
+  full, not edited.
+- Supported share not measured (fact right only).
+
+Both per-split expectations are met: the draft-first writer is as good as the doctor alone where the search misses
+and as good as the loop where it finds. The overall expectation assumed A at about 0.3 on the missed runs (from
+`research-dev`); on these retry traces A is already 0.393, so the gap left to close was only 0.033 and the overall
+gain is small. **By the bar written before the replay (+0.08 with the interval excluding 0, at most 2 questions
+worse) it is not admitted**: the `/research` writer stays as it is, `run --draft` stays opt-in. The held-out gap to
+the doctor alone (−0.078 on `research-cited`) is what the draft-first writer was meant to close; whether that
+justifies a held-out row despite the dev bar is the owner's decision, not this replay's.
