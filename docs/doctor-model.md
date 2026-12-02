@@ -720,3 +720,23 @@ Skipped, by the owner's decision on the replay numbers above: catch share 0.04 m
 for what it does catch: unlabelled preprints and `[n]` that point at no source. The stop criterion is read on
 `research-cited` (and `research-keep12`, if admitted) against `research-none`. Unsupported sentences that overclaim in
 words are left to the reviewer (step 5), the only part of the loop that reads meaning.
+
+## Research loop: the doctor alone on dev (expected, written 2026-12-02 before the run)
+
+Seen on held out while `research-none` and `research-cited` were still being scored (113 common pairs): the doctor
+alone has fact right 0.51 against the loop's 0.43. Split by whether the loop found the reference: found 31 pairs,
+loop 0.84 vs alone 0.77; not found 86 pairs, loop 0.28 vs alone 0.43. The writer prompt answers "from nothing else"
+and says when the notes do not answer, so on a missed search it drops what the doctor knows (median 157 words vs 400).
+This came from held-out answers, so by the standing rule it may not shape a change; it is checked on dev first.
+
+Row `research-none-dev` (`NO_RESEARCH=1`, dev, 3 seeds, GPU 3, scored with the judge in the same service), paired
+with `research-dev` (and `research-dev-retry` once scored). Expected:
+- fact right 0.45-0.60 overall (dev loop: 0.467);
+- on the dev runs where the loop did not find the reference (64/90 in `research-dev`): alone 0.40-0.55 vs the loop's
+  0.31 (20/64); on the found runs (26): alone 0.65-0.80 vs the loop's 0.85 (22/26);
+- about 20 s per question.
+
+Next step if on the not-found runs the doctor alone is at least 0.08 above the loop (paired by question, at least
+5 more questions right than wrong): a draft-first writer (the doctor's own answer, then the notes to cite, correct or
+mark it as own knowledge), replayed on the dev traces with both arms. Otherwise the writer stays as it is and the
+held-out gap is recorded as unexplained.
