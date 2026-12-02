@@ -59,6 +59,8 @@ from salve.research import (GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research,
                             search, sentences)
 
 RESULTS = HERE / "results" / "research"
+ITEM_TRIES = 3  # a run question is tried again after a dropped connection, once the doctor answers again
+DOCTOR_WAIT = 900  # seconds to wait for the doctor's /health after a dropped connection before stopping the run
 CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 
@@ -102,8 +104,8 @@ def run(args) -> int:
     sampling = settings.sampling
     for n, (seed, it) in enumerate(todo, 1):
         t0 = time.monotonic()
-        events, error = [], None
-        try:
+        events: list[dict] = []
+        def one(events: list[dict], seed=seed, it=it) -> None:
             conversation = f"{args.label}/{seed}/{it['id']}"
             if args.no_research:
                 d = alone(pipe, settings, sampling, seed, conversation, it["question"])
@@ -117,13 +119,50 @@ def run(args) -> int:
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
-        except (httpx.HTTPError, RuntimeError) as e:
-            error = f"{type(e).__name__}: {str(e)[:300]}"
+        error = attempt(one, events, f"{it['id']} seed {seed}", settings.model_url)
         rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, seed, it["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
         print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
     return 0
+
+
+def doctor_back(model_url: str) -> bool:
+    """Polls the doctor's /health until it answers 200 (True) or DOCTOR_WAIT seconds pass (False)."""
+    url = model_url.rstrip("/").removesuffix("/v1") + "/health"
+    end = time.monotonic() + DOCTOR_WAIT
+    while True:
+        try:
+            if httpx.get(url, timeout=10).status_code == 200:
+                return True
+        except httpx.TransportError:
+            pass
+        if time.monotonic() >= end:
+            return False
+        time.sleep(min(10, max(0.0, end - time.monotonic())))
+
+
+def attempt(fn, events: list[dict], what: str, model_url: str) -> str | None:
+    """Runs fn(events) and returns the error line, or None. A dropped connection (the doctor's server died or
+    restarted) is not an answer: wait until the doctor is back and run the question again, up to ITEM_TRIES; if it
+    does not come back, stop the run (SystemExit) so no question gets an error trace for it; a rerun resumes."""
+    base = list(events)
+    for k in range(1, ITEM_TRIES + 1):
+        events[:] = base
+        try:
+            fn(events)
+            return None
+        except httpx.TransportError as e:
+            error = f"{type(e).__name__}: {str(e)[:300]}"
+            if k == ITEM_TRIES:
+                return error
+            print(f"   {what}: {error}; waiting for the doctor, then try {k + 1}/{ITEM_TRIES}", flush=True)
+            if not doctor_back(model_url):
+                raise SystemExit(f"the doctor at {model_url} did not answer /health for {DOCTOR_WAIT} s after {error};"
+                                 " stopping, a rerun resumes from the stored traces")
+        except (httpx.HTTPError, RuntimeError) as e:
+            return f"{type(e).__name__}: {str(e)[:300]}"
+    return None
 
 
 def progress(events: list[dict]) -> str:
@@ -246,12 +285,11 @@ def replay(args) -> int:
                  "read": notes[h["id"]]["read"] if h["id"] in notes else skipped.get(h["id"], "no text")}
                 for e in t["events"] if "hits" in e for h in e["hits"]]
         events = [e for e in t["events"] if "plan" in e or "hits" in e or "search_failed" in e]
-        t0, error = time.monotonic(), None
-        try:
+        t0 = time.monotonic()
+        def one(events: list[dict], t=t, research=research, hits=hits, notes=notes) -> None:
             events += list(research.answer(want[t["id"]]["question"], hits, t0, trace=True,
                                            stored=notes if args.role == "writer" else None))
-        except (httpx.HTTPError, RuntimeError) as e:
-            error = f"{type(e).__name__}: {str(e)[:300]}"
+        error = attempt(one, events, f"{t['id']} seed {t['seed']}", settings.model_url)
         rec = {"id": t["id"], "seed": t["seed"], "label": args.label, "url": args.url, "replay_of": args.source,
                "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))

@@ -235,3 +235,35 @@ def test_progress_line_shows_stages_notes_failed_queries_and_gate():
     assert research_eval.progress(events) == (
         " (plan 9 search 22 read 88; notes 1/2 relevant; 1 queries failed; gate 2 turns, stripped)")
     assert research_eval.progress([{"answer": {"text": "alone"}}]) == ""
+
+
+def test_a_dropped_doctor_connection_waits_and_runs_the_question_again(monkeypatch):
+    waits = []
+    monkeypatch.setattr(research_eval, "doctor_back", lambda url: waits.append(url) or True)
+    calls = []
+    def flaky(events):
+        calls.append(1)
+        events.append({"note": len(calls)})
+        if len(calls) == 1:
+            raise httpx.ConnectError("Connection refused")
+        events.append({"answer": {"text": "ok"}})
+    events = [{"plan": []}]
+    assert research_eval.attempt(flaky, events, "q seed 0", "http://x/v1") is None
+    assert events == [{"plan": []}, {"note": 2}, {"answer": {"text": "ok"}}] and len(waits) == 1
+
+
+def test_a_doctor_that_does_not_come_back_stops_the_run_and_other_errors_are_not_retried(monkeypatch):
+    monkeypatch.setattr(research_eval, "doctor_back", lambda url: False)
+    def dead(events):
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+    try:
+        research_eval.attempt(dead, [], "q seed 0", "http://x/v1")
+        raise AssertionError("expected SystemExit")
+    except SystemExit as e:
+        assert "a rerun resumes" in str(e)
+    calls = []
+    def bad(events):
+        calls.append(1)
+        raise RuntimeError("model server answered 500")
+    assert research_eval.attempt(bad, [], "q seed 0", "http://x/v1") == "RuntimeError: model server answered 500"
+    assert len(calls) == 1
