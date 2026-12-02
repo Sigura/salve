@@ -225,3 +225,13 @@ def test_rerank_keeps_labels_first_then_the_paper_on_the_question_words():
 def test_retrieval_variants_strip_year_ranges_and_review_words():
     assert research_eval.YEAR_RANGE_RE.sub(" ", "PSA screening 2019-2024").split() == ["PSA", "screening"]
     assert research_eval.REVIEW_WORDS_RE.sub(" ", "PSA screening systematic review meta-analysis").split() == ["PSA", "screening"]
+
+
+def test_progress_line_shows_stages_notes_failed_queries_and_gate():
+    events = [{"plan": []}, {"search_failed": {"query": "q", "kind": "main", "error": "x"}},
+              {"note": {"relevant": True}}, {"note": {"relevant": False}},
+              {"gate": {"turn": 0, "failures": [1]}}, {"gate": {"turn": 1, "failures": [1]}},
+              {"answer": {"text": "", "stages": {"plan": 9.4, "search": 22.0, "read": 88.2}}}]
+    assert research_eval.progress(events) == (
+        " (plan 9 search 22 read 88; notes 1/2 relevant; 1 queries failed; gate 2 turns, stripped)")
+    assert research_eval.progress([{"answer": {"text": "alone"}}]) == ""

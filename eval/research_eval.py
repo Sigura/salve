@@ -122,10 +122,23 @@ def run(args) -> int:
         rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, seed, it["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
-        stages = next((e["answer"].get("stages") for e in events if "answer" in e), None)
-        stages = " (" + " ".join(f"{k} {v:.0f}" for k, v in stages.items()) + ")" if stages else ""
-        print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{stages}{' ' + error if error else ''}", flush=True)
+        print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
     return 0
+
+
+def progress(events: list[dict]) -> str:
+    """The tail of a run's progress line: stage seconds, relevant notes, failed queries, gate turns and stripping."""
+    answer = next((e["answer"] for e in events if "answer" in e), None)
+    notes = [e["note"] for e in events if "note" in e]
+    gates = [e["gate"] for e in events if "gate" in e]
+    failed = sum("search_failed" in e for e in events)
+    parts = [" ".join(f"{k} {v:.0f}" for k, v in (answer or {}).get("stages", {}).items())]
+    parts.append(f"notes {sum(bool(n.get('relevant')) for n in notes)}/{len(notes)} relevant" if notes else "")
+    parts.append(f"{failed} queries failed" if failed else "")
+    if gates:
+        parts.append(f"gate {len(gates)} turns" + (", stripped" if gates[-1]["failures"] else ""))
+    parts = [p for p in parts if p]
+    return " (" + "; ".join(parts) + ")" if parts else ""
 
 
 def reference_found(item: dict, trace: dict) -> bool:
@@ -242,7 +255,7 @@ def replay(args) -> int:
         rec = {"id": t["id"], "seed": t["seed"], "label": args.label, "url": args.url, "replay_of": args.source,
                "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
-        print(f"[{n}/{len(todo)}] {t['id']} seed {t['seed']}: {rec['seconds']} s{' ' + error if error else ''}", flush=True)
+        print(f"[{n}/{len(todo)}] {t['id']} seed {t['seed']}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
     return 0
 
 
