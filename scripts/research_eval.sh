@@ -66,7 +66,8 @@ run_traces() {
 
     local log=work/serve-$LABEL.log
     echo "== serve $MODEL on ${SERVE_DEV:-CUDA1} :$PORT -> $log"
-    scripts/serve.sh "$MODEL" "$PORT" > "$log" 2>&1 &
+    echo "--- $(date -Is) serve $MODEL on ${SERVE_DEV:-CUDA1}" >> "$log"
+    scripts/serve.sh "$MODEL" "$PORT" >> "$log" 2>&1 &
     local spid=$!
     trap 'kill $spid 2>/dev/null; wait $spid 2>/dev/null || true; trap - RETURN' RETURN
     for _ in $(seq 1 120); do
