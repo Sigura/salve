@@ -118,7 +118,7 @@ result row and never for a rule; each with its reference and the verbatim senten
 ```bash
 python -I eval/research_set.py check                     # every fact sentence still at its source (network)
 devbox serve research-eval --llm local -- env SERVE_DEV=CUDA3 scripts/research_eval.sh   # serve, 3 seeds, score, report
-#   env: LABEL, BASE, SPLIT, GATE=1, REVIEWER_ID=<provider server>, NO_RESEARCH=1 (control: plain chat answer), JUDGE=later (traces only) | only (score, report)
+#   env: LABEL, BASE, SPLIT, GATE=1, REVIEWER_ID=<provider server>, NO_RESEARCH=1 (control: plain chat answer), RULES=<rules folder>, JUDGE=later (traces only) | only (score, report)
 python -I eval/research_eval.py run --label L --url URL --seeds 3 --split heldout        # traces in eval/results/research/L/
 python -I eval/research_eval.py score --label L --judge-url URL                          # fact right, quality, reference found
 python -I eval/research_eval.py report --label L --base B                                # paired per question, bootstrap interval
