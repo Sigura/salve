@@ -823,3 +823,15 @@ Added so the next slow row can be split: each answer carries `stages` (seconds o
 check when the gate or reviewer is on), the run's progress line prints them, and `research.get` logs each retry
 (`retry 1/2 www.ebi.ac.uk: HTTP 503`). `scripts/research_eval.sh` will append to the llama-server log with a start line
 instead of overwriting it; that commit waits on `claude/research-draft` until no service runs the script.
+
+## Research loop: search retry, dev row, result (`research-dev-retry`, fact right scored 2026-12-02 21:40)
+
+| label | runs with a failed query | runs with every query failed | reference found | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|---|---|
+| research-dev | 30/90 | 8 | 0.289 | 0.467 (0.500, 0.533, 0.367) | 9/30 | 146 |
+| research-dev-retry | 3/90 | 0 | 0.322 | 0.522 (0.567, 0.500, 0.500) | 14/30 | 240 |
+
+Against the expectation: failed-query runs 30 -> 3 (expected at most 5) and all-failed 8 -> 0, the direct measure,
+met. Reference found +0.033 and fact right +0.056 (interval -0.044 to +0.178; better on 6 questions, worse on 3),
+both inside the expected +0.03 to +0.08. Seconds +64%, outside +0-15% (see "why research-dev-retry took 240 s").
+Quality waits for the full scoring. The retry stays in.
