@@ -761,3 +761,20 @@ Supported share of cited sentences at least 0.6 (fewer cited sentences, each tie
 input is longer by the draft (about 400 words), +5 to +15% writer time.
 Admitted as the `/research` writer if overall fact right gains at least 0.08 with the paired interval excluding 0,
 no more than 2 dev questions lose, and the supported share stays at least 0.6; then one held-out row confirms.
+
+## Research loop: the no-research control, result (`research-none`, held out, 3 seeds, scored 2026-12-02)
+
+| label | reference found | fact right (seeds) | quality | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-none | 0 | 0.517 (0.500, 0.533, 0.517) | - | 22/60 | 19 |
+| research-base | 0.117 | 0.261 | 0.434 | 12/60 | 120 |
+| research-cited (123/180 scored) | 0.289 | 0.400 | 0.563 | 24/60 | 131 |
+
+Against the expectation (fact right 0.15-0.25, 20-40 s): far above on fact right, at the low end on time. The 0.18
+of the baseline's not-found runs was not the doctor's own level; the loop's writer drops what the doctor knows.
+- Alone minus `research-base`: fact right +0.256, interval +0.133 to +0.372, better on 28 questions, worse on 6.
+- Alone minus `research-cited` (partial): +0.083, interval -0.031 to +0.192, better on 16, worse on 13.
+
+Stop criterion, fact-right part (final once `research-cited` is fully scored): the loop is not above
+`research-none`; on the partial scores it is 0.08 below. So far the loop stays opt-in. The dev row
+`research-none-dev` decides whether the draft-first writer replay runs (its expectation above).
