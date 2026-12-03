@@ -485,6 +485,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
 | `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
 | `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
+| `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1294,3 +1295,34 @@ so the rule is **out** whatever its overclaim count: the count is not needed for
 `salve/rules-candidates/writer-overclaim/` stays as a record. With numbers and overclaim both out, the writer side
 gets no more rules (as the expectation said); the work goes to retrieval (planner C, then the search itself). The
 support-judge check goes on, since every quality number depends on that judge.
+
+## Research loop: kind-aware planner prompt, dev search-only result (`research-dev-plan-c`, 2026-12-03 19:00)
+
+| | A current prompt | B (out) | C kind-aware | expected for C |
+|---|---|---|---|---|
+| reference found | 0.322 (29/90) | 0.367 (33) | **0.400 (36)** | 0.36-0.43 |
+| diagnosis / risk / treatment (of 30) | 15 / 2 / 12 | 9 / 9 / 15 | 15 / 9 / 12 | 12-15 / 7-9 / 13-15 |
+| runs without the reference | 61 | 57 | 54 | 51-57 |
+| questions with it in no seed | 20 | 19 | 18 | 16-19 |
+| questions lost (A 3/3, C 0/3) | – | 3 | **2** (rs-dx-10, rs-tx-08) | ≤ 1 |
+| errors, runs with a failed query | 0, 0 | 0, 0 | 0, 2 | |
+
+A, B and C ran on different hours of the same day (Europe PMC drops connections today; the retries covered all but 2
+runs, which still found results for their other queries).
+
+Found, runs without the reference and questions in no seed are in range; treatment is below (12, not 13-15) and 2
+questions are lost, so by its own condition (≥ +0.08 and no question lost) C does **not** get its full row, and the
+halving bar (61 → ≤ 30) is far off: **out**. The two effects did add for diagnosis and risk: diagnosis is back to
+A's 15, risk keeps B's 9. Gained in all 3 seeds: rs-dx-01, rs-rk-01, rs-rk-10, rs-tx-04 (0 → 3), rs-rk-04 (2 → 3).
+
+Why the two are lost (seed 0 queries):
+- rs-dx-10 ("can an ultrasound of the temple arteries replace the biopsy?"): the planner did not read it as a
+  test-accuracy question, so "diagnostic accuracy" was dropped ("giant cell arteritis temporal artery ultrasound
+  biopsy"); A had it.
+- rs-tx-08 ("I'm 72 with no heart disease ... aspirin"): C dropped "elderly", which A kept; the population was what
+  the question turned on, and the reference is the trial in the elderly.
+
+Both are the model applying a conditional instruction to the wrong question: the planner's wording is near what it
+can do. Gains of +0.04 to +0.08 come with 2-3 lost questions in each candidate. With planner wording now tried three
+times (rule, B, C), the next retrieval step is the search side (more hits per query, or a second ranking pass), not
+another prompt. `salve/rules-candidates/planner-prompt-kind/` stays as a record.
