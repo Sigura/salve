@@ -1,3 +1,4 @@
+import itertools
 import json
 import sys
 from argparse import Namespace
@@ -40,7 +41,7 @@ def args(**kw):
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
-                draft_from=None, fact_only=False)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False)
     return Namespace(**{**base, **kw})
 
 
@@ -83,6 +84,21 @@ def test_cited_sentences_map_citations_to_source_texts():
     trace = {"events": [{"note": {"source": "a", "text": "A text"}}, {"note": {"source": "b", "text": "B text"}},
                         {"answer": {"text": "One [1]. Two [2][1]. Three.\n\nSources:\n[1] x", "sources": [{"id": "a"}, {"id": "b"}]}}]}
     assert research_eval.cited_sentences(trace) == [("One [1].", ["A text"]), ("Two [2][1].", ["B text", "A text"])]
+
+
+def test_support_judge_gets_the_whole_source_text_and_the_hit_metadata():
+    long = "x" * 7000 + " END OF TEXT"
+    trace = {"events": [{"hits": [{"id": "a", "title": "Trial A", "year": "2021", "types": "['Journal Article']"}]},
+                        {"note": {"source": "a", "text": long}},
+                        {"answer": {"text": "One [1].\n\nSources:\n[1] x", "sources": [{"id": "a"}]}}]}
+    sent = []
+    class Chat:
+        def complete(self, messages, **kw):
+            sent.append(messages[1]["content"])
+            return {"content": '{"verdict": "yes", "why": "w"}'}
+    assert research_eval.judge_support(Chat(), trace) == [{"sentence": "One [1].", "supported": True, "why": "w"}]
+    assert "END OF TEXT" in sent[0] and "Title: Trial A\nYear: 2021\nPublication types: ['Journal Article']" in sent[0]
+    assert research_eval.cited_sentences(trace) == [("One [1].", [long])]
 
 
 def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
@@ -267,3 +283,77 @@ def test_a_doctor_that_does_not_come_back_stops_the_run_and_other_errors_are_not
         raise RuntimeError("model server answered 500")
     assert research_eval.attempt(bad, [], "q seed 0", "http://x/v1") == "RuntimeError: model server answered 500"
     assert len(calls) == 1
+
+
+def test_full_score_keeps_support_reasons_and_reasons_rejudges_only_answers_scored_without_them(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    support_calls = lambda reqs: sum(b["messages"][0]["content"].startswith("You check whether one sentence") for b in reqs)
+    n = itertools.count()
+    def judge(messages, body):
+        if messages[0]["content"].startswith("You check whether one sentence"):
+            return json.dumps({"verdict": "no" if next(n) % 2 else "yes", "why": "w"})
+        return doctor_and_judge(messages, body)
+    with FakeLLM(judge) as fake:
+        assert research_eval.run(args(url=fake.url)) == 0
+        assert research_eval.score(args(judge_url=fake.url)) == 0
+        path = tmp_path / "base" / "scores.jsonl"
+        scores = [json.loads(l) for l in path.read_text().splitlines()]
+        assert all(len(r["support"]) == r["cited"] and sum(v["supported"] for v in r["support"]) == r["supported"]
+                   and all(v["why"] for v in r["support"]) for r in scores)
+        assert any(r["supported"] < r["cited"] for r in scores)
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url, reasons=True)) == 0
+        assert len(fake.requests) == before
+        path.write_text("".join(json.dumps({k: v for k, v in r.items() if k != "support"}) + "\n" for r in scores))
+        assert research_eval.score(args(judge_url=fake.url, reasons=True)) == 0
+        again = fake.requests[before:]
+        assert research_eval.score(args(judge_url=fake.url, reasons=True)) == 0
+        assert len(fake.requests) == before + len(again)
+    partial = [r for r in scores if r["supported"] < r["cited"]]
+    reasons = [json.loads(l) for l in (tmp_path / "base" / "reasons.jsonl").read_text().splitlines()]
+    assert support_calls(again) == len(again) == sum(r["cited"] for r in partial)
+    assert sorted((r["id"], r["seed"], r["scored_supported"], len(r["support"])) for r in reasons) == sorted(
+        (r["id"], r["seed"], r["supported"], r["cited"]) for r in partial)
+    assert all(v["why"] == "w" for r in reasons for v in r["support"])
+
+
+def test_search_only_run_with_a_plan_prompt_file_stops_after_the_search(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    prompt = tmp_path / "plan_prompt.txt"
+    prompt.write_text("CANDIDATE PLANNER PROMPT\n")
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, label="s", plan_prompt=prompt, search_only=True)) == 0
+    systems = [b["messages"][0]["content"] for b in fake.requests]
+    assert systems and all(s == "CANDIDATE PLANNER PROMPT" for s in systems)
+    traces = [json.loads(p.read_text()) for p in sorted((tmp_path / "s").glob("seed*/*.json"))]
+    assert len(traces) == 4 and all(t["error"] is None and "hits" in t["events"][-1] for t in traces)
+
+
+def test_support_check_scores_each_judge_against_the_labels(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(research_eval, "RESULTS", tmp_path)
+    trace = {"id": "rs-dx-01", "seed": 0, "events": [
+        {"hits": [{"id": "a", "title": "T", "year": "2020", "types": ""}]},
+        {"note": {"source": "a", "text": "Sensitivity was 90% in adults."}},
+        {"answer": {"text": "Sensitivity 90% [1]. In children too [1].\n\nSources:\n[1] x", "sources": [{"id": "a"}]}}]}
+    (tmp_path / "L" / "seed0").mkdir(parents=True)
+    (tmp_path / "L" / "seed0" / "rs-dx-01.json").write_text(json.dumps(trace))
+    labels = [{"id": "rs-dx-01", "seed": 0, "sentence": "Sensitivity 90% [1].", "label": "supported", "borderline": False},
+              {"id": "rs-dx-01", "seed": 0, "sentence": "In children too [1].", "label": "unsupported", "borderline": False}]
+    (tmp_path / "L" / "support_labels.jsonl").write_text("".join(json.dumps(r) + "\n" for r in labels))
+    sent = []
+    class Chat:
+        def __init__(self, *a):
+            pass
+        def complete(self, messages, **kw):
+            sent.append((messages[0]["content"], kw))
+            quote = "sensitivity was 90%  in adults" if "Sensitivity 90%" in messages[1]["content"] else "in children"
+            return {"content": json.dumps({"claims": [{"claim": "c", "quote": quote}], "verdict": "no", "why": "w"})}
+    monkeypatch.setattr(research_eval, "Chat", Chat)
+    args = Namespace(label="L", judge_url="u", judge_key_file=None, judge_model=None, workers=1, variants="quote,think")
+    assert research_eval.support_check(args) == 0
+    out = capsys.readouterr().out
+    assert "| quote | 2/2 | 0 | 2 | 1 (50%) | 1 (50%) | 1/1 | 1 |" in out
+    assert "Then decide" in sent[0][0] and sent[2][1]["chat_template_kwargs"] == {"thinking": True}
+    assert len((tmp_path / "L" / "support_check-quote.jsonl").read_text().splitlines()) == 2
+    research_eval.support_check(args)
+    assert len(sent) == 4

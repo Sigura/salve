@@ -1,6 +1,6 @@
 ---
 name: research-loop
-description: Continue salve's research-loop work (PR #9) in a fresh session - load the state from the repo, check the runs, send the 30-minute Telegram reports, write up finished rows against their expectations. Use when the user says /research-loop, "continue the research loop", or pastes an old research handoff.
+description: Continue salve's research-loop work (PR #10; #9 is merged) in a fresh session - load the state from the repo, check the runs, send the 30-minute Telegram reports, write up finished rows against their expectations. Use when the user says /research-loop, "continue the research loop", or pastes an old research handoff.
 ---
 
 # salve research loop
@@ -8,16 +8,28 @@ description: Continue salve's research-loop work (PR #9) in a fresh session - lo
 The state lives in files, not in a handoff prompt. Read, in this order, and nothing else up front:
 1. `salve/AGENTS.md` (standing rules: expectation before each batch, held out never shapes anything, local models only).
 2. `docs/research-plan.md` (the plan and order).
-3. `docs/doctor-model.md` from the heading `## Research loop: baseline result` to the end: every expectation and
-   result so far. The last sections say what is pending.
-4. PR #9 (`mcp__devbox-gh__pr_status 9`): its `## Changes` list is the to-do list; unchecked items are open.
+3. `docs/doctor-model.md`, not whole (~1k lines): the list of its `##` headings, the section `## Research loop:
+   scores against expectations` (every row against its expectation), and the last 3 sections (the pending
+   expectations and latest results). Any other section only when a decision or an unchecked PR item needs it, by
+   its heading.
+4. The open research PR (#10; #9 is merged), `mcp__devbox-gh__pr_status 10`: its `## Next` and unchecked
+   `## Changes` items are the to-do list.
 
-Read 1-3 and run `scripts/research_status.sh` in one Bash call, in parallel with 4 and `mcp__devbox-jobs__serve_list`;
-separate the files with `echo "--- name"` (a bare `====` is a zsh parse error). Start from the PR's `## Next`. Report to the user in a few lines: what
+Read 1-3 and run `scripts/research_status.sh` in one Bash call, in parallel with 4 and `mcp__devbox-jobs__serve_list`:
+```
+cd /home/sigura/salve; d=docs/doctor-model.md
+echo "--- AGENTS"; cat salve/AGENTS.md; echo "--- plan"; cat docs/research-plan.md
+echo "--- headings"; grep -n '^## ' $d
+echo "--- scores"; sed -n '/^## Research loop: scores against expectations/,/^## Research loop: baseline result/p' $d | sed '$d'
+echo "--- last 3"; tail -n +$(grep -n '^## ' $d | tail -3 | head -1 | cut -d: -f1) $d
+echo "--- status"; scripts/research_status.sh
+```
+(a bare `====` separator is a zsh parse error). Keep the scores section current: a row's result goes into it when
+its own section is written. Start from the PR's `## Next`. Report to the user in a few lines: what
 finished since the PR was last updated, what runs, what is on them.
 
 ## Working rules
-- Branch `claude/research-ranking`, one PR (#9); commit there, push with `mcp__devbox-gh__push`. After each finished
+- Branch `claude/research-ranking`, one open PR (#10); commit there, push with `mcp__devbox-gh__push`. After each finished
   piece: write it in `docs/doctor-model.md` against its expectation, commit, push, then re-fetch the PR body and
   update its checklist with `mcp__devbox-gh__update_pr`.
 - Write the expectation in `docs/doctor-model.md` and commit it before any run or replay it is for.
@@ -38,6 +50,6 @@ finished since the PR was last updated, what runs, what is on them.
   numbers back; keep raw dumps out of this session. Write-ups and commits stay here.
 
 ## Measuring whether this setup helps
-At each handoff (end of a session), add one line to the PR #9 body under `## Workflow check`:
+At each handoff (end of a session), add one line to the PR #10 body under `## Workflow check`:
 `<date> | session start: tool calls until the first useful action | 30-min report: tool calls, approx. KB of tool
 output | missed events | handoff lost: yes/no`. The baseline is the session of 2026-12-01/02 (see that section).

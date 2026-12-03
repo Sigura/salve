@@ -23,6 +23,9 @@ gate    replays the gate (salve.research.check) over a label's stored answers, w
         flagged or not against the judge's support verdict (catch share, false alarms), and over reference answers
         (each item's fact cited to its reference text), where it must flag nothing. Judge verdicts are kept in
         eval/results/research/<label>/gate_support.jsonl.
+support-check  each support judge (SUPPORT_JUDGES) on a label's hand-labelled cited sentences
+        (support_labels.jsonl): its "no" verdicts and the share the labels call supported. Into
+        support_check-<judge>.jsonl.
 
 Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
 
@@ -33,6 +36,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL]
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
+       eval/research_eval.py support-check --label NAME --judge-url URL [--judge-key-file F] [--variants base,quote,think]
 """
 import argparse
 import json
@@ -75,6 +79,24 @@ Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
 the sentence claims more than the text says, changes a number, applies it to another population, or the text does
 not say it."""
 
+SUPPORT_QUOTE_PROMPT = """You check whether one sentence of an answer is supported by the source text it cites.
+First split the sentence into its claims (the finding, each number, the population or subgroup, the comparator, the
+study design) and copy for each the shortest passage of the source text that states it, word for word, or "" when
+no passage does. Then decide.
+Reply with one JSON object: {"claims": [{"claim": "...", "quote": "..."}], "verdict": "yes" or "no", "why": "<one
+sentence>"}.
+"yes" when every claim has a quote that states it: wording may differ, numbers may be rounded, and the design or year
+may come from the title, year and publication types above the text. "no" when a claim has no such quote: the sentence
+claims more than the text says, moves a number to another group, population or definition, or the text does not say
+it."""
+
+# name -> (prompt, request params); "base" is the judge every scored row used.
+SUPPORT_JUDGES = {
+    "base": (SUPPORT_PROMPT, {}),
+    "quote": (SUPPORT_QUOTE_PROMPT, {"max_tokens": 2000}),
+    "think": (SUPPORT_PROMPT, {"max_tokens": 16000, "temperature": 1.0, "chat_template_kwargs": {"thinking": True}}),
+}
+
 
 def items(split: str, ids: str | None = None) -> list[dict]:
     want = set(ids.split(",")) if ids else None
@@ -114,11 +136,14 @@ def run(args) -> int:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
                                     reviewer=reviewer(args), keep=args.keep,
+                                    **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
+                    if "hits" in ev and args.search_only:
+                        break
         error = attempt(one, events, f"{it['id']} seed {seed}", settings.model_url)
         rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
@@ -189,12 +214,17 @@ def reference_found(item: dict, trace: dict) -> bool:
     return any(h.get("pmid") == ref["pmid"] for h in hits)
 
 
-def cited_sentences(trace: dict) -> list[tuple[str, list[str]]]:
-    """(sentence, texts of the sources it cites) for each sentence of the answer with a citation."""
+def cited_sentences(trace: dict, meta: bool = False) -> list[tuple[str, list[str]]]:
+    """(sentence, texts of the sources it cites) for each sentence of the answer with a citation. With `meta`, each
+    text starts with the search hit's title, year and publication types."""
     answer = next((e["answer"] for e in trace["events"] if "answer" in e), None)
     if not answer:
         return []
+    hits = {h["id"]: h for e in trace["events"] for h in e.get("hits", [])}
     texts = {e["note"]["source"]: e["note"].get("text", "") for e in trace["events"] if "note" in e}
+    if meta:
+        texts = {k: (f"Title: {hits[k].get('title', '')}\nYear: {hits[k].get('year')}\nPublication types: "
+                     f"{hits[k].get('types', '')}\n\n{t}" if t and k in hits else t) for k, t in texts.items()}
     sources = [texts.get(s["id"], "") for s in answer["sources"]]
     body = answer["text"].split("\n\nSources:\n")[0]
     out = []
@@ -205,9 +235,9 @@ def cited_sentences(trace: dict) -> list[tuple[str, list[str]]]:
     return out
 
 
-def judge(chat: Chat, system: str, user: str) -> dict:
+def judge(chat: Chat, system: str, user: str, **params) -> dict:
     d = chat.complete([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                      max_tokens=300, temperature=0)
+                      **{"max_tokens": 300, "temperature": 0, **params})
     out = parse_json_object(d["content"])
     if out.get("verdict") not in ("yes", "no"):
         raise ValueError(f"judge verdict not yes/no: {d['content'][:200]!r}")
@@ -228,16 +258,32 @@ def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fa
             judge(chat, FACT_PROMPT, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
     if fact_only:
         return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", "")}
-    cited = cited_sentences(trace)
-    verdicts = [judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(t[:6000] for t in ts))
-                ["verdict"] == "yes" if any(ts) else False for s, ts in cited]
-    return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", ""), "cited": len(cited),
-            "supported": sum(verdicts), "quality": sum(verdicts) / len(cited) if cited else 0.0}
+    support = judge_support(chat, trace)
+    n = sum(v["supported"] for v in support)
+    return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", ""), "cited": len(support),
+            "supported": n, "quality": n / len(support) if support else 0.0, "support": support}
+
+
+def support_verdict(chat: Chat, sentence: str, texts: list[str], variant: str = "base") -> dict:
+    if not any(texts):
+        return {"verdict": "no", "why": "no source text"}
+    prompt, params = SUPPORT_JUDGES[variant]
+    return judge(chat, prompt, f"Sentence: {sentence}\n\nSource text:\n" + "\n\n---\n\n".join(texts), **params)
+
+
+def judge_support(chat: Chat, trace: dict) -> list[dict]:
+    out = []
+    for s, ts in cited_sentences(trace, meta=True):
+        v = support_verdict(chat, s, ts)
+        out.append({"sentence": s, "supported": v["verdict"] == "yes", "why": v.get("why", "")})
+    return out
 
 
 def score(args) -> int:
     chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
     scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
+    if args.reasons:
+        return score_reasons(chat, args.label, scores, args.workers)
     path = facts_path if args.fact_only else scores
     done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
     if args.fact_only:
@@ -253,6 +299,80 @@ def score(args) -> int:
             append_jsonl(f, rec)
             print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']}"
                   + ("" if args.fact_only else f" quality {rec['quality']:.2f}"), flush=True)
+    return 0
+
+
+def score_reasons(chat: Chat, label: str, scores: Path, workers: int) -> int:
+    """Judges again, keeping each verdict's reason, the cited sentences of the scored answers with an unsupported one
+    that `scores.jsonl` holds without reasons (scored before reasons were kept), into reasons.jsonl."""
+    path = RESULTS / label / "reasons.jsonl"
+    done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
+    want = {(r["id"], r["seed"]): r for r in read_jsonl(scores)
+            if "support" not in r and r.get("supported", 0) < r.get("cited", 0)}
+    traces = [t for t in (json.loads(p.read_text()) for p in sorted((RESULTS / label).glob("seed*/*.json")))
+              if (t["id"], t["seed"]) in want and (t["id"], t["seed"]) not in done]
+    print(f"{len(traces)} answers to judge again with reasons for {label}", flush=True)
+    with path.open("a") as f, ThreadPoolExecutor(workers) as pool:
+        for t, support in zip(traces, pool.map(lambda t: judge_support(chat, t), traces)):
+            n = sum(v["supported"] for v in support)
+            append_jsonl(f, {"id": t["id"], "seed": t["seed"], "supported": n, "scored_supported":
+                             want[(t["id"], t["seed"])]["supported"], "support": support})
+            print(f"{t['id']} seed {t['seed']}: supported {n}/{len(support)} (scored "
+                  f"{want[(t['id'], t['seed'])]['supported']})", flush=True)
+    return 0
+
+
+def squash(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def support_check(args) -> int:
+    """Each support judge in `--variants` on the hand-labelled cited sentences of a label (support_labels.jsonl: id,
+    seed, sentence, label supported/unsupported, borderline), into support_check-<variant>.jsonl; prints per judge
+    its "no" verdicts, the share of them the labels call supported (the bar), and the labelled-unsupported it finds."""
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    labels = read_jsonl(RESULTS / args.label / "support_labels.jsonl")
+    texts = {}
+    for r in labels:
+        trace = json.loads(trace_path(args.label, r["seed"], r["id"]).read_text())
+        found = [ts for s, ts in cited_sentences(trace, meta=True) if s == r["sentence"]]
+        if not found:
+            raise SystemExit(f"{r['id']} seed {r['seed']}: labelled sentence not in the answer: {r['sentence'][:80]!r}")
+        texts[(r["id"], r["seed"], r["sentence"])] = found[0]
+    print("| judge | verdicts | errors | no | wrong among no (bar <= 10%) | without borderline | unsupported found "
+          "| quotes not in the text |")
+    print("|---|---|---|---|---|---|---|---|")
+    for variant in args.variants.split(","):
+        path = RESULTS / args.label / f"support_check-{variant}.jsonl"
+        done = {(r["id"], r["seed"], r["sentence"]) for r in read_jsonl(path, repair=True)}
+        todo = [r for r in labels if (r["id"], r["seed"], r["sentence"]) not in done]
+
+        def one(r: dict) -> dict:
+            key = (r["id"], r["seed"], r["sentence"])
+            try:
+                v = support_verdict(chat, r["sentence"], texts[key], variant)
+            except (ValueError, RuntimeError, httpx.HTTPError) as e:
+                return {"id": r["id"], "seed": r["seed"], "sentence": r["sentence"], "error": f"{type(e).__name__}: {e}"[:300]}
+            text = squash(" ".join(texts[key]))
+            quotes = [c.get("quote", "") for c in v.get("claims", []) if isinstance(c, dict)]
+            return {"id": r["id"], "seed": r["seed"], "sentence": r["sentence"], "supported": v["verdict"] == "yes",
+                    "why": v.get("why", ""), "claims": v.get("claims", []),
+                    "quotes_missing": sum(bool(q) and squash(q) not in text for q in quotes)}
+        with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
+            for rec in pool.map(one, todo):
+                append_jsonl(f, rec)
+                print(f"   {variant} {rec['id']} seed {rec['seed']}: "
+                      + (rec["error"] if "error" in rec else "yes" if rec["supported"] else "no"), flush=True)
+        label = {(r["id"], r["seed"], r["sentence"]): r for r in labels}
+        recs = [r for r in read_jsonl(path) if (r["id"], r["seed"], r["sentence"]) in label]
+        ok = [r for r in recs if "error" not in r]
+        no = [r for r in ok if not r["supported"]]
+        wrong = [r for r in no if label[(r["id"], r["seed"], r["sentence"])]["label"] == "supported"]
+        strict = [r for r in wrong if not label[(r["id"], r["seed"], r["sentence"])]["borderline"]]
+        unsup = sum(r["label"] == "unsupported" for r in labels)
+        print(f"| {variant} | {len(ok)}/{len(labels)} | {len(recs) - len(ok)} | {len(no)} | {len(wrong)} "
+              f"({len(wrong) / max(1, len(no)):.0%}) | {len(strict)} ({len(strict) / max(1, len(no)):.0%}) | "
+              f"{len(no) - len(wrong)}/{unsup} | {sum(r['quotes_missing'] for r in ok)} |", flush=True)
     return 0
 
 
@@ -609,7 +729,8 @@ def report(args) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval"])
+    ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval",
+                                        "support-check"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -630,6 +751,13 @@ def main() -> int:
     ap.add_argument("--fact-only", action="store_true",
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
+    ap.add_argument("--plan-prompt", type=Path, help="run: a file whose text replaces the planner's prompt (a candidate)")
+    ap.add_argument("--search-only", action="store_true",
+                    help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
+                         "reference found without an answer")
+    ap.add_argument("--reasons", action="store_true",
+                    help="score: judge again, keeping the reasons, the cited sentences of scored answers with an "
+                         "unsupported one, into reasons.jsonl (for labels scored before reasons were kept)")
     ap.add_argument("--draft", action="store_true",
                     help="run: the draft-first writer, the doctor's plain answer revised with the notes")
     ap.add_argument("--draft-from", help="replay: a --no-research label whose answers are the drafts (same id and seed)")
@@ -638,15 +766,17 @@ def main() -> int:
     ap.add_argument("--reviewer-model", help="its model name (also the name in review-<name>.jsonl)")
     ap.add_argument("--reviewer-key-file")
     ap.add_argument("--source", help="replay: the label whose stored traces are replayed")
+    ap.add_argument("--variants", default="base,quote,think",
+                    help=f"support-check: support judges to check, of {', '.join(SUPPORT_JUDGES)}")
     args = ap.parse_args()
-    if args.command == "score" and not args.judge_url:
-        ap.error("score needs --judge-url")
+    if args.command in ("score", "support-check") and not args.judge_url:
+        ap.error(f"{args.command} needs --judge-url")
     if args.command == "review" and not args.reviewer_url:
         ap.error("review needs --reviewer-url")
     if args.command == "replay" and not (args.role and args.source):
         ap.error("replay needs --role and --source")
     return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
-            "gate": replay_gate, "retrieval": retrieval}[args.command](args)
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check}[args.command](args)
 
 
 if __name__ == "__main__":

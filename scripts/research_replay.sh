@@ -7,7 +7,9 @@
 #      answers are the drafts), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
 #      PORT (8097), SERVE_RESTARTS (3, as in research_eval.sh), JUDGE_ID (deepseek-v4.1-flash),
 #      JUDGE=later (replays only; score later with JUDGE=only),
-#      FACT_ONLY=1 (score and report fact right only: one judge call per answer).
+#      FACT_ONLY=1 (score and report fact right only: one judge call per answer),
+#      REASONS=1 with JUDGE=only (judge again, keeping the reasons, the cited sentences of each arm's scored answers
+#      with an unsupported one, into reasons.jsonl; no report).
 set -euo pipefail
 export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
@@ -77,7 +79,9 @@ run() {
     for arm in $ARMS; do
         echo "== score ${arm%%:*} with $JUDGE_ID"
         python -I eval/research_eval.py score --label "${arm%%:*}" --judge-url "$judge_url" \
-            ${judge_key:+--judge-key-file "$judge_key"} $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) || return 1
+            ${judge_key:+--judge-key-file "$judge_key"} $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) \
+            $([[ ${REASONS:-0} == 1 ]] && echo --reasons) || return 1
+        [[ ${REASONS:-0} == 1 ]] && continue
         echo "== report ${arm%%:*}"
         python -I eval/research_eval.py report --label "${arm%%:*}" --split "$SPLIT" ${first:+--base "$first"} \
             $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) || return 1

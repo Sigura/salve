@@ -467,6 +467,30 @@ reviewer whose balanced accuracy is higher on dev goes into the end-to-end rows.
 same loop without it): quality +0.02 to +0.06, fact right within ±0.03, seconds +20 to +40% (one review call, a flag
 judgement and a rewrite in a minority of answers). If the replay's balanced accuracy is under 0.55, no row is run.
 
+## Research loop: scores against expectations (kept up to date; each row's details in its own sections below)
+
+| row | split | found | fact right | quality | solved all seeds | s | expected | verdict |
+|---|---|---|---|---|---|---|---|---|
+| `research-base` | held out | 0.117 | 0.261 | 0.434 | 12/60 | 120 | found ~0.1 (revised) | found as revised; fact right, quality below the first expectation |
+| `research-cited` | held out | 0.267 | 0.439 | 0.604 | 24/60 | 127 | vs base: found +0.15-0.25, fact right +0.05-0.15, quality ±0.05, s +0-15% | found +0.15; fact right **+0.178**; quality **+0.170**; s +6%. Stays in |
+| `research-none` | held out | 0 | 0.517 | – | 22/60 | 19 | fact right 0.15-0.25 | far above; loop −0.078 against it: stop criterion not met |
+| `research-keep12` | held out | 0.300 | not scored | – | – | 211 | vs cited: found +0.04-0.10, s +30-50% | +0.033 (interval 0.000 to +0.083); s +67%. **Not admitted**, default 8 |
+| `research-dev` | dev | 0.289 | 0.467 | 0.587 | 9/30 | 146 | found ~0.33, fact right 0.25-0.4 | found a bit low, fact right above |
+| `research-dev-retry` | dev | 0.322 | 0.522 | 0.664 | 14/30 | 240 | vs dev: failed-query runs ≤ 5/90, found, fact right +0.03-0.08, quality +0.03-0.10; s +0-15% | 3/90; +0.033; +0.056; +0.077; s **+64%**. Stays in |
+| `research-dev-planner` | dev | 0.400 | 0.511 | 0.685 | 13/30 | 139 | vs retry: found +0.05-0.12, failure 61 → 35-45, fact right +0.03-0.08 | +0.078; 61 → 54; −0.011, 4 questions worse; quality +0.021. **Out** |
+| `research-none-dev` | dev | 0 | 0.433 | – | 9/30 | 26 | 0.45-0.60; not found 0.40-0.55; found 0.65-0.80; ~20 s | 0.433; 0.438; 0.42; 26 s |
+| `research-dev-draft` (replay) | dev | 0.322 | 0.556 | – | 13/30 | 39 | vs write: +0.08-0.20; not found ≈ alone; found ≥ A − 0.03 | +0.022; 0.426 = alone; 0.828 = A. **Not admitted** |
+| `research-dev-numbers` (replay) | dev | 0.322 | 0.522 | – | 12/30 | 9 | vs write: gate numbers 28 → 5-12, fact right ±0.02 | 28 → 24; −0.011, 2 questions worse. **Out** |
+| `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
+| `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
+| `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
+| `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
+
+The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
+loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
+overall the doctor alone is ahead on held out. Prompt rules have not moved the doctor so far (planner and writer
+numbers both out).
+
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
 Traces 2026-11-30/12-01 on GPU 3 (main's loop: default Europe PMC ranking, no gate, no reviewer); judge
@@ -1023,3 +1047,250 @@ The writer keeps deriving the same numbers with the rule in its prompt: "85%" fr
 within the expectation. **Out** on both counts of the bar: the failure falls by a seventh, not by half, and 2 dev
 questions get worse. `salve/rules/writer.md` stays empty; the candidate stays in `salve/rules-candidates/writer-numbers`
 as a record. The gate's rewrite turns remain what handles these numbers.
+
+## Research loop: unsupported cited sentences, the judge's reasons (expected, written 2026-12-03 before the judge run)
+
+`failures` counts 63 answers on `research-dev-retry` with an unsupported cited sentence (25 questions): 98 unsupported
+of the 257 cited sentences in those answers (337 cited in all 90). `score` kept only each support verdict, not its
+reason, so the grouping needs the judge again: `score --reasons` (`REASONS=1 JUDGE=only` in `research_replay.sh`)
+judges the cited sentences of those 63 answers once more and keeps each reason in `reasons.jsonl`; a full `score`
+now keeps them in `scores.jsonl` (`support`). Of the 63 answers, 24 have the reference found, 34 the fact right; 11
+hold one of the 28 gate turn-0 number failures.
+
+Expected:
+- the judge again: 85-110 unsupported of the 257 (temperature 0, but not shown to repeat); at least 50 of the 63
+  answers again with an unsupported sentence. A larger drift makes the grouping a sample of the judge's noise, and
+  it is reported as such.
+- groups, by the share of the unsupported sentences: stronger wording than the source (an overclaim, a hedge
+  dropped, a population widened) 35-55%, as in the `research-base` gate replay; the model's own knowledge cited to
+  a source that doesn't cover it 15-30%; a number derived or not in the source 10-25% (at most the 28 the gate
+  saw); the wrong `[n]` (the claim is in another note) 5-15%; judge errors (the source does say it) at most 10%.
+- a writer rule is drafted only for a group on at least 3 dev questions that one writer instruction can target and
+  the gate can't see (so not the numbers, whose rule is out); the largest such group is likely the overclaim. Its
+  two-arm replay gets its own expectation first.
+
+## Research loop: the planner prompt, dev search-only check (expected, written 2026-12-03 before the runs)
+
+The planner-concepts rule (appended to the prompt) is out: runs without the reference kept 61 -> 54 on
+`research-dev-retry`, fact right -0.011. It asked for 2-4 core concepts and no outcome words while the prompt itself
+still asks for "the condition, the outcome". The candidate `salve/rules-candidates/planner-prompt/plan_prompt.txt`
+replaces that line: 2-4 terms, the condition, the test or treatment, the population only when the question turns
+on it, no outcome or measure words, "adverse effects" in the harms query; the kinds and drugs are unchanged.
+
+Reference found depends only on the planner and the search, so the first check stops each run after the search
+(`SEARCH_ONLY=1`, ~30 s a run instead of ~240): both arms on the same day, dev, 3 seeds, one after the other on
+GPU 3: A `research-dev-plan-a` with the current prompt, B `research-dev-plan-b` with the candidate
+(`PLAN_PROMPT=`). Expected:
+- A: reference found 0.30-0.36 and 57-63 runs without the reference kept (as `research-dev-retry`; Europe PMC's
+  state moves it by a few runs).
+- B: found +0.06 to +0.14 over A (the rule gave +0.078 with the old line still in the prompt); runs without the
+  reference 42-52; questions with the reference in no seed from A's count down by 2-5; at most 1 question found in
+  A's 3 seeds and in none of B's.
+- the bar (the same as for a rule): the targeted failure at least halves, no question lost. B is unlikely to halve
+  it (expected a fifth to a third), so it is most likely out at this check, and the full row (fact right, ~4 h of
+  doctor time and ~5 h of judge) is run only if it passes. If it is out, what's left on the planner side is that
+  39/81 dev paper runs have the reference in no query's top 100: a search problem as much as a wording one.
+
+## Research loop: unsupported cited sentences, result (`research-dev-retry` rejudged with reasons, 2026-12-03 12:50)
+
+The judge again: **98 unsupported of 257** cited sentences (expected 85-110), the same total as the first scoring;
+all 63 answers again hold one (expected ≥ 50), on 25 questions. The grouping is not a sample of judge drift.
+
+Groups (the `researcher` agent read every reason and checked ~55 of the 98 against the trace's notes; the rest from
+the reason alone, ±5):
+
+| group | sentences | share | questions | expected share |
+|---|---|---|---|---|
+| overclaim | 39 | 40% | 17 | 35-55% |
+| own knowledge cited | 11 | 11% | 5 | 15-30% |
+| number derived / not in source | 2 | 2% | 1 | 10-25% |
+| wrong `[n]` | 0 | 0% | 0 | 5-15% |
+| judge error (the note says it) | 36 | 37% | 14 | ≤ 10% |
+| other (list item left out, wrong count noun, the user's details applied) | 10 | 10% | 4 | – |
+
+- Overclaim as expected, mostly not a stronger verb but a figure moved to the wrong group: a number kept but
+  attached to another subgroup, definition, study or population (~27: "43.8% sensitivity" of the AND definition
+  given for the test, a men-only rate ratio for everyone, hypertensive disorders of pregnancy as "pre-eclampsia");
+  superlatives and verbs (~8: "highest", "superior to both", "did not increase" for "did not reduce").
+- Numbers 2, not 10-25: the gate's rewrite turns already strip derived numbers before scoring (the 28 gate turn-0
+  failures are fixed or dropped), so few reach the judge.
+- **Judge errors 37%, far above ≤ 10%.** The support judge sees each cited source's text cut at 6000 characters
+  (`judge_support`), and no metadata. 58 of the 98 unsupported sentences cite a source longer than that, against 45
+  of the 159 supported ones (59% vs 28%); ~16 of the 36 are the year, study type or population, which the writer
+  takes from the note's metadata, ~20 a fact the note's quote holds. The quality column (cited sentences supported)
+  so far undercounts by roughly a third of its failures, alike in every row, so the paired comparisons stand but
+  the absolute level does not.
+- A writer rule qualifies on the bar's first part (overclaim: 17 questions, one instruction can target it, the gate
+  checks numbers, not which group a number belongs to): "keep each figure with the population, comparator and
+  definition the note gives it". Its effect is measured by the support judge, so the judge comes first: the support
+  judge gets the source text uncut (or the reader's span) and the note's year and type, rescored on
+  `research-dev-retry` with its own expectation; then the overclaim rule's two-arm replay.
+
+## Research loop: the support judge, uncut source and its metadata (expected, written 2026-12-03 before the rescore)
+
+37% of the unsupported cited sentences on `research-dev-retry` were judge errors (section above): the support judge
+saw each cited source cut at 6000 characters and no metadata, while the writer's notes come from up to 12000
+characters (what the reader read) and the search hit's title, year and publication type. The change: the support
+judge in `score` gets each cited source's whole read text and, above it, the hit's title, year and publication types
+(source-side only, not the reader's study type, n or population, so a reader error still counts against the
+answer). The gate and reviewer checks (`gate_support.jsonl`) keep the old prompt for now; their caches hold old
+verdicts.
+
+Rescore on the same answers: label `research-dev-retry-sj` with the traces of `research-dev-retry` and its fact
+verdicts (`facts.jsonl`), so only the support verdicts are new; `report --label research-dev-retry-sj --base
+research-dev-retry`. Expected:
+- unsupported 98 → 65-80 of the 337 cited sentences (most of the ~16 metadata and ~20 note-quote judge errors flip;
+  some of those quotes lie in the cut part, some the judge still misses); 0-5 of the 239 supported turn unsupported.
+- the overclaim group stays: at least 33 of its 39 still unsupported.
+- quality 0.664 → +0.05 to +0.10 (paired, interval above 0); fact right and found unchanged (same verdicts).
+- the bar for the new judge: judge errors among the unsupported ≤ 10%, checked by the `researcher` agent on all
+  of them against the notes and source text, as before. If it holds, every row's quality is rescored with it before
+  the overclaim writer rule's replay (fact right does not change).
+- time: longer prompts on a one-request judge, ~1-1.3 calls/min: ~4-5 h for 337 sentences.
+
+## Research loop: the planner prompt, dev search-only result (`research-dev-plan-a` / `-plan-b`, 2026-12-03 13:20)
+
+| | A current prompt | B candidate | expected |
+|---|---|---|---|
+| reference found | 0.322 (29/90) | 0.367 (33/90) | A 0.30-0.36; B +0.06 to +0.14 |
+| runs without the reference | 61 | 57 | A 57-63; B 42-52 |
+| questions with it in no seed | 20 | 19 | B 2-5 fewer |
+| questions lost (A 3/3, B 0/3) | – | 3 (rs-dx-02, rs-dx-06, rs-dx-10) | ≤ 1 |
+| failed runs | 0 | 0 | |
+
+A as expected. B +0.044, below the range; the failure falls 61 → 57, not by half, and 3 questions are lost:
+**out**, the full row is not run. `salve/rules-candidates/planner-prompt/` stays as a record.
+
+The change is not noise around zero but two effects by kind that cancel: found per kind A → B diagnosis 15 → 9,
+risk 2 → 9, treatment 12 → 15 (of 30 each). Gained: rs-dx-01, rs-rk-01, rs-rk-10, rs-tx-04 0 → 3 of 3, rs-rk-04 2 → 3;
+the shorter queries without "prognosis outcomes", "survival benefit", "efficacy" find the paper. Lost: the three
+diagnosis questions whose reference is a diagnostic-accuracy review, where B dropped "diagnostic accuracy" and
+"meta-analysis" ("Helicobacter pylori urea breath test stool antigen serology diagnostic accuracy" → "... stool
+antigen"). The ban on measure words helps prognosis and treatment questions and hurts diagnosis ones. A candidate
+that keeps "diagnostic accuracy" (and "systematic review meta-analysis" in the review query) for test questions
+would, if the two effects add, reach ~0.43 (dx 15, rk 9, tx 15): +0.11, failure 61 → ~51, still short of halving
+it. It needs its own expectation and search-only check; the 39/81 paper runs with the reference in no query's top
+100 remain a search limit no planner wording has moved by more than a few runs.
+
+## Research loop: the support judge, uncut source and its metadata, result (`research-dev-retry-sj`, 2026-12-03 16:40)
+
+| | old judge (`research-dev-retry`) | new judge (`research-dev-retry-sj`) | expected |
+|---|---|---|---|
+| unsupported of 337 cited | 98 | 75 | 65-80 |
+| unsupported → supported / supported → unsupported | – | 33 / 10 | – / 0-5 |
+| quality | 0.664 | 0.753 | +0.05 to +0.10 |
+| fact right, found | 0.522, 0.322 | 0.522, 0.322 | unchanged |
+| judge errors among the unsupported | 36 of 98 (37%) | **31 of 75 (41%)**; 22 (29%) without 9 borderline | ≤ 10% |
+
+Quality +0.089 (interval +0.036 to +0.149; better on 14 questions, worse on 3). The judge died once mid-run (the
+llm_coder judge service restarted at 14:23); the score resumed from 33 answers after the restart.
+
+The `researcher` agent checked all 75 against the note's text and the hit's metadata (the two 12000-character papers
+by term search, not read whole), the 10 supported → unsupported flips, and 10 of the 33 other flips:
+- the 33 that became supported are mostly right (9 of 10 sampled: the year from the hit, text past 6000 characters);
+- the 10 that became unsupported are mostly wrong (9 of 10: the population or the figure is in the text);
+- the 75: overclaim 31 (9 questions; a figure moved to another subgroup, definition or population, as before), judge
+  error 31 (14 questions), other 9 (a narrative review called a systematic review, a sentence-split fragment, the
+  user's case applied), own knowledge 4, numbers 0, wrong `[n]` 0;
+- the judge disagrees with itself across seeds on the same sentence and source (the German microsimulation; "90%
+  sensitivity, a negative does not rule out").
+
+The count and quality moved as expected, the bar did not: **the judge with the whole text is still wrong on 3-4 of
+10 sentences it marks unsupported**, so the missing text explained the false "no"s it fixed but not the judge's own
+misreadings, which it now makes on longer inputs as well. The change stays (it fixes 33 and the paired comparison
+improves), but quality numbers remain a noisy measure; its absolute level is ~0.85 by the agent's reading (75 − 31
+real failures of 337, per sentence), not 0.75. A writer rule aimed at the 31 real overclaims (~9% of cited sentences)
+cannot be told from this judge's noise on 90 answers. Before the overclaim rule is scored: a better support judge
+(thinking on, or a sentence-and-quote prompt), checked against these hand-checked labels first: `eval/results/research/research-dev-retry-sj/support_labels.jsonl`
+(85 sentences: the 75 unsupported, which include the 10 reverse flips, and 10 sampled other flips; `label`,
+`group`, `borderline`, `checked`; local, results are not in git). Rows are not rescored with this judge.
+
+## Research loop: writer overclaim rule, dev replay (expected, written 2026-12-03 before the replay)
+
+The largest real group of unsupported cited sentences on `research-dev-retry` is the overclaim: 31 of 337 cited
+sentences on 9 dev questions by the hand check (section above), mostly a figure attached to another subgroup,
+definition, population or study. The gate checks that a number is in the source, not which group it belongs to.
+Candidate `salve/rules-candidates/writer-overclaim/writer.md` (one line): keep each number and finding with the
+population, subgroup, comparator and definition the note gives it, use the note's verb and hedge, no "highest",
+"superior", "confirms", "proves" unless the note says so.
+
+Replay on the `research-dev-retry` traces with the gate on, same notes and seeds: A `research-dev-write` (done, the
+current writer), B `research-dev-overclaim` (`--rules salve/rules-candidates/writer-overclaim`). The replay runs now
+with `JUDGE=later`; the support scoring waits for a judge that passes its bar (the current one is wrong on ~4 of 10
+sentences it marks unsupported). Fact right is scored with the current judge (fact verdicts are not in question).
+
+Expected, B against A:
+- real overclaims (counted on both arms' unsupported sentences by the better judge, or the hand check): A 25-35 on
+  8-10 questions; B 15-25. Writer rules have moved the doctor little so far (numbers 28 -> 24), so halving is
+  unlikely.
+- fact right −0.02 to +0.02; gate turns and stripped runs within ±0.05 / ±1.
+- bar (as for every rule): overclaims at least halve and no dev question worse on fact right (seed sum). Most likely
+  out; then the writer side stops getting rules and the work goes to retrieval.
+
+Replay done 2026-12-03 17:10 on GPU 3 (B; A is the earlier GPU 3 replay): 90/90 each, 0 errors; gate turns per answer
+1.14 → 1.12, answers still stripped 2 → 1, within the expected ±0.05 / ±1. Fact right and overclaims pending.
+
+## Research loop: a better support judge, checked on the hand labels (expected, written 2026-12-03 before the check)
+
+The current support judge (`base`: one-line verdict, thinking off, temperature 0) is wrong on 31 of the 75 sentences
+it marks unsupported on `research-dev-retry-sj` (41%), so it cannot score the overclaim rule. Two candidates, both on
+the same deepseek-v4.1-flash, in `SUPPORT_JUDGES` (`eval/research_eval.py`):
+- `quote`: the sentence split into claims, for each the shortest verbatim passage of the source that states it or
+  "", then the verdict (`yes` only when every claim has a quote); the quotes are checked against the text
+  deterministically (reported, they do not change the verdict). Thinking off, temperature 0.
+- `think`: the current prompt with thinking on (`chat_template_kwargs.thinking`, temperature 1.0 as in llm_coder's
+  thinking check, up to 16000 tokens).
+
+Check: `support-check --label research-dev-retry-sj` (`scripts/research_support_check.sh`), all three judges on the
+85 labelled sentences of `support_labels.jsonl` (45 unsupported: 31 overclaim, 10 other, 4 own knowledge; 40
+supported: 31 the judge called unsupported, 9 sampled flips; 11 borderline). The sentence and its cited texts come
+from the stored trace, as in `score`. `base` runs again because the judge is not stable across calls.
+
+Expected:
+- `base`: "no" on 70-80; wrong among them 35-45%; finds 42-45 of the 45 unsupported.
+- `quote`: wrong among its "no" 15-30%; finds 36-42 of 45; quotes not in the text ≤ 10% of its quotes; ~20-40 s
+  a sentence.
+- `think`: wrong 10-25%; finds 37-43 of 45; 1-3 min a sentence, so ~2-4 h for the 85 with the overclaim fact scoring
+  sharing the judge.
+- the bar: wrong among "no" ≤ 10% (≤ 15% without the borderline ones) and at least 38 of the 45 found. Most likely
+  neither meets it; if one comes within 5 points, the next candidate is the two together (`quote` with thinking).
+  The judge that passes scores the two overclaim arms (`research-dev-write`, `research-dev-overclaim`); its "no"s
+  outside these 85 are unchecked by this test, so 20 of its new "no"s on that scoring are checked by hand.
+- Limits: the labels are an agent's reading (11 borderline), and the 85 are sentences some judge already called
+  unsupported, so this measures how often a "no" is wrong, not how many unsupported sentences a judge misses
+  elsewhere.
+
+## Research loop: kind-aware planner prompt, dev search-only check (expected, written 2026-12-03 before the run)
+
+The planner-prompt candidate B (2-4 terms, no outcome or measure words) moved reference found by kind: diagnosis
+15 → 9, risk 2 → 9, treatment 12 → 15 of 30 (A → B). The three diagnosis questions it lost have a
+diagnostic-accuracy review as reference and B's queries lost "diagnostic accuracy" / "meta-analysis". Candidate C
+`salve/rules-candidates/planner-prompt-kind/plan_prompt.txt` is B plus one sentence: only when the question asks how
+well a test or exam finds a condition, the main query adds "diagnostic accuracy" and the review query
+"systematic review meta-analysis" ("accuracy" leaves B's banned list).
+
+Run: `research-dev-plan-c`, dev, 3 seeds, `SEARCH_ONLY=1`, GPU 3, after the overclaim replay; against A
+`research-dev-plan-a` (run 2026-12-03, Europe PMC's state may have moved a few runs since). Expected:
+- found per kind: diagnosis 12-15, risk 7-9, treatment 13-15; overall 0.36-0.43 (A 0.322): +0.04 to +0.11.
+- runs without the reference 51-57 (A 61); questions lost (A 3/3, C 0/3) ≤ 1; questions with the reference in no
+  seed 16-19 (A 20).
+- the bar (as for a rule: the failure at least halves, no question lost) is not met even at the top of the range;
+  the check tells whether the two effects add. If C reaches ≥ +0.08 with no question lost, its full dev row (fact
+  right) is worth the doctor's ~4 h; otherwise the planner work stops at wording and the search itself (top-100
+  misses on 39/81 paper runs) is next.
+
+## Research loop: writer overclaim rule, dev replay result (`research-dev-overclaim` vs `research-dev-write`, fact right scored 2026-12-03 18:35)
+
+| | A `research-dev-write` | B `research-dev-overclaim` | expected |
+|---|---|---|---|
+| fact right | 0.533 (0.533, 0.533, 0.533) | 0.533 (0.567, 0.500, 0.533) | B − A −0.02 to +0.02 |
+| paired difference | – | ±0.000 (interval −0.067 to +0.067); better on 2, worse on 2 | |
+| solved in all seeds | 14/30 | 12/30 | |
+| gate turns per answer, answers stripped | 1.14, 2 | 1.12, 1 | ±0.05, ±1 |
+
+Better: rs-dx-05 1 → 2 of 3 seeds, rs-rk-06 0 → 2. Worse: rs-dx-09 3 → 1, rs-rk-08 3 → 2. Both arms replay the same
+notes on GPU 3. Fact right and the gate are as expected; the bar's second half (no dev question worse) already fails,
+so the rule is **out** whatever its overclaim count: the count is not needed for this decision and is not run.
+`salve/rules-candidates/writer-overclaim/` stays as a record. With numbers and overclaim both out, the writer side
+gets no more rules (as the expectation said); the work goes to retrieval (planner C, then the search itself). The
+support-judge check goes on, since every quality number depends on that judge.

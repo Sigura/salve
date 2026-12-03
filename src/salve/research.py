@@ -310,13 +310,15 @@ class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
-                 draft: Callable[[str], str] | None = None):
+                 draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
         `reviewer`: another model that checks the answer against the notes; the writer judges each of its flags
         before a rewrite. `keep`: how many merged hits go on to the reader. `draft`: the doctor's own answer to a question; with it the
-        writer revises that answer with the notes instead of writing from the notes alone."""
+        writer revises that answer with the notes instead of writing from the notes alone. `plan_prompt`: the planner's
+        prompt (a candidate in a replay)."""
+        self.plan_prompt = plan_prompt
         self.keep = keep
         self.draft = draft
         self.drafted: str | None = None
@@ -349,7 +351,7 @@ class Research:
             raise RuntimeError(f"{name} returned no JSON ({choice.get('finish_reason')}): {raw[:200]!r}") from e
 
     def plan(self, question: str) -> list[dict]:
-        out = self._json(PLAN_PROMPT + self.rules("planner"), question, "queries", PLAN_SCHEMA, 400)
+        out = self._json(self.plan_prompt + self.rules("planner"), question, "queries", PLAN_SCHEMA, 400)
         year = date.today().year
         queries = []
         for q in [q for q in out.get("queries", []) if q.get("terms", "").strip()][:6]:

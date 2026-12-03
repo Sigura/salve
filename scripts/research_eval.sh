@@ -10,7 +10,9 @@
 #      JUDGE=later: run the traces only, without the judge; score and report afterwards with JUDGE=only,
 #      GATE=1 (the loop with its gate), REVIEWER_ID (a provider server ID: that model reviews the answers),
 #      NO_RESEARCH=1 (the control row: the doctor's plain chat answer, no search), RULES (a rules folder instead of
-#      salve/rules, e.g. a candidate under salve/rules-candidates), KEEP (merged hits kept for the reader, 8).
+#      salve/rules, e.g. a candidate under salve/rules-candidates), KEEP (merged hits kept for the reader, 8),
+#      PLAN_PROMPT (a file whose text replaces the planner's prompt), SEARCH_ONLY=1 (each run stops after the search:
+#      reference found only, no answer, so no scoring).
 set -euo pipefail
 export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
@@ -38,6 +40,8 @@ run() {
     [[ -f eval/data/research.jsonl ]] || { echo "no eval/data/research.jsonl" >&2; return 1; }
     [[ $JUDGE == now || $JUDGE == later || $JUDGE == only ]] || { echo "JUDGE must be now, later or only" >&2; return 1; }
     [[ -z ${RULES:-} || -d $RULES ]] || { echo "no rules folder $RULES" >&2; return 1; }
+    [[ -z ${PLAN_PROMPT:-} || -f $PLAN_PROMPT ]] || { echo "no planner prompt file $PLAN_PROMPT" >&2; return 1; }
+    [[ ${SEARCH_ONLY:-0} != 1 ]] || JUDGE=later
     local judge_url="" judge_key=""
     if [[ $JUDGE != later ]]; then
         judge_url=$(server_var "$JUDGE_ID" URL)
@@ -82,7 +86,8 @@ run_traces() {
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
-        ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} \
+        ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} ${PLAN_PROMPT:+--plan-prompt "$PLAN_PROMPT"} \
+        $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) \
         "${reviewer[@]}" || return 1
 }
 
