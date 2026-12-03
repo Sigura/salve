@@ -486,6 +486,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
 | `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
 | `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
+| `research-dev-retry` more hits (search replay) | dev | – | – | – | – | | pool top 5/10/25/50/100: 34-38 / 35-39 / 35-40 / 37-42 / 40-45 of 81; 25 per query = 5 per query at 8 and 12 kept ±1 | 36 / 36 / 36 / 39 / 42; 21 and 30 (equal); deep pages add 2 questions (< 3). **Out** |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1385,3 +1386,25 @@ Expected (81 paper runs on 27 questions, if the retry run's queries match `resea
   are at ranks 25-99. If the top-50/100 pool gains ≥ 3 questions over the top 5, the next step is a cut that reaches
   them (a rerank of the deep pages only), with its own expectation; otherwise more hits is out and the citation hop
   (previous section) is the search-side candidate.
+
+## Research loop: search side, more hits per query, dev replay result (`research-dev-retry`, 2026-12-03 19:30)
+
+`work/retrieval-research-dev-retry.txt`; 278 distinct queries (the same as `research-dev`'s), 81 runs on 27 dev paper
+questions. Against the loop (5 per query, 8 kept: 21/81 runs, 7/27 questions):
+
+| search | runs with the reference | questions | gained | expected |
+|---|---|---|---|---|
+| pool: top 5 of any query | 36/81 | 12/27 | 5 | 34-38 |
+| pool: top 10 | 36/81 | 12/27 | 5 | 35-39 |
+| pool: top 25 | 36/81 | 12/27 | 5 | 35-40 |
+| pool: top 50 | 39/81 | 13/27 | 6 (+ rs-tx-09) | 37-42 |
+| pool: top 100 | 42/81 | 14/27 | 7 (+ rs-rk-08) | 40-45 |
+| 25 per query, 8 kept | 21/81 | 7/27 | 0 | loop ±1 |
+| 25 per query, 12 kept | 30/81 | 10/27 | 3 | = 12 kept ±1 (30) |
+
+Everything is as expected and the same as on `research-dev` (12-01): no run has the reference at ranks 5-24, so pages
+of 10 or 25 add nothing at any cut, and the round robin fills 8 or 12 slots from ranks 0-1 either way. The deep pages
+(ranks 25-99) add 2 questions over the top 5 (rs-tx-09 at 26-50, rs-rk-08 at 51-100), under the bar of 3, so no cut
+that reaches them is worth building: **more hits per query is out**. The reference is in no query's top 100 on 39/81
+runs (13/27 questions), unchanged; the citation hop (expectation above) is the remaining search-side candidate. The
+12-kept cut stays the one dev pass (+3 questions, none lost), still waiting for its held-out row.
