@@ -482,7 +482,8 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-draft` (replay) | dev | 0.322 | 0.556 | – | 13/30 | 39 | vs write: +0.08-0.20; not found ≈ alone; found ≥ A − 0.03 | +0.022; 0.426 = alone; 0.828 = A. **Not admitted** |
 | `research-dev-numbers` (replay) | dev | 0.322 | 0.522 | – | 12/30 | 9 | vs write: gate numbers 28 → 5-12, fact right ±0.02 | 28 → 24; −0.011, 2 questions worse. **Out** |
 | `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
-| `research-dev-plan-a` / `-plan-b` (search only) | dev | | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | running |
+| `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
+| `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | | 14/30 | | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | running |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1145,3 +1146,27 @@ research-dev-retry`. Expected:
   of them against the notes and source text, as before. If it holds, every row's quality is rescored with it before
   the overclaim writer rule's replay (fact right does not change).
 - time: longer prompts on a one-request judge, ~1-1.3 calls/min: ~4-5 h for 337 sentences.
+
+## Research loop: the planner prompt, dev search-only result (`research-dev-plan-a` / `-plan-b`, 2026-12-03 13:20)
+
+| | A current prompt | B candidate | expected |
+|---|---|---|---|
+| reference found | 0.322 (29/90) | 0.367 (33/90) | A 0.30-0.36; B +0.06 to +0.14 |
+| runs without the reference | 61 | 57 | A 57-63; B 42-52 |
+| questions with it in no seed | 20 | 19 | B 2-5 fewer |
+| questions lost (A 3/3, B 0/3) | – | 3 (rs-dx-02, rs-dx-06, rs-dx-10) | ≤ 1 |
+| failed runs | 0 | 0 | |
+
+A as expected. B +0.044, below the range; the failure falls 61 → 57, not by half, and 3 questions are lost:
+**out**, the full row is not run. `salve/rules-candidates/planner-prompt/` stays as a record.
+
+The change is not noise around zero but two effects by kind that cancel: found per kind A → B diagnosis 15 → 9,
+risk 2 → 9, treatment 12 → 15 (of 30 each). Gained: rs-dx-01, rs-rk-01, rs-rk-10, rs-tx-04 0 → 3 of 3, rs-rk-04 2 → 3;
+the shorter queries without "prognosis outcomes", "survival benefit", "efficacy" find the paper. Lost: the three
+diagnosis questions whose reference is a diagnostic-accuracy review, where B dropped "diagnostic accuracy" and
+"meta-analysis" ("Helicobacter pylori urea breath test stool antigen serology diagnostic accuracy" → "... stool
+antigen"). The ban on measure words helps prognosis and treatment questions and hurts diagnosis ones. A candidate
+that keeps "diagnostic accuracy" (and "systematic review meta-analysis" in the review query) for test questions
+would, if the two effects add, reach ~0.43 (dx 15, rk 9, tx 15): +0.11, failure 61 → ~51, still short of halving
+it. It needs its own expectation and search-only check; the 39/81 paper runs with the reference in no query's top
+100 remain a search limit no planner wording has moved by more than a few runs.
