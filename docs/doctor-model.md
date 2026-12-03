@@ -487,6 +487,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
 | `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
 | `research-dev-retry` more hits (search replay) | dev | – | – | – | – | | pool top 5/10/25/50/100: 34-38 / 35-39 / 35-40 / 37-42 / 40-45 of 81; 25 per query = 5 per query at 8 and 12 kept ±1 | 36 / 36 / 36 / 39 / 42; 21 and 30 (equal); deep pages add 2 questions (< 3). **Out** |
+| `research-dev-retry` citation hop (search replay) | dev | – | – | – | – | | hop reaches 12-22 of the 39 runs no query finds, pool 50-60/81; top 2 added: +6 to +14 runs on 3-6 questions, none lost | 27/39, pool 69/81 (above); top 2 added: +3 runs, **1 question** (rs-dx-01), none lost. **Out** as a cut; the pool stays a lead |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1408,3 +1409,27 @@ of 10 or 25 add nothing at any cut, and the round robin fills 8 or 12 slots from
 that reaches them is worth building: **more hits per query is out**. The reference is in no query's top 100 on 39/81
 runs (13/27 questions), unchanged; the citation hop (expectation above) is the remaining search-side candidate. The
 12-kept cut stays the one dev pass (+3 questions, none lost), still waiting for its held-out row.
+
+## Research loop: search side, one citation hop, dev replay result (`research-dev-retry`, 2026-12-03 19:55)
+
+`work/retrieval-hop-research-dev-retry.txt`; links of the 197 distinct papers the loop keeps on the 81 dev paper runs
+(`links.jsonl`: 22 without a reference list, 97 without citing papers in Europe PMC), no failures after the retries.
+
+| | result | expected |
+|---|---|---|
+| reference in the hop's pool, of the 39 runs no query's top 100 has | **27** (9 of 13 questions) | 12-22 |
+| pool: top 100 of any query or the hop | **69/81** runs, 23/27 questions (top 100 alone 42, 14) | 50-60 |
+| reached via | reference lists 27, citing papers 0 | mostly reference lists |
+| loop + top 2 of the hop (10 kept) | 24/81 runs (+3), 8/27 questions: **+1** (rs-dx-01), none lost | +6 to +14 runs on 3-6 questions |
+| hop pool per run (median) | 361 papers | |
+
+The hop reaches far more than expected: the reference is in a kept paper's reference list on 27 of the 39 runs the
+search cannot reach, so the 8 kept sources do point at it. The cut does not: ranked by how many kept papers cite a
+candidate, the reference is at rank 0 on one question, 5 on one, 24 on one and 134-455 on the other six (each run's 3
+seeds keep the same sources). Most references are cited by one kept paper, among ~360 candidates of which dozens are
+cited by two or more. Top 2 gains 1 question, top 10 would gain 2; the bar is 3: **out as a cut**, by its own rule.
+
+So the sources the loop keeps carry the reference in their bibliographies, but link counts cannot pick it out. A
+candidate that could is ranking the hop's pool against the question (the reference lists carry titles), but the
+word rerank already failed on query hits (6 questions lost), and the planner model judging ~360 titles a question is
+a reader-sized cost. Either needs its own expectation; neither is written yet.
