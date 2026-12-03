@@ -981,3 +981,26 @@ numbers: a dose range, a sensitivity), so a reader/writer rule for found referen
 failures qualify: numbers not in the cited text (5 questions, the writer-numbers rule already in the plan) and
 unsupported cited sentences (25 questions, reasons to be grouped first). Each needs its expectation written before a
 two-arm replay on these traces.
+
+## Research loop: writer numbers rule, dev replay (expected, written 2026-12-03 before the replay)
+Failure (`failures --label research-dev-retry`, gate turn 0): 28 numbers not in the cited text, in 13 runs on 5 dev
+questions (rs-dx-03, rs-dx-05, rs-rk-02, rs-rk-07, rs-rk-08). Read from the dev lines only, they are numbers the
+writer derived: complements ("sensitivity 75%, meaning 25% are missed", NPV 92.5% as "7.5% still had"), ratios as
+percent changes (HR 1.85 as "85% increased risk", RR 1.64 as "64% more likely"), and a percentage from counts.
+
+Candidate `salve/rules-candidates/writer-numbers/writer.md` (one line): give each number as the note states it; no
+ratio-to-percent conversion, complements or percentages from counts.
+
+Replay, both arms on the `research-dev-retry` traces with the gate on, same notes and seeds:
+- A `research-dev-write` (done: the current writer, empty rules; it reproduces the source row's count exactly: 28
+  number failures in 13 runs on 5 questions, 2 runs stripped, 1.20 gate turns);
+- B `research-dev-numbers`: `replay --role writer --gate --rules salve/rules-candidates/writer-numbers`.
+
+Expected, B against A:
+- number failures at gate turn 0: 28 -> 5-12, runs with one 13 -> 3-7 (some derived numbers will stay);
+- gate turns 1.20 -> 1.05-1.12, runs stripped 2 -> 0-2;
+- fact right (fact only): −0.02 to +0.02. The gate already rewrites these sentences, and the judge accepts either
+  form of a number, so little moves; the risk is a fact the set words as a derived number.
+
+Admitted into `salve/rules/writer.md` by the bar in `salve/AGENTS.md`: the targeted failure at least halves (≤ 14)
+and no dev question gets worse on fact right (seed sum). Then held out runs once for this rules-file version.
