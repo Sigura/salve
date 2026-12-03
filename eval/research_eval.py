@@ -363,17 +363,24 @@ def support_check(args) -> int:
                 append_jsonl(f, rec)
                 print(f"   {variant} {rec['id']} seed {rec['seed']}: "
                       + (rec["error"] if "error" in rec else "yes" if rec["supported"] else "no"), flush=True)
-        label = {(r["id"], r["seed"], r["sentence"]): r for r in labels}
-        recs = [r for r in read_jsonl(path) if (r["id"], r["seed"], r["sentence"]) in label]
-        ok = [r for r in recs if "error" not in r]
-        no = [r for r in ok if not r["supported"]]
-        wrong = [r for r in no if label[(r["id"], r["seed"], r["sentence"])]["label"] == "supported"]
-        strict = [r for r in wrong if not label[(r["id"], r["seed"], r["sentence"])]["borderline"]]
-        unsup = sum(r["label"] == "unsupported" for r in labels)
-        print(f"| {variant} | {len(ok)}/{len(labels)} | {len(recs) - len(ok)} | {len(no)} | {len(wrong)} "
-              f"({len(wrong) / max(1, len(no)):.0%}) | {len(strict)} ({len(strict) / max(1, len(no)):.0%}) | "
-              f"{len(no) - len(wrong)}/{unsup} | {sum(r['quotes_missing'] for r in ok)} |", flush=True)
+        print(support_check_row(args.label, variant), flush=True)
     return 0
+
+
+def support_check_row(label_name: str, variant: str) -> str:
+    """One judge's row of the support-check table, from its support_check-<variant>.jsonl so far."""
+    labels = read_jsonl(RESULTS / label_name / "support_labels.jsonl")
+    label = {(r["id"], r["seed"], r["sentence"]): r for r in labels}
+    recs = [r for r in read_jsonl(RESULTS / label_name / f"support_check-{variant}.jsonl")
+            if (r["id"], r["seed"], r["sentence"]) in label]
+    ok = [r for r in recs if "error" not in r]
+    no = [r for r in ok if not r["supported"]]
+    wrong = [r for r in no if label[(r["id"], r["seed"], r["sentence"])]["label"] == "supported"]
+    strict = [r for r in wrong if not label[(r["id"], r["seed"], r["sentence"])]["borderline"]]
+    unsup = sum(r["label"] == "unsupported" for r in labels)
+    return (f"| {variant} | {len(ok)}/{len(labels)} | {len(recs) - len(ok)} | {len(no)} | {len(wrong)} "
+            f"({len(wrong) / max(1, len(no)):.0%}) | {len(strict)} ({len(strict) / max(1, len(no)):.0%}) | "
+            f"{len(no) - len(wrong)}/{unsup} | {sum(r['quotes_missing'] for r in ok)} |")
 
 
 def replay(args) -> int:
