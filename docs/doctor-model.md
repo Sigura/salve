@@ -484,6 +484,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
 | `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
+| `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1277,3 +1278,19 @@ Run: `research-dev-plan-c`, dev, 3 seeds, `SEARCH_ONLY=1`, GPU 3, after the over
   the check tells whether the two effects add. If C reaches ≥ +0.08 with no question lost, its full dev row (fact
   right) is worth the doctor's ~4 h; otherwise the planner work stops at wording and the search itself (top-100
   misses on 39/81 paper runs) is next.
+
+## Research loop: writer overclaim rule, dev replay result (`research-dev-overclaim` vs `research-dev-write`, fact right scored 2026-12-03 18:35)
+
+| | A `research-dev-write` | B `research-dev-overclaim` | expected |
+|---|---|---|---|
+| fact right | 0.533 (0.533, 0.533, 0.533) | 0.533 (0.567, 0.500, 0.533) | B − A −0.02 to +0.02 |
+| paired difference | – | ±0.000 (interval −0.067 to +0.067); better on 2, worse on 2 | |
+| solved in all seeds | 14/30 | 12/30 | |
+| gate turns per answer, answers stripped | 1.14, 2 | 1.12, 1 | ±0.05, ±1 |
+
+Better: rs-dx-05 1 → 2 of 3 seeds, rs-rk-06 0 → 2. Worse: rs-dx-09 3 → 1, rs-rk-08 3 → 2. Both arms replay the same
+notes on GPU 3. Fact right and the gate are as expected; the bar's second half (no dev question worse) already fails,
+so the rule is **out** whatever its overclaim count: the count is not needed for this decision and is not run.
+`salve/rules-candidates/writer-overclaim/` stays as a record. With numbers and overclaim both out, the writer side
+gets no more rules (as the expectation said); the work goes to retrieval (planner C, then the search itself). The
+support-judge check goes on, since every quality number depends on that judge.
