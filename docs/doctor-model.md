@@ -1433,3 +1433,27 @@ So the sources the loop keeps carry the reference in their bibliographies, but l
 candidate that could is ranking the hop's pool against the question (the reference lists carry titles), but the
 word rerank already failed on query hits (6 questions lost), and the planner model judging ~360 titles a question is
 a reader-sized cost. Either needs its own expectation; neither is written yet.
+
+## Research loop: the citation-hop pool picked by the planner model, dev replay (expected, written 2026-12-03 before the replay)
+
+The hop's pool holds the reference on 27 of the 39 runs no query finds (9 of 13 questions), but link counts rank it
+at 0 / 5 / 24 / 134-455 of ~360 (previous section). Candidate, agreed with the owner: the doctor model (the planner's
+model, Reasoning-Medical-27B, temperature 0, the run's seed) reads the question and the hop's titles (with year) and
+picks the papers most likely to state the answer; the top 2 go to the reader after the 8 kept (10 sources, as in the
+hop cut). ~360 titles do not fit one prompt next to the question at 16k context, so it picks in rounds: chunks of
+120 titles in the hop's order, up to 2 picks each, then one call picks 2 among the chunk picks (~4-5 calls a run).
+
+Replay: `research_eval.py hop-pick --label research-dev-retry` on the stored kept sources and `links.jsonl` (titles
+added to it), 81 dev paper runs, the model served on GPU 3 (`HOP_PICK=1 scripts/research_eval.sh`). No new search,
+no judge. Against the loop (21/81 runs, 7/27 questions) and the link-count cut (24/81, 8/27):
+
+Expected:
+- reference picked on 3-6 of the 9 reachable questions (9-18 runs): the references are landmark trials and accuracy
+  studies whose titles name the question's comparison, but each pool has dozens of on-topic titles;
+- with the loop: 30-39/81 runs, 10-13/27 questions; none lost (the 8 kept stay);
+- picks that are not valid numbers or returned no JSON ≤ 2% of calls; ~1 h on GPU 3 (~400 calls of 3-5k tokens).
+- the bar, as for every search change: ≥ 3 dev questions gained, none lost; then a full dev row (fact right) with
+  the hop and the pick in the loop (+1 Europe PMC call per kept paper and ~5 model calls a question), before any
+  held-out row. Under 3: the hop is out and the planner's queries stay the limit.
+- Limits: the reference set favours well-cited papers, which the hop reaches more easily than a real question's best
+  source; 3 seeds see the same kept sources, so seeds differ only through the model's seed at temperature 0.
