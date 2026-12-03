@@ -86,6 +86,21 @@ def test_cited_sentences_map_citations_to_source_texts():
     assert research_eval.cited_sentences(trace) == [("One [1].", ["A text"]), ("Two [2][1].", ["B text", "A text"])]
 
 
+def test_support_judge_gets_the_whole_source_text_and_the_hit_metadata():
+    long = "x" * 7000 + " END OF TEXT"
+    trace = {"events": [{"hits": [{"id": "a", "title": "Trial A", "year": "2021", "types": "['Journal Article']"}]},
+                        {"note": {"source": "a", "text": long}},
+                        {"answer": {"text": "One [1].\n\nSources:\n[1] x", "sources": [{"id": "a"}]}}]}
+    sent = []
+    class Chat:
+        def complete(self, messages, **kw):
+            sent.append(messages[1]["content"])
+            return {"content": '{"verdict": "yes", "why": "w"}'}
+    assert research_eval.judge_support(Chat(), trace) == [{"sentence": "One [1].", "supported": True, "why": "w"}]
+    assert "END OF TEXT" in sent[0] and "Title: Trial A\nYear: 2021\nPublication types: ['Journal Article']" in sent[0]
+    assert research_eval.cited_sentences(trace) == [("One [1].", [long])]
+
+
 def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
     setup(monkeypatch, tmp_path)
     p = tmp_path / "base" / "seed0" / "rs-tx-01.json"

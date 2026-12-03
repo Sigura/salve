@@ -192,12 +192,17 @@ def reference_found(item: dict, trace: dict) -> bool:
     return any(h.get("pmid") == ref["pmid"] for h in hits)
 
 
-def cited_sentences(trace: dict) -> list[tuple[str, list[str]]]:
-    """(sentence, texts of the sources it cites) for each sentence of the answer with a citation."""
+def cited_sentences(trace: dict, meta: bool = False) -> list[tuple[str, list[str]]]:
+    """(sentence, texts of the sources it cites) for each sentence of the answer with a citation. With `meta`, each
+    text starts with the search hit's title, year and publication types."""
     answer = next((e["answer"] for e in trace["events"] if "answer" in e), None)
     if not answer:
         return []
+    hits = {h["id"]: h for e in trace["events"] for h in e.get("hits", [])}
     texts = {e["note"]["source"]: e["note"].get("text", "") for e in trace["events"] if "note" in e}
+    if meta:
+        texts = {k: (f"Title: {hits[k].get('title', '')}\nYear: {hits[k].get('year')}\nPublication types: "
+                     f"{hits[k].get('types', '')}\n\n{t}" if t and k in hits else t) for k, t in texts.items()}
     sources = [texts.get(s["id"], "") for s in answer["sources"]]
     body = answer["text"].split("\n\nSources:\n")[0]
     out = []
@@ -239,8 +244,8 @@ def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fa
 
 def judge_support(chat: Chat, trace: dict) -> list[dict]:
     out = []
-    for s, ts in cited_sentences(trace):
-        v = (judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(t[:6000] for t in ts))
+    for s, ts in cited_sentences(trace, meta=True):
+        v = (judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(ts))
              if any(ts) else {"verdict": "no", "why": "no source text"})
         out.append({"sentence": s, "supported": v["verdict"] == "yes", "why": v.get("why", "")})
     return out
