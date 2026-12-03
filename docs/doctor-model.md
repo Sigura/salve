@@ -1261,6 +1261,10 @@ Expected:
   unsupported, so this measures how often a "no" is wrong, not how many unsupported sentences a judge misses
   elsewhere.
 
+First judge done (`base`, 2026-12-03 19:05): 74 "no" of 85, 31 wrong by the labels (42%; 28% without the borderline
+ones), 43 of 45 unsupported found: as expected, bar not met. `quote` at 21/85 (19:08): 2 of 14 "no" wrong (14%),
+12 of 15 unsupported found. The result section follows when all three judges are done.
+
 ## Research loop: kind-aware planner prompt, dev search-only check (expected, written 2026-12-03 before the run)
 
 The planner-prompt candidate B (2-4 terms, no outcome or measure words) moved reference found by kind: diagnosis
