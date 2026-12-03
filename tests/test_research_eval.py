@@ -357,3 +357,10 @@ def test_support_check_scores_each_judge_against_the_labels(monkeypatch, tmp_pat
     assert len((tmp_path / "L" / "support_check-quote.jsonl").read_text().splitlines()) == 2
     research_eval.support_check(args)
     assert len(sent) == 4
+
+
+def test_citation_hop_ranks_papers_linked_from_more_kept_papers_first_and_skips_kept_ones():
+    kept = [{"pmid": "1"}, {"pmid": "2"}, {"pmid": None, "id": "PMC9"}]
+    links_of = {"1": {"refs": ["2", "10", "11"], "cites": [["20", 500]]},
+                "2": {"refs": ["10"], "cites": [["21", 900], ["11", 3]]}}
+    assert research_eval.hop(kept, links_of) == ["11", "10", "21", "20"]  # 10 and 11 both twice; 11 is cited
