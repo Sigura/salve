@@ -3,9 +3,18 @@
 Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
 as its own commit with its numbers in `docs/doctor-model.md`.
 
-Status (2026-11-30): steps 1 and 2 merged (#2-#8); the code of steps 3-6 and the search ranking change is in #9
-(gate and reviewer off by default, rules files empty). Runs: the baseline row is running; the dev traces, the gate
-and reviewer replays, the first rules and every row with its comparison to the written expectation are still to do.
+Status (2026-12-03): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling are in #9.
+Results, each against its written expectation in `docs/doctor-model.md`:
+- Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
+  retry (dev: failed-query runs 30 -> 3 of 90, fact right +0.056, quality +0.077).
+- Off, recorded: the gate (catches 0.04 of unsupported sentences; opt-in), 12 kept sources (held out found +0.033,
+  interval touching 0; `KEEP=N` switch), the planner-concepts rule (out on dev), the draft-first writer (dev +0.022
+  against the current writer; `--draft` opt-in), the reviewer (not measured: quality only).
+- Stop criterion not met: on held out the doctor alone (0.517) beats the loop (0.439), so `/research` stays opt-in.
+  Where the search keeps the reference the loop is far ahead (dev 0.83 vs 0.45); 39/81 dev paper runs never have it
+  in any query's top 100, so retrieval (the planner) is the main limit.
+- Next: writer rules for numbers not in the cited text (5 dev questions) and unsupported cited sentences (25), then
+  the planner prompt.
 
 ## Hosts
 
