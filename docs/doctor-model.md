@@ -1482,3 +1482,25 @@ the references are well-cited papers the doctor may know by title, so a real que
 less often; the held-out row is the check on that. Next: the hop and the pick in the loop (`salve/research.py`: +1
 Europe PMC call per kept paper, ~5 model calls a question, 10 sources to the reader) and a full dev row (fact right,
 against `research-dev-retry`), with its own expectation, before any held-out row.
+
+## Research loop: the citation hop in the loop, full dev row (expected, written 2026-12-03 before the run)
+
+`Research(hop=True)` (`HOP=1`): after the merge, the reference lists and most cited citing papers of the 8 kept
+papers (Europe PMC), ranked by links, the doctor picks 2 titles in rounds of 120 (`pick`), and the 2 papers are
+fetched (`EXT_ID:<pmid>`) and go to the reader after the 8 (10 sources). Everything else as `research-dev-retry`
+(gate on, the current writer and rules). Run: `research-dev-hop`, dev, 3 seeds, GPU 2, judge after the traces;
+against `research-dev-retry` (found 0.322, fact right 0.522: 0.828 on the 29 runs where the reference is kept, 0.377
+on the 61 where it is not; 240 s a run).
+
+Expected:
+- found: the replay gives 45/81 paper runs, and the 3 openFDA questions keep theirs (8/9), so 0.50-0.60 (53/90 = 0.59
+  if the planner's queries come back the same; Europe PMC drift and picked papers without abstract cost a few).
+- fact right 0.56-0.64 (+0.04 to +0.12): the ~20-25 newly found runs move from ~0.38 towards 0.7-0.8, less than the
+  0.83 of runs found by a query, since the added papers come last among 10 and the writer may not lean on them.
+- questions worse in fact right (paired, of 30): ≤ 2, from the extra notes crowding the writer.
+- seconds a run 270-330 (+12-35%): ~5 pick calls (~12 s), ~8 link fetches, 2 more reads.
+- hop failures (link or paper fetch failed) on ≤ 5 runs; the planner's output and the 8 kept are unchanged by the hop.
+- quality (base support judge, known to call 42% of its "no"s wrongly) reported, not decided on.
+- the bar: fact right ≥ +0.05 with the paired interval above 0 and no more than 2 questions worse; then a held-out row
+  against `research-cited` (the stop criterion: the loop must beat the doctor alone, 0.517, on held out). Under it:
+  the hop stays an opt-in switch and the gap is in the writer, not the search.
