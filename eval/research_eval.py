@@ -98,6 +98,7 @@ SUPPORT_JUDGES = {
     "base": (SUPPORT_PROMPT, {}),
     "quote": (SUPPORT_QUOTE_PROMPT, {"max_tokens": 2000}),
     "think": (SUPPORT_PROMPT, {"max_tokens": 16000, "temperature": 1.0, "chat_template_kwargs": {"thinking": True}}),
+    "quote-think": (SUPPORT_QUOTE_PROMPT, {"max_tokens": 16000, "temperature": 1.0, "chat_template_kwargs": {"thinking": True}}),
 }
 
 
