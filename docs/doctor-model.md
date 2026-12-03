@@ -1023,3 +1023,24 @@ The writer keeps deriving the same numbers with the rule in its prompt: "85%" fr
 within the expectation. **Out** on both counts of the bar: the failure falls by a seventh, not by half, and 2 dev
 questions get worse. `salve/rules/writer.md` stays empty; the candidate stays in `salve/rules-candidates/writer-numbers`
 as a record. The gate's rewrite turns remain what handles these numbers.
+
+## Research loop: unsupported cited sentences, the judge's reasons (expected, written 2026-12-03 before the judge run)
+
+`failures` counts 63 answers on `research-dev-retry` with an unsupported cited sentence (25 questions): 98 unsupported
+of the 257 cited sentences in those answers (337 cited in all 90). `score` kept only each support verdict, not its
+reason, so the grouping needs the judge again: `score --reasons` (`REASONS=1 JUDGE=only` in `research_replay.sh`)
+judges the cited sentences of those 63 answers once more and keeps each reason in `reasons.jsonl`; a full `score`
+now keeps them in `scores.jsonl` (`support`). Of the 63 answers, 24 have the reference found, 34 the fact right; 11
+hold one of the 28 gate turn-0 number failures.
+
+Expected:
+- the judge again: 85-110 unsupported of the 257 (temperature 0, but not shown to repeat); at least 50 of the 63
+  answers again with an unsupported sentence. A larger drift makes the grouping a sample of the judge's noise, and
+  it is reported as such.
+- groups, by the share of the unsupported sentences: stronger wording than the source (an overclaim, a hedge
+  dropped, a population widened) 35-55%, as in the `research-base` gate replay; the model's own knowledge cited to
+  a source that doesn't cover it 15-30%; a number derived or not in the source 10-25% (at most the 28 the gate
+  saw); the wrong `[n]` (the claim is in another note) 5-15%; judge errors (the source does say it) at most 10%.
+- a writer rule is drafted only for a group on at least 3 dev questions that one writer instruction can target and
+  the gate can't see (so not the numbers, whose rule is out); the largest such group is likely the overclaim. Its
+  two-arm replay gets its own expectation first.

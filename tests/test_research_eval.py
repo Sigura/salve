@@ -1,3 +1,4 @@
+import itertools
 import json
 import sys
 from argparse import Namespace
@@ -40,7 +41,7 @@ def args(**kw):
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
-                draft_from=None, fact_only=False)
+                draft_from=None, fact_only=False, reasons=False)
     return Namespace(**{**base, **kw})
 
 
@@ -267,3 +268,35 @@ def test_a_doctor_that_does_not_come_back_stops_the_run_and_other_errors_are_not
         raise RuntimeError("model server answered 500")
     assert research_eval.attempt(bad, [], "q seed 0", "http://x/v1") == "RuntimeError: model server answered 500"
     assert len(calls) == 1
+
+
+def test_full_score_keeps_support_reasons_and_reasons_rejudges_only_answers_scored_without_them(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    support_calls = lambda reqs: sum(b["messages"][0]["content"].startswith("You check whether one sentence") for b in reqs)
+    n = itertools.count()
+    def judge(messages, body):
+        if messages[0]["content"].startswith("You check whether one sentence"):
+            return json.dumps({"verdict": "no" if next(n) % 2 else "yes", "why": "w"})
+        return doctor_and_judge(messages, body)
+    with FakeLLM(judge) as fake:
+        assert research_eval.run(args(url=fake.url)) == 0
+        assert research_eval.score(args(judge_url=fake.url)) == 0
+        path = tmp_path / "base" / "scores.jsonl"
+        scores = [json.loads(l) for l in path.read_text().splitlines()]
+        assert all(len(r["support"]) == r["cited"] and sum(v["supported"] for v in r["support"]) == r["supported"]
+                   and all(v["why"] for v in r["support"]) for r in scores)
+        assert any(r["supported"] < r["cited"] for r in scores)
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url, reasons=True)) == 0
+        assert len(fake.requests) == before
+        path.write_text("".join(json.dumps({k: v for k, v in r.items() if k != "support"}) + "\n" for r in scores))
+        assert research_eval.score(args(judge_url=fake.url, reasons=True)) == 0
+        again = fake.requests[before:]
+        assert research_eval.score(args(judge_url=fake.url, reasons=True)) == 0
+        assert len(fake.requests) == before + len(again)
+    partial = [r for r in scores if r["supported"] < r["cited"]]
+    reasons = [json.loads(l) for l in (tmp_path / "base" / "reasons.jsonl").read_text().splitlines()]
+    assert support_calls(again) == len(again) == sum(r["cited"] for r in partial)
+    assert sorted((r["id"], r["seed"], r["scored_supported"], len(r["support"])) for r in reasons) == sorted(
+        (r["id"], r["seed"], r["supported"], r["cited"]) for r in partial)
+    assert all(v["why"] == "w" for r in reasons for v in r["support"])

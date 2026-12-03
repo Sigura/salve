@@ -228,16 +228,26 @@ def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fa
             judge(chat, FACT_PROMPT, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
     if fact_only:
         return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", "")}
-    cited = cited_sentences(trace)
-    verdicts = [judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(t[:6000] for t in ts))
-                ["verdict"] == "yes" if any(ts) else False for s, ts in cited]
-    return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", ""), "cited": len(cited),
-            "supported": sum(verdicts), "quality": sum(verdicts) / len(cited) if cited else 0.0}
+    support = judge_support(chat, trace)
+    n = sum(v["supported"] for v in support)
+    return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", ""), "cited": len(support),
+            "supported": n, "quality": n / len(support) if support else 0.0, "support": support}
+
+
+def judge_support(chat: Chat, trace: dict) -> list[dict]:
+    out = []
+    for s, ts in cited_sentences(trace):
+        v = (judge(chat, SUPPORT_PROMPT, f"Sentence: {s}\n\nSource text:\n" + "\n\n---\n\n".join(t[:6000] for t in ts))
+             if any(ts) else {"verdict": "no", "why": "no source text"})
+        out.append({"sentence": s, "supported": v["verdict"] == "yes", "why": v.get("why", "")})
+    return out
 
 
 def score(args) -> int:
     chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
     scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
+    if args.reasons:
+        return score_reasons(chat, args.label, scores, args.workers)
     path = facts_path if args.fact_only else scores
     done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
     if args.fact_only:
@@ -253,6 +263,26 @@ def score(args) -> int:
             append_jsonl(f, rec)
             print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']}"
                   + ("" if args.fact_only else f" quality {rec['quality']:.2f}"), flush=True)
+    return 0
+
+
+def score_reasons(chat: Chat, label: str, scores: Path, workers: int) -> int:
+    """Judges again, keeping each verdict's reason, the cited sentences of the scored answers with an unsupported one
+    that `scores.jsonl` holds without reasons (scored before reasons were kept), into reasons.jsonl."""
+    path = RESULTS / label / "reasons.jsonl"
+    done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
+    want = {(r["id"], r["seed"]): r for r in read_jsonl(scores)
+            if "support" not in r and r.get("supported", 0) < r.get("cited", 0)}
+    traces = [t for t in (json.loads(p.read_text()) for p in sorted((RESULTS / label).glob("seed*/*.json")))
+              if (t["id"], t["seed"]) in want and (t["id"], t["seed"]) not in done]
+    print(f"{len(traces)} answers to judge again with reasons for {label}", flush=True)
+    with path.open("a") as f, ThreadPoolExecutor(workers) as pool:
+        for t, support in zip(traces, pool.map(lambda t: judge_support(chat, t), traces)):
+            n = sum(v["supported"] for v in support)
+            append_jsonl(f, {"id": t["id"], "seed": t["seed"], "supported": n, "scored_supported":
+                             want[(t["id"], t["seed"])]["supported"], "support": support})
+            print(f"{t['id']} seed {t['seed']}: supported {n}/{len(support)} (scored "
+                  f"{want[(t['id'], t['seed'])]['supported']})", flush=True)
     return 0
 
 
@@ -630,6 +660,9 @@ def main() -> int:
     ap.add_argument("--fact-only", action="store_true",
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
+    ap.add_argument("--reasons", action="store_true",
+                    help="score: judge again, keeping the reasons, the cited sentences of scored answers with an "
+                         "unsupported one, into reasons.jsonl (for labels scored before reasons were kept)")
     ap.add_argument("--draft", action="store_true",
                     help="run: the draft-first writer, the doctor's plain answer revised with the notes")
     ap.add_argument("--draft-from", help="replay: a --no-research label whose answers are the drafts (same id and seed)")
