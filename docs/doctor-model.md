@@ -496,6 +496,12 @@ loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't
 overall the doctor alone is ahead on held out. Prompt rules have not moved the doctor so far (planner and writer
 numbers both out).
 
+Since (2026-12-03 evening): the writer overclaim rule and planner prompt C are out too; on the search side more hits
+per query and the link-count citation hop are out, and the citation hop picked by the doctor passes the dev replay
+(reference kept 21 -> 45/81 runs, +8 questions, none lost), so its full dev row (`research-dev-hop`) runs. None of the
+three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. Open rows
+(expectation written, run going): `research-dev-hop`, `quote-think`.
+
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
 Traces 2026-11-30/12-01 on GPU 3 (main's loop: default Europe PMC ranking, no gate, no reviewer); judge
@@ -1392,6 +1398,7 @@ Expected (81 paper runs on 27 questions, if the retry run's queries match `resea
 
 ## Research loop: search side, more hits per query, dev replay result (`research-dev-retry`, 2026-12-03 19:30)
 
+`python eval/research_eval.py retrieval --label research-dev-retry` (in the session shell, Europe PMC only),
 `work/retrieval-research-dev-retry.txt`; 278 distinct queries (the same as `research-dev`'s), 81 runs on 27 dev paper
 questions. Against the loop (5 per query, 8 kept: 21/81 runs, 7/27 questions):
 
@@ -1414,6 +1421,7 @@ runs (13/27 questions), unchanged; the citation hop (expectation above) is the r
 
 ## Research loop: search side, one citation hop, dev replay result (`research-dev-retry`, 2026-12-03 19:55)
 
+`python eval/research_eval.py retrieval --label research-dev-retry` again with the hop variant (session shell),
 `work/retrieval-hop-research-dev-retry.txt`; links of the 197 distinct papers the loop keeps on the 81 dev paper runs
 (`links.jsonl`: 22 without a reference list, 97 without citing papers in Europe PMC), no failures after the retries.
 
@@ -1462,7 +1470,8 @@ Expected:
 
 ## Research loop: the citation-hop pool picked by the planner model, dev replay result (`research-hoppick`, 2026-12-03 21:10)
 
-`research_eval.py hop-pick --label research-dev-retry` on GPU 2 (GPU 3 was taken by another flow), 81 dev paper runs,
+`devbox serve research-hoppick --llm local -- env SERVE_DEV=CUDA2 LABEL=research-dev-retry HOP_PICK=1 SPLIT=dev
+scripts/research_eval.sh` (`research_eval.py hop-pick`; GPU 2, GPU 3 was taken by another flow), 81 dev paper runs,
 `hop_pick.jsonl`; 0 errors or bad picks, 12 s a run (~5 calls), 16 min in all (expected ~1 h). Titles were added by
 re-fetching `links.jsonl`; the retrieval table came out identical to the run before.
 
@@ -1489,7 +1498,8 @@ against `research-dev-retry`), with its own expectation, before any held-out row
 `Research(hop=True)` (`HOP=1`): after the merge, the reference lists and most cited citing papers of the 8 kept
 papers (Europe PMC), ranked by links, the doctor picks 2 titles in rounds of 120 (`pick`), and the 2 papers are
 fetched (`EXT_ID:<pmid>`) and go to the reader after the 8 (10 sources). Everything else as `research-dev-retry`
-(gate on, the current writer and rules). Run: `research-dev-hop`, dev, 3 seeds, GPU 2, judge after the traces;
+(gate on, the current writer and rules). Run: `devbox serve research-dev-hop --llm local -- env SERVE_DEV=CUDA2 PORT=8098 LABEL=research-dev-hop SPLIT=dev
+GATE=1 HOP=1 BASE=research-dev-retry scripts/research_eval.sh` (started ~21:48), 3 seeds, judge after the traces;
 against `research-dev-retry` (found 0.322, fact right 0.522: 0.828 on the 29 runs where the reference is kept, 0.377
 on the 61 where it is not; 240 s a run).
 
@@ -1508,7 +1518,8 @@ Expected:
 
 ## Research loop: a better support judge, checked on the hand labels, result (`research-sjcheck`, 2026-12-03 21:28)
 
-`support-check --label research-dev-retry-sj`, deepseek-v4.1-flash, 85 labelled sentences (45 unsupported, 40
+`devbox serve research-sjcheck --llm local -- env LABEL=research-dev-retry-sj VARIANTS=base,quote,think
+scripts/research_support_check.sh` (17:22-21:28), deepseek-v4.1-flash, 85 labelled sentences (45 unsupported, 40
 supported, 11 borderline), 0 errors.
 
 | judge | "no" | wrong among "no" | without borderline | unsupported found | quotes not in the text | expected wrong |
