@@ -488,6 +488,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
 | `research-dev-retry` more hits (search replay) | dev | – | – | – | – | | pool top 5/10/25/50/100: 34-38 / 35-39 / 35-40 / 37-42 / 40-45 of 81; 25 per query = 5 per query at 8 and 12 kept ±1 | 36 / 36 / 36 / 39 / 42; 21 and 30 (equal); deep pages add 2 questions (< 3). **Out** |
 | `research-dev-retry` citation hop (search replay) | dev | – | – | – | – | | hop reaches 12-22 of the 39 runs no query finds, pool 50-60/81; top 2 added: +6 to +14 runs on 3-6 questions, none lost | 27/39, pool 69/81 (above); top 2 added: +3 runs, **1 question** (rs-dx-01), none lost. **Out** as a cut; the pool stays a lead |
+| `research-dev-retry` hop picked by the doctor (search replay) | dev | – | – | – | – | | picks the reference on 3-6 of the 9 reachable questions; with the loop 30-39/81 runs, 10-13/27 questions, none lost; ≤ 2% bad picks | 6 of 9 (+2 more the cut had dropped); **45/81 runs, 15/27 questions (+8), none lost**; 0 bad picks. **Passes** the dev bar: full dev row next |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1457,3 +1458,27 @@ Expected:
   held-out row. Under 3: the hop is out and the planner's queries stay the limit.
 - Limits: the reference set favours well-cited papers, which the hop reaches more easily than a real question's best
   source; 3 seeds see the same kept sources, so seeds differ only through the model's seed at temperature 0.
+
+## Research loop: the citation-hop pool picked by the planner model, dev replay result (`research-hoppick`, 2026-12-03 21:10)
+
+`research_eval.py hop-pick --label research-dev-retry` on GPU 2 (GPU 3 was taken by another flow), 81 dev paper runs,
+`hop_pick.jsonl`; 0 errors or bad picks, 12 s a run (~5 calls), 16 min in all (expected ~1 h). Titles were added by
+re-fetching `links.jsonl`; the retrieval table came out identical to the run before.
+
+| search | runs with the reference | questions | gained | expected |
+|---|---|---|---|---|
+| loop (8 kept) | 21/81 | 7/27 | | |
+| loop + top 2 of the hop by links | 24/81 | 8/27 | 1 | |
+| **loop + the doctor's 2 picks from the hop** | **45/81** | **15/27** | **8**, none lost | 30-39 runs, 10-13 questions |
+| pool: the hop (ceiling) | 57/81 | 19/27 | 12 | |
+
+Gained: rs-dx-01, rs-dx-07, rs-rk-01, rs-rk-07, rs-rk-10, rs-tx-05 (6 of the 9 questions only the hop reaches; top
+of the expected 3-6) and rs-rk-03, rs-tx-04 (in a query's top 100, dropped by the cut). Where the link count ranked
+the reference at 3-292, the doctor puts it first on 5 questions and second on 3. The 3 seeds pick the same papers
+on every question (temperature 0, same sources), so the 45 runs are 15 questions x 3.
+
+Above the expected range, and it **passes the dev bar** (≥ 3 gained, none lost). Caveat, stated in the expectation:
+the references are well-cited papers the doctor may know by title, so a real question's best source may be picked
+less often; the held-out row is the check on that. Next: the hop and the pick in the loop (`salve/research.py`: +1
+Europe PMC call per kept paper, ~5 model calls a question, 10 sources to the reader) and a full dev row (fact right,
+against `research-dev-retry`), with its own expectation, before any held-out row.
