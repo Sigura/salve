@@ -1,0 +1,1 @@
+Keep each number and finding with the exact population, subgroup, comparator and definition the cited note gives it, and use the note's own verb and hedge: never widen it to another group or condition, and never write "highest", "superior", "confirms" or "proves" unless the note says so.

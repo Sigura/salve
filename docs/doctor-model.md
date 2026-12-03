@@ -1202,3 +1202,25 @@ real failures of 337, per sentence), not 0.75. A writer rule aimed at the 31 rea
 cannot be told from this judge's noise on 90 answers. Before the overclaim rule is scored: a better support judge
 (thinking on, or a sentence-and-quote prompt), checked against these hand-checked labels (75 unsupported, 10 + 10
 flips) first. Rows are not rescored with this judge.
+
+## Research loop: writer overclaim rule, dev replay (expected, written 2026-12-03 before the replay)
+
+The largest real group of unsupported cited sentences on `research-dev-retry` is the overclaim: 31 of 337 cited
+sentences on 9 dev questions by the hand check (section above), mostly a figure attached to another subgroup,
+definition, population or study. The gate checks that a number is in the source, not which group it belongs to.
+Candidate `salve/rules-candidates/writer-overclaim/writer.md` (one line): keep each number and finding with the
+population, subgroup, comparator and definition the note gives it, use the note's verb and hedge, no "highest",
+"superior", "confirms", "proves" unless the note says so.
+
+Replay on the `research-dev-retry` traces with the gate on, same notes and seeds: A `research-dev-write` (done, the
+current writer), B `research-dev-overclaim` (`--rules salve/rules-candidates/writer-overclaim`). The replay runs now
+with `JUDGE=later`; the support scoring waits for a judge that passes its bar (the current one is wrong on ~4 of 10
+sentences it marks unsupported). Fact right is scored with the current judge (fact verdicts are not in question).
+
+Expected, B against A:
+- real overclaims (counted on both arms' unsupported sentences by the better judge, or the hand check): A 25-35 on
+  8-10 questions; B 15-25. Writer rules have moved the doctor little so far (numbers 28 -> 24), so halving is
+  unlikely.
+- fact right −0.02 to +0.02; gate turns and stripped runs within ±0.05 / ±1.
+- bar (as for every rule): overclaims at least halve and no dev question worse on fact right (seed sum). Most likely
+  out; then the writer side stops getting rules and the work goes to retrieval.
