@@ -1123,3 +1123,25 @@ the reason alone, ±5):
   definition the note gives it". Its effect is measured by the support judge, so the judge comes first: the support
   judge gets the source text uncut (or the reader's span) and the note's year and type, rescored on
   `research-dev-retry` with its own expectation; then the overclaim rule's two-arm replay.
+
+## Research loop: the support judge, uncut source and its metadata (expected, written 2026-12-03 before the rescore)
+
+37% of the unsupported cited sentences on `research-dev-retry` were judge errors (section above): the support judge
+saw each cited source cut at 6000 characters and no metadata, while the writer's notes come from up to 12000
+characters (what the reader read) and the search hit's title, year and publication type. The change: the support
+judge in `score` gets each cited source's whole read text and, above it, the hit's title, year and publication types
+(source-side only, not the reader's study type, n or population, so a reader error still counts against the
+answer). The gate and reviewer checks (`gate_support.jsonl`) keep the old prompt for now; their caches hold old
+verdicts.
+
+Rescore on the same answers: label `research-dev-retry-sj` with the traces of `research-dev-retry` and its fact
+verdicts (`facts.jsonl`), so only the support verdicts are new; `report --label research-dev-retry-sj --base
+research-dev-retry`. Expected:
+- unsupported 98 → 65-80 of the 337 cited sentences (most of the ~16 metadata and ~20 note-quote judge errors flip;
+  some of those quotes lie in the cut part, some the judge still misses); 0-5 of the 239 supported turn unsupported.
+- the overclaim group stays: at least 33 of its 39 still unsupported.
+- quality 0.664 → +0.05 to +0.10 (paired, interval above 0); fact right and found unchanged (same verdicts).
+- the bar for the new judge: judge errors among the unsupported ≤ 10%, checked by the `researcher` agent on all
+  of them against the notes and source text, as before. If it holds, every row's quality is rescored with it before
+  the overclaim writer rule's replay (fact right does not change).
+- time: longer prompts on a one-request judge, ~1-1.3 calls/min: ~4-5 h for 337 sentences.
