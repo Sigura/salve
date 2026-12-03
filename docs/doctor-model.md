@@ -484,6 +484,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
 | `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
+| `research-sjcheck2` (support judge `quote-think`, 85 hand labels) | dev | – | – | – | – | ~180 a sentence | wrong among "no" 13-22% (7-13% strict), 38-42 found; bar ≤ 10% / ≤ 15%, ≥ 38 | 25% (18%), 42/45: just above its range, **fails the bar**; support judge work stops until new labels |
 | `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
 | `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
 | `research-dev-retry` more hits (search replay) | dev | – | – | – | – | | pool top 5/10/25/50/100: 34-38 / 35-39 / 35-40 / 37-42 / 40-45 of 81; 25 per query = 5 per query at 8 and 12 kept ±1 | 36 / 36 / 36 / 39 / 42; 21 and 30 (equal); deep pages add 2 questions (< 3). **Out** |
@@ -499,9 +500,9 @@ numbers both out).
 Since (2026-12-03 evening): the writer overclaim rule and planner prompt C are out too; on the search side more hits
 per query and the link-count citation hop are out, and the citation hop picked by the doctor passes the dev replay
 (reference kept 21 -> 45/81 runs, +8 questions, none lost), so its full dev row (`research-dev-hop`) runs. None of the
-three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. Open rows
-(expectation written, run going): `research-dev-hop`, `quote-think`; queued: `research-dev-read-ds` (deepseek as the
-reader, dev replay, after `quote-think`).
+three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. `quote-think`
+(4th judge) fails too: 25% wrong (18% strict). Open rows (expectation written, run going): `research-dev-hop`,
+`research-dev-read-ds` (deepseek as the reader, dev replay).
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -1588,3 +1589,23 @@ Expected:
 - second idea, queued behind this: the doctor writes the request and deepseek also plans the searches (planner +
   reader), full dev row; only after this replay, since search is where the loop loses most (21 of 81 paper runs keep
   the reference without the hop).
+
+## Research loop: support judge `quote` with thinking, on the hand labels, result (`research-sjcheck2`, 2026-12-04 01:58)
+
+`devbox serve research-sjcheck2 --llm local -- env LABEL=research-dev-retry-sj VARIANTS=quote-think
+scripts/research_support_check.sh` (2026-12-03 21:47 to 2026-12-04 01:58), deepseek-v4.1-flash, the same 85 labels, 0 errors.
+
+| judge | "no" | wrong among "no" | without borderline | unsupported found | quotes not in the text | expected |
+|---|---|---|---|---|---|---|
+| `quote-think` | 56 | 14 (25%) | 10 (18%) | 42/45 | 5 | "no" 45-55, 13-22% (7-13%), 38-42 found, quotes ≤ 5 |
+
+Just above its range on both shares and on "no" (56); found and quotes inside. **Fails the bar** (≤ 10%, ≤ 15%
+strict). Thinking did not stop the wrong "no"s: it finds what `think` finds (42) and is as often wrong (25% vs 26%),
+so the `quote` prompt's gain on the strict share (12%) came with its lower recall, not from quoting. Time: ~3 min a
+sentence, 4.2 h, against ~1-1.5 min and 1.5-2 h expected (`think` took ~1 min; why this one is slower is not checked).
+
+As the expectation said: the support-judge prompt work stops here. Four judges sit at 23-42% wrong among "no" with the
+strict share at 12-28%; part of that may be label noise. Next, before any other prompt: new labels (a second labeller
+on the same 85 and 40 fresh sentences from another label), with an expectation, so that an agreement rule (the post hoc
+lead: all judges "no") can be checked on sentences it was not chosen on. Who labels is the owner's choice. Nothing is
+rescored: `base` stays the scoring judge, quality keeps its caveat.
