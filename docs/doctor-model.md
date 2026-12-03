@@ -489,6 +489,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` more hits (search replay) | dev | – | – | – | – | | pool top 5/10/25/50/100: 34-38 / 35-39 / 35-40 / 37-42 / 40-45 of 81; 25 per query = 5 per query at 8 and 12 kept ±1 | 36 / 36 / 36 / 39 / 42; 21 and 30 (equal); deep pages add 2 questions (< 3). **Out** |
 | `research-dev-retry` citation hop (search replay) | dev | – | – | – | – | | hop reaches 12-22 of the 39 runs no query finds, pool 50-60/81; top 2 added: +6 to +14 runs on 3-6 questions, none lost | 27/39, pool 69/81 (above); top 2 added: +3 runs, **1 question** (rs-dx-01), none lost. **Out** as a cut; the pool stays a lead |
 | `research-dev-retry` hop picked by the doctor (search replay) | dev | – | – | – | – | | picks the reference on 3-6 of the 9 reachable questions; with the loop 30-39/81 runs, 10-13/27 questions, none lost; ≤ 2% bad picks | 6 of 9 (+2 more the cut had dropped); **45/81 runs, 15/27 questions (+8), none lost**; 0 bad picks. **Passes** the dev bar: full dev row next |
+| `research-dev-retry-sj` support check (85 hand labels) | dev | – | – | – | – | | wrong among "no": base 35-45%, quote 15-30%, think 10-25%; bar ≤ 10% (≤ 15% strict) and ≥ 38/45 found | base 42% (28%), 43/45; quote 23% (12%), 37/45; think **26%** (18%), 42/45. **None passes** |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1504,3 +1505,43 @@ Expected:
 - the bar: fact right ≥ +0.05 with the paired interval above 0 and no more than 2 questions worse; then a held-out row
   against `research-cited` (the stop criterion: the loop must beat the doctor alone, 0.517, on held out). Under it:
   the hop stays an opt-in switch and the gap is in the writer, not the search.
+
+## Research loop: a better support judge, checked on the hand labels, result (`research-sjcheck`, 2026-12-03 21:28)
+
+`support-check --label research-dev-retry-sj`, deepseek-v4.1-flash, 85 labelled sentences (45 unsupported, 40
+supported, 11 borderline), 0 errors.
+
+| judge | "no" | wrong among "no" | without borderline | unsupported found | quotes not in the text | expected wrong |
+|---|---|---|---|---|---|---|
+| `base` | 74 | 31 (42%) | 21 (28%) | 43/45 | – | 35-45% |
+| `quote` | 48 | 11 (23%) | 6 (12%) | 37/45 | 5 | 15-30% |
+| `think` | 57 | 15 (26%) | 10 (18%) | 42/45 | 0 | 10-25% |
+
+`base` and `quote` are in their ranges, `think` just above; **none meets the bar** (≤ 10% wrong, ≤ 15% without the
+borderline ones, ≥ 38 found). `quote` comes closest on the strict share (12%, within the bar) but finds 37, one under,
+and is 23% wrong overall; `think` finds almost everything but says "no" to supported sentences as often as `quote`.
+Thinking took ~1 min a sentence, faster than the 1-3 min expected. `quote` with thinking (the expectation's next
+candidate, since `quote` came within 5 points on the strict share) follows.
+
+Computed after the results, so a lead and not a pass: counting a sentence unsupported only when all three judges say
+"no" gives 39 "no", 4 wrong (10%; 2 strict, 5%), but 35/45 found; `quote` and `think` together 41 "no", 15% (10%),
+35/45. The 4 sentences all three call unsupported against the labels include 2 borderline ones, so part of the
+remaining error may be in the labels. Any agreement rule needs labels it was not chosen on.
+
+Nothing is rescored: `base` stays the scoring judge and quality numbers keep the caveat (42% of its "no"s wrong).
+
+## Research loop: support judge `quote` with thinking, on the hand labels (expected, written 2026-12-03 before the check)
+
+`quote-think` in `SUPPORT_JUDGES`: the `quote` prompt (claims, each with the shortest verbatim passage or "", then
+the verdict) with thinking on as in `think` (temperature 1.0, up to 16000 tokens). Same 85 labels, same check:
+`devbox serve research-sjcheck2 --llm local -- env LABEL=research-dev-retry-sj VARIANTS=quote-think
+scripts/research_support_check.sh`.
+
+Expected:
+- "no" on 45-55; wrong among them 13-22% (12-25% for `quote` and `think` alone; thinking may stop `quote` from
+  dropping claims it cannot quote at once, which is where its wrong "no"s came from); without borderline 7-13%;
+  found 38-42 of 45; quotes not in the text ≤ 5; ~1-1.5 min a sentence, ~1.5-2 h.
+- the bar as before (≤ 10%, ≤ 15% strict, ≥ 38 found). Most likely it is not met on the overall share: all three
+  judges sit at 23-42%, and part of that may be label noise (11 borderline). If it is not met, the support judge
+  work stops here: new labels (a second labeller on the same 85 and 40 fresh sentences) before any other prompt,
+  so that an agreement rule can be checked on sentences it was not chosen on.
