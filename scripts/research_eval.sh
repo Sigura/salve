@@ -13,7 +13,8 @@
 #      salve/rules, e.g. a candidate under salve/rules-candidates), KEEP (merged hits kept for the reader, 8),
 #      PLAN_PROMPT (a file whose text replaces the planner's prompt), SEARCH_ONLY=1 (each run stops after the search:
 #      reference found only, no answer, so no scoring), HOP_PICK=1 (instead of the run: the doctor picks papers from
-#      the citation-hop pool of LABEL's stored dev runs, `research_eval.py hop-pick`; run `retrieval` first; no judge).
+#      the citation-hop pool of LABEL's stored dev runs, `research_eval.py hop-pick`; run `retrieval` first; no judge),
+#      HOP=1 (the loop with the citation hop: the model picks 2 papers the kept ones cite or are cited by).
 set -euo pipefail
 export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
@@ -93,7 +94,7 @@ run_traces() {
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
         ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} ${PLAN_PROMPT:+--plan-prompt "$PLAN_PROMPT"} \
-        $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) \
+        $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) $([[ ${HOP:-0} == 1 ]] && echo --hop) \
         "${reviewer[@]}" || return 1
 }
 
