@@ -1,0 +1,1 @@
+Keep each query to 2-4 core concepts (the condition, the test or treatment, the population when it matters); leave out outcome and measure words such as rate, indication, sensitivity, specificity, prognosis, gain or long-term, except "adverse effects" in the harms query.

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import httpx
 
-from salve.research import EPMC, Research, full_text, plain
+from salve.research import EPMC, Research, full_text, get, plain
 
 SET = Path(__file__).resolve().parent / "data" / "research.jsonl"
 FDA = "https://api.fda.gov/drug/label.json"
@@ -30,11 +30,11 @@ def load(path: Path = SET) -> list[dict]:
 def source_text(web: httpx.Client, ref: dict, where: str) -> str:
     """The text the loop would read for this reference, whitespace collapsed."""
     if ref["source"] == "openfda":
-        r = web.get(FDA, params={"search": f'set_id:"{ref["set_id"]}"', "limit": 1})
+        r = get(web, FDA, {"search": f'set_id:"{ref["set_id"]}"', "limit": 1})
         r.raise_for_status()
         return " ".join(r.json()["results"][0][ref["section"]][0].split())
-    r = web.get(f"{EPMC}/search", params={"query": f"EXT_ID:{ref['pmid']} AND SRC:MED", "format": "json",
-                                          "resultType": "core", "pageSize": 1})
+    r = get(web, f"{EPMC}/search", {"query": f"EXT_ID:{ref['pmid']} AND SRC:MED", "format": "json",
+                                    "resultType": "core", "pageSize": 1})
     r.raise_for_status()
     rec = r.json()["resultList"]["result"][0]
     if where == "full text":

@@ -10,23 +10,35 @@ import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
 from typing import Callable, Iterator
 
 import httpx
 
 from salve import ddx
+from salve.consilium import Member
 from salve.pipeline import THINK_RE, loading
 
 log = logging.getLogger("salve")
 
+RULES = Path(__file__).resolve().parents[2] / "salve" / "rules"
 EPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 CROSSREF = "https://api.crossref.org"
 FDA = "https://api.fda.gov/drug/label.json"
 PER_QUERY = 5
+SEARCH_WORKERS = 4
+TRIES = 3
+RETRY_WAIT = 5.0
 MAX_SOURCES = 8
 READ_CHARS = 12000
 REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Practice Guideline")
 TAG_RE = re.compile(r"<[^>]+>")
+CITE_RE = re.compile(r"\[(\d+)\]")
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+NUMBER_RE = re.compile(r"(?<![\w.,·])(\d+(?:[.,·]\d+)?)\s*(%|percent\b|-?fold\b|mg/dL\b|mmol/L\b|mcg\b|µg\b|mg\b|kg\b|g\b|mL\b|ml\b)",
+                       re.I)
+OWN = " (the model's own knowledge, not from the sources found)"
+GATE_TURNS = 2
 
 PLAN_PROMPT = """You turn a medical question into literature search queries for Europe PMC.
 Give 3 to 6 queries. Each query is a few search terms, never a sentence: generic drug names (never brand names
@@ -60,6 +72,40 @@ Every sentence that states a finding ends with the number of the note it comes f
 Name the study type and population when they limit the finding. If the notes do not answer the question, say so.
 Do not list the sources; the service adds them."""
 
+DRAFT_WRITE_PROMPT = """You revise a doctor's draft answer to a medical question with numbered notes on sources.
+Keep the draft's content and order. Where a note supports a sentence, end it with the note's number, like [2] or [1][3].
+Where a note contradicts a sentence, correct it to what the note says and cite that note. Leave a sentence no note
+speaks to as it is, without a number. Add a finding from the notes that answers the question and is missing, cited.
+Name the study type and population when they limit a cited finding. Do not list the sources; the service adds them."""
+
+OWN_KNOWLEDGE = "Sentences without a number are the model's own knowledge, not from these sources."
+
+
+REVIEW_PROMPT = """You review an answer to a medical question. You get the question, the numbered notes the answer was
+written from, and the answer with its sentences numbered. Check each sentence against the notes it cites: does the
+note say it, with the same numbers and for the same population? Reply "OK" when every sentence holds. Otherwise reply
+with at most 10 lines, one per problem, exactly in the form
+sentence N: problem -> fix
+and nothing else."""
+
+FLAG_PROMPT = """A reviewer flagged sentences of your answer to a medical question. For each flag, decide from the notes
+alone whether it is right: "valid": true when the notes show the sentence is wrong as the flag says, false when the
+notes support the sentence as written. Reply with JSON only."""
+
+FLAG_SCHEMA = {"type": "object", "properties": {"flags": {"type": "array", "items": {
+    "type": "object", "properties": {"n": {"type": "integer"}, "valid": {"type": "boolean"}}, "required": ["n", "valid"]}}},
+    "required": ["flags"]}
+
+FLAG_RE = re.compile(r"^\s*sentence\s+(\d+)\s*:\s*(.+?)\s*$", re.I | re.M)
+REVIEW_FLAGS = 10
+
+
+def parse_review(reply: str, n_sentences: int) -> list[dict]:
+    """The reviewer's flags as {"n", "problem"}: lines `sentence N: problem -> fix` with N a sentence of the answer,
+    at most REVIEW_FLAGS; [] for OK or a reply without such lines."""
+    flags = [{"n": int(m[1]), "problem": m[2]} for m in FLAG_RE.finditer(reply) if 0 < int(m[1]) <= n_sentences]
+    return flags[:REVIEW_FLAGS]
+
 
 def plain(text: str) -> str:
     return " ".join(html.unescape(TAG_RE.sub(" ", text or "")).split())
@@ -84,8 +130,25 @@ def query_string(terms: str, kind: str, year: int) -> str:
     return terms
 
 
-def search(web: httpx.Client, query: str, size: int = PER_QUERY) -> list[dict]:
-    r = web.get(f"{EPMC}/search", params={"query": query, "format": "json", "resultType": "core", "pageSize": size})
+def get(web: httpx.Client, url: str, params: dict | None = None) -> httpx.Response:
+    """GET that waits and tries again on a 5xx or a failed connection (Europe PMC answers 503, times out or drops
+    some requests of a burst, then answers the same URL a moment later); the last answer or error stands."""
+    for attempt in range(TRIES - 1):
+        try:
+            r = web.get(url, params=params)
+            if r.status_code < 500:
+                return r
+            reason = f"HTTP {r.status_code}"
+        except httpx.TransportError as e:
+            reason = type(e).__name__
+        log.warning("retry %d/%d %s: %s", attempt + 1, TRIES - 1, httpx.URL(url).host, reason)
+        time.sleep(RETRY_WAIT * (attempt + 1))
+    return web.get(url, params=params)
+
+
+def search(web: httpx.Client, query: str, size: int = PER_QUERY, sort: str | None = None) -> list[dict]:
+    r = get(web, f"{EPMC}/search", {"query": query, "format": "json", "resultType": "core", "pageSize": size,
+                                    **({"sort": sort} if sort else {})})
     r.raise_for_status()
     return [hit(x) for x in r.json().get("resultList", {}).get("result", [])]
 
@@ -96,8 +159,8 @@ def label(web: httpx.Client, generic: str) -> list[dict]:
     name = re.sub(r"[^\w\s-]", "", generic).strip()
     if not name:
         return []
-    r = web.get(FDA, params={"search": f'openfda.generic_name:"{name}" AND _exists_:dosage_and_administration',
-                             "limit": 10, "sort": "effective_time:desc"})
+    r = get(web, FDA, {"search": f'openfda.generic_name:"{name}" AND _exists_:dosage_and_administration',
+                       "limit": 10, "sort": "effective_time:desc"})
     if r.status_code == 404:  # openFDA's answer when nothing matches
         return []
     r.raise_for_status()
@@ -139,6 +202,85 @@ def crossref(web: httpx.Client, doi: str) -> dict | None:
             "type": m.get("type"), "retracted": any(u.get("type") == "retraction" for u in updates)}
 
 
+def sentences(text: str) -> list[str]:
+    return [x.strip() for x in SENTENCE_RE.split(text) if x.strip()]
+
+
+def squash(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+def number_in(value: str, text: str) -> bool:
+    # The Lancet writes decimals with a middle dot (1·0 mmol/L).
+    digits = re.split(r"[.,·]", value)
+    for v in {sep.join(digits) for sep in ".,·"}:
+        if re.search(rf"(?<![\d.,·]){re.escape(v)}(?![\d]|[.,·]\d)", text):
+            return True
+    return False
+
+
+def words(title: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", title.lower()))
+
+
+def record_problem(h: dict, rec: dict | None) -> str | None:
+    """What is wrong with a cited paper against its DOI record; None when nothing is."""
+    if rec["retracted"]:
+        return "is retracted"
+    a, b = words(h["title"]), words(rec["title"])
+    if a and b and len(a & b) / len(a | b) < 0.5:
+        return f"has a title that does not match its DOI record ({rec['title'][:120]})"
+    if h["year"] and rec["year"] and abs(h["year"] - rec["year"]) > 1:
+        return f"has the year {h['year']}, its DOI record {rec['year']}"
+    return None
+
+
+def check(text: str, sources: list[dict], problems: dict[str, str], question: str = "") -> list[dict]:
+    """The gate's failures in an answer body: {"sentence", "problem"} per cited sentence whose [n] is not a source,
+    whose number with a unit or % is in none of the cited sources' text (nor in the question, where the patient's own
+    numbers come from), that cites a preprint without saying so, or that cites a source with a record problem
+    (`problems`, by source id)."""
+    out = []
+    for sentence in sentences(text):
+        nums = [int(n) for n in CITE_RE.findall(sentence)]
+        if not nums:
+            continue
+        cited = [sources[n - 1] for n in nums if 0 < n <= len(sources)]
+        for n in sorted({n for n in nums if not 0 < n <= len(sources)}):
+            out.append({"sentence": sentence, "problem": f"[{n}] is not a source; the sources are [1] to [{len(sources)}]"})
+        bare = CITE_RE.sub(" ", sentence)
+        for value, unit in NUMBER_RE.findall(bare):
+            if cited and not number_in(value, question) and not any(number_in(value, h.get("text", "")) for h in cited):
+                out.append({"sentence": sentence, "problem": f"{value}{'' if unit == '%' else ' '}{unit} is not in the "
+                            f"text of {''.join(f'[{n}]' for n in nums)}"})
+        for n in sorted(set(nums)):
+            if not 0 < n <= len(sources):
+                continue
+            h = sources[n - 1]
+            if h.get("preprint") and "preprint" not in sentence.lower():
+                out.append({"sentence": sentence, "problem": f"[{n}] is a preprint and the sentence does not say so"})
+            if h["id"] in problems:
+                out.append({"sentence": sentence, "problem": f"[{n}] {problems[h['id']]}"})
+    return out
+
+
+def strip_failed(text: str, failures: list[dict]) -> str:
+    """Each failed sentence loses its citations and is marked as the model's own knowledge."""
+    for sentence in dict.fromkeys(f["sentence"] for f in failures):
+        bare = " ".join(CITE_RE.sub("", sentence).split())
+        end = bare[-1] if bare and bare[-1] in ".!?" else ""
+        text = text.replace(sentence, (bare[:-1] if end else bare).rstrip() + OWN + (end or "."), 1)
+    return text
+
+
+def keep_cited(text: str, sources: list[dict]) -> tuple[str, list[dict]]:
+    """Only the sources the text cites, renumbered in their order."""
+    used = sorted({int(n) for n in CITE_RE.findall(text) if 0 < int(n) <= len(sources)})
+    new = {old: i for i, old in enumerate(used, 1)}
+    return (CITE_RE.sub(lambda m: f"[{new[int(m[1])]}]" if int(m[1]) in new else m[0], text),
+            [sources[n - 1] for n in used])
+
+
 def merge(results: list[list[dict]], limit: int = MAX_SOURCES) -> list[dict]:
     """Round robin over the queries' ranked hits, the same paper once (by PMID, DOI or id), sources without any
     text left out, at most `limit`."""
@@ -166,15 +308,34 @@ def source_line(n: int, h: dict) -> str:
 
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
-                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None):
+                 wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
+                 gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
+                 draft: Callable[[str], str] | None = None):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
-        every model call (the eval's seeds)."""
+        every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
+        writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
+        `reviewer`: another model that checks the answer against the notes; the writer judges each of its flags
+        before a rewrite. `keep`: how many merged hits go on to the reader. `draft`: the doctor's own answer to a question; with it the
+        writer revises that answer with the notes instead of writing from the notes alone."""
+        self.keep = keep
+        self.draft = draft
+        self.drafted: str | None = None
+        self.reviewer = reviewer
+        self.reviewer_client = reviewer.client() if reviewer else None
+        self.gate = gate
+        self.rules_dir = rules
         self.client = client
         self.seed = {"seed": seed} if seed is not None else {}
         self.wait_loaded = wait_loaded
         self.url = url
         self.web = web or httpx.Client(timeout=httpx.Timeout(60, connect=10), headers={"User-Agent": "salve/0.1"})
         self.max_tokens = max_tokens
+
+    def rules(self, role: str) -> str:
+        """The role's rules file, read on each call so a replay can point at another folder; "" while it is empty."""
+        path = self.rules_dir / f"{role}.md"
+        text = path.read_text().strip() if path.exists() else ""
+        return f"\n\nRules:\n{text}" if text else ""
 
     def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int) -> dict:
         d = ddx.call(self.client, self.url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -188,44 +349,138 @@ class Research:
             raise RuntimeError(f"{name} returned no JSON ({choice.get('finish_reason')}): {raw[:200]!r}") from e
 
     def plan(self, question: str) -> list[dict]:
-        out = self._json(PLAN_PROMPT, question, "queries", PLAN_SCHEMA, 400)
+        out = self._json(PLAN_PROMPT + self.rules("planner"), question, "queries", PLAN_SCHEMA, 400)
         year = date.today().year
-        queries = [{**q, "query": query_string(q["terms"].strip(), q["kind"], year)}
-                   for q in out.get("queries", []) if q.get("terms", "").strip()][:6]
+        queries = []
+        for q in [q for q in out.get("queries", []) if q.get("terms", "").strip()][:6]:
+            terms = q["terms"].strip()
+            queries.append({**q, "query": query_string(terms, q["kind"], year)})
+            # Europe PMC's default ranking favours the newest papers; the most cited ones on the same terms in title
+            # or abstract bring back the classic trials and reviews.
+            if q["kind"] != "recent":
+                queries.append({**q, "query": query_string(f"TITLE_ABS:({terms})", q["kind"], year), "sort": "CITED desc"})
         drugs = list(dict.fromkeys(d.strip().lower() for d in out.get("drugs", []) if d.strip()))[:3]
         return [{"terms": d, "kind": "label", "query": d} for d in drugs] + queries
 
     def read(self, question: str, h: dict) -> dict | None:
         """The source's note, on its open-access text when there is one, else the abstract; None without either.
-        h["read"] says which text was read, or why none was."""
-        body, failed = None, ""
-        if h["open_access"]:
-            try:
-                body = full_text(self.web, h["pmcid"])
-            except httpx.HTTPError as e:
-                failed = f"; full text failed: {type(e).__name__}"
-        text = "\n\n".join(x for x in (h["abstract"], body) if x)[:READ_CHARS]
-        kind = "label" if h["source"] == "openfda" else "abstract"
-        h["text"], h["read"] = text, ("full text" if body else kind if text else "no text") + failed
+        h["read"] says which text was read, or why none was. A replay's hit already has its "text" and "read"."""
+        if h.get("text") is None:
+            body, failed = None, ""
+            if h["open_access"]:
+                try:
+                    body = full_text(self.web, h["pmcid"])
+                except httpx.HTTPError as e:
+                    failed = f"; full text failed: {type(e).__name__}"
+            text = "\n\n".join(x for x in (h["abstract"], body) if x)[:READ_CHARS]
+            kind = "label" if h["source"] == "openfda" else "abstract"
+            h["text"], h["read"] = text, ("full text" if body else kind if text else "no text") + failed
+        text = h["text"]
         if not text:
             return None
-        note = self._json(READ_PROMPT, f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
+        note = self._json(READ_PROMPT + self.rules("reader"), f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
                           "note", READ_SCHEMA, 600)
         return {**note, "year": h["year"]}
 
-    def write(self, question: str, notes: list[dict]) -> str:
-        listing = "\n\n".join(
+    def listing(self, notes: list[dict]) -> str:
+        return "\n\n".join(
             f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
             f"{' (preprint)' if n.get('preprint') else ''}\n{n['fact']}\nQuotes: " + " | ".join(n["quotes"])
             for i, n in enumerate(notes, 1))
-        d = ddx.call(self.client, self.url, [{"role": "system", "content": WRITE_PROMPT},
-                                             {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{listing}"}],
-                     max_tokens=self.max_tokens, temperature=0.3, **self.seed)
+
+    def review(self, question: str, notes: list[dict], text: str) -> list[dict]:
+        """The reviewer's flags on the answer, {"n", "sentence", "problem"}."""
+        numbered = sentences(text)
+        body = "\n".join(f"{i}. {x}" for i, x in enumerate(numbered, 1))
+        d = ddx.call(self.reviewer_client, self.reviewer.url,
+                     [{"role": "system", "content": REVIEW_PROMPT + self.rules("reviewer")},
+                      {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}\n\nAnswer:\n{body}"}],
+                     model=self.reviewer.model, max_tokens=600, temperature=0, **self.seed)
+        reply = THINK_RE.sub("", d["choices"][0]["message"].get("content") or "")
+        return [{**f, "sentence": numbered[f["n"] - 1]} for f in parse_review(reply, len(numbered))]
+
+    def reviewed(self, question: str, notes: list[dict], text: str):
+        """The reviewer's flags, each judged by the writer from the notes; one rewrite on the valid ones. Yields
+        {"review": {flags, valid}}; returns the text."""
+        flags = self.review(question, notes, text)
+        valid: list[dict] = []
+        if flags:
+            lines = "\n".join(f'{f["n"]}. "{f["sentence"]}": {f["problem"]}' for f in flags)
+            verdicts = self._json(FLAG_PROMPT, f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}\n\n"
+                                  f"Answer:\n{text}\n\nFlags:\n{lines}", "flags", FLAG_SCHEMA, 300)
+            ok = {v["n"] for v in verdicts.get("flags", []) if v.get("valid")}
+            valid = [f for f in flags if f["n"] in ok]
+        yield {"review": {"flags": flags, "valid": [f["n"] for f in valid]}}
+        if valid:
+            text = self.write(question, notes, fix=(text, [{"sentence": f["sentence"], "problem": f["problem"]} for f in valid]))
+        return text
+
+    def write(self, question: str, notes: list[dict], fix: tuple[str, list[dict]] | None = None) -> str:
+        """The answer from the notes; with `fix` (the previous answer and the gate's failures), that answer rewritten."""
+        if self.drafted:
+            messages = [{"role": "system", "content": DRAFT_WRITE_PROMPT + self.rules("writer")},
+                        {"role": "user", "content": f"Question: {question}\n\nDraft:\n{self.drafted}\n\n"
+                                                    f"Notes:\n\n{self.listing(notes)}"}]
+        else:
+            messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
+                        {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}"}]
+        if fix:
+            lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
+            messages += [{"role": "assistant", "content": fix[0]},
+                         {"role": "user", "content": "A checker found these problems in your answer:\n" + lines +
+                          "\nRewrite the whole answer with each one fixed: use only numbers the cited note has, cite "
+                          "the note a claim comes from, say so when a source is a preprint, and "
+                          + ("drop the number from a claim no note supports" if self.drafted else
+                             "leave out a claim no note supports") + ". Keep everything else."}]
+        d = ddx.call(self.client, self.url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
+
+    def records(self, sources: list[dict]) -> tuple[dict[str, str], list[str]]:
+        """Record problems of the sources with a DOI, by id, and the ids whose record could not be fetched or that
+        Crossref does not know (DataCite DOIs). A DOI that Crossref calls posted content marks its source a preprint."""
+        def fetch(h: dict) -> dict | None:
+            return crossref(self.web, h["doi"])
+        with_doi = [h for h in sources if h.get("doi")]
+        problems, unchecked = {}, []
+        with ThreadPoolExecutor(max(1, len(with_doi))) as pool:
+            futures = [(h, pool.submit(fetch, h)) for h in with_doi]
+        for h, fut in futures:
+            try:
+                rec = fut.result()
+            except httpx.HTTPError:
+                unchecked.append(h["id"])
+                continue
+            if rec is None:
+                unchecked.append(h["id"])
+                continue
+            if rec["type"] == "posted-content":
+                h["preprint"] = True
+            problem = record_problem(h, rec)
+            if problem:
+                problems[h["id"]] = problem
+        return problems, unchecked
+
+    def checked(self, question: str, notes: list[dict], sources: list[dict], text: str):
+        """The gate: up to GATE_TURNS rewrites on its failures, then what still fails is stripped of citations and
+        marked; only cited sources stay. Yields {"gate": {turn, failures, unchecked}}; returns (text, sources)."""
+        problems, unchecked = self.records(sources)
+        for h, n in zip(sources, notes):
+            n["preprint"] = h["preprint"]
+        for turn in range(GATE_TURNS + 1):
+            failures = check(text, sources, problems, question)
+            yield {"gate": {"turn": turn, "failures": failures, "unchecked": unchecked}}
+            if not failures:
+                break
+            if turn < GATE_TURNS:
+                text = self.write(question, notes, fix=(text, failures))
+            else:
+                text = strip_failed(text, failures)
+        return keep_cited(text, sources)
 
     def run(self, question: str, trace: bool = False) -> Iterator[dict]:
         """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
-        {"answer": {text, sources, seconds}}. With `trace`, each note carries the text it was read on (eval only)."""
+        {"answer": {text, sources, seconds, stages}}; stages are the seconds of plan, search, read, write and check
+        (reviewer and gate). With `trace`, each note carries the text it was read on (eval only)."""
         t0 = time.monotonic()
         yield from self.wait_loaded()
         try:
@@ -235,42 +490,75 @@ class Research:
                 raise
             yield from self.wait_loaded()
             queries = self.plan(question)
+        stages = {"plan": round(time.monotonic() - t0, 2)}
         yield {"plan": queries}
         def fetch(q: dict) -> tuple[list[dict], str | None]:
             try:
-                return (label if q["kind"] == "label" else search)(self.web, q["query"]), None
+                if q["kind"] == "label":
+                    return label(self.web, q["query"]), None
+                return search(self.web, q["query"], sort=q.get("sort")), None
             except httpx.HTTPError as e:
                 return [], f"{type(e).__name__}: {str(e)[:200]}"
-        with ThreadPoolExecutor(max(1, len(queries))) as pool:
+        with ThreadPoolExecutor(max(1, min(SEARCH_WORKERS, len(queries)))) as pool:
             fetched = list(pool.map(fetch, queries))
+        stages["search"] = round(time.monotonic() - t0 - stages["plan"], 2)
         for q, (_, error) in zip(queries, fetched):
             if error:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
-        hits = merge([h for h, _ in fetched])
+        hits = merge([h for h, _ in fetched], limit=self.keep)
         yield {"hits": [{k: v for k, v in h.items() if k != "abstract"} for h in hits]}
+        yield from self.answer(question, hits, t0, trace, stages=stages)
+
+    def answer(self, question: str, hits: list[dict], t0: float, trace: bool = False,
+               stored: dict[str, dict] | None = None, stages: dict[str, float] | None = None) -> Iterator[dict]:
+        """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
+        "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
+        self.drafted = self.draft(question) if self.draft else None
+        if self.drafted is not None:
+            yield {"draft": self.drafted}
+        stages = dict(stages or {})
+        lap = time.monotonic()
         notes, sources = [], []
         for h in hits:
             if h["retracted"]:
                 h["read"] = "retracted"
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
-            note = self.read(question, h)
+            if stored is not None:
+                kept = stored.get(h["id"])
+                note = {k: v for k, v in kept.items() if k not in ("source", "read", "text", "quotes_dropped")} if kept else None
+            else:
+                note = self.read(question, h)
             if note is None:
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
+            if self.gate:
+                kept = [q for q in note["quotes"] if squash(q) and squash(q) in squash(h["text"])]
+                note = {**note, "quotes": kept, "quotes_dropped": len(note["quotes"]) - len(kept)}
             yield {"note": {"source": h["id"], "read": h["read"], **note, **({"text": h["text"]} if trace else {})}}
             if note.get("relevant") and note.get("fact", "").strip():
                 notes.append({**note, "preprint": h["preprint"]})
                 sources.append(h)
+        stages["read"] = round(time.monotonic() - lap, 2)
         if notes:
+            lap = time.monotonic()
             text = self.write(question, notes)
+            stages["write"] = round(time.monotonic() - lap, 2)
+            lap = time.monotonic()
+            if self.reviewer:
+                text = yield from self.reviewed(question, notes, text)
+            if self.gate:
+                text, sources = yield from self.checked(question, notes, sources, text)
+            if self.reviewer or self.gate:
+                stages["check"] = round(time.monotonic() - lap, 2)
         else:
-            text = "The sources found do not answer this question."
+            text = self.drafted or "The sources found do not answer this question."
         listing = "\n".join(source_line(i, h) for i, h in enumerate(sources, 1))
         seconds = round(time.monotonic() - t0, 2)
-        log.info("research queries=%d hits=%d notes=%d out=%d s=%.1f", len(queries), len(hits), len(notes), len(text), seconds)
-        yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else ""),
+        log.info("research hits=%d notes=%d out=%d s=%.1f", len(hits), len(notes), len(text), seconds)
+        yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else "")
+                                  + ("\n\n" + OWN_KNOWLEDGE if self.drafted else ""),
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
                                                           "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
                                       for h in sources],
-                          "seconds": seconds}}
+                          "seconds": seconds, "stages": stages}}

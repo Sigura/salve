@@ -1,8 +1,20 @@
 # Research answers: plan
 
-Proposal for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on. Nothing of
-it exists yet; this file is the plan, and each step lands as its own commit with its numbers in
-`docs/doctor-model.md`.
+Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
+as its own commit with its numbers in `docs/doctor-model.md`.
+
+Status (2026-12-03): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling are in #9.
+Results, each against its written expectation in `docs/doctor-model.md`:
+- Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
+  retry (dev: failed-query runs 30 -> 3 of 90, fact right +0.056, quality +0.077).
+- Off, recorded: the gate (catches 0.04 of unsupported sentences; opt-in), 12 kept sources (held out found +0.033,
+  interval touching 0; `KEEP=N` switch), the planner-concepts rule (out on dev), the draft-first writer (dev +0.022
+  against the current writer; `--draft` opt-in), the reviewer (not measured: quality only).
+- Stop criterion not met: on held out the doctor alone (0.517) beats the loop (0.439), so `/research` stays opt-in.
+  Where the search keeps the reference the loop is far ahead (dev 0.83 vs 0.45); 39/81 dev paper runs never have it
+  in any query's top 100, so retrieval (the planner) is the main limit.
+- Next: writer rules for numbers not in the cited text (5 dev questions) and unsupported cited sentences (25), then
+  the planner prompt.
 
 ## Hosts
 
@@ -64,4 +76,5 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 6. `salve/AGENTS.md` (under 40 lines): how to run the eval and replays, how a rule gets in and out, what the gate
    checks, the standing rules.
 
-Open: which panel model reviews (Qwen3.8 per Prompt 4, if it is in `SALVE_PANEL`); whether PubMed eutils is allowed.
+Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
+Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.

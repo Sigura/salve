@@ -37,7 +37,10 @@ def setup(monkeypatch, tmp_path):
 
 def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
-                judge_model=None, workers=2, base=None, ids=None)
+                judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
+                rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
+                reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
+                draft_from=None, fact_only=False)
     return Namespace(**{**base, **kw})
 
 
@@ -64,6 +67,18 @@ def test_run_score_report(monkeypatch, tmp_path, capsys):
     assert "quality: base - base = +0.000 over 2 questions" in out
 
 
+def test_no_research_run_answers_without_search_and_scores_fact_only(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(research_eval, "Research", lambda *a, **kw: (_ for _ in ()).throw(AssertionError("searched")))
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, no_research=True)) == 0
+        chats = [b for b in fake.requests if b.get("stream")]
+        assert len(chats) == 4 and {b.get("seed") for b in chats} == {0, 1}
+        assert all(b["messages"][-1]["content"] in {it["question"] for it in ITEMS} for b in chats)
+        assert research_eval.score(args(judge_url=fake.url)) == 0
+    scores = [json.loads(l) for l in (tmp_path / "base" / "scores.jsonl").read_text().splitlines()]
+    assert len(scores) == 4 and all(s["fact_right"] and not s["reference_found"] for s in scores)
+
 def test_cited_sentences_map_citations_to_source_texts():
     trace = {"events": [{"note": {"source": "a", "text": "A text"}}, {"note": {"source": "b", "text": "B text"}},
                         {"answer": {"text": "One [1]. Two [2][1]. Three.\n\nSources:\n[1] x", "sources": [{"id": "a"}, {"id": "b"}]}}]}
@@ -78,3 +93,177 @@ def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
     with FakeLLM(doctor_and_judge) as fake:
         research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01"))
     assert "1 runs to do" in capsys.readouterr().out and json.loads(p.read_text())["error"] is None
+
+
+def test_failures_per_role_on_dev_only(monkeypatch, tmp_path, capsys):
+    dev = [{**it, "split": "dev"} for it in ITEMS] + [{**ITEMS[0], "id": "rs-tx-03", "split": "dev"},
+                                                       {**ITEMS[0], "id": "rs-tx-04", "split": "heldout"}]
+    monkeypatch.setattr(research_eval, "RESULTS", tmp_path)
+    monkeypatch.setattr(research_eval, "load", lambda: dev)
+    def trace(qid: str, events: list[dict]) -> None:
+        p = tmp_path / "x" / "seed0" / f"{qid}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"id": qid, "seed": 0, "events": events, "seconds": 1, "error": None}))
+    ref_hit = {"hits": [{"id": "31618624", "pmid": "31618624", "source": "europepmc", "title": "t"}]}
+    fail = {"sentence": "It is 45% [1].", "problem": "45% is not in the text of [1]"}
+    trace("rs-tx-01", [ref_hit, {"note": {"source": "31618624", "relevant": True, "fact": "rare"}},
+                       {"gate": {"turn": 0, "failures": [fail]}}, {"gate": {"turn": 1, "failures": [fail]}},
+                       {"gate": {"turn": 2, "failures": [fail]}}])
+    trace("rs-tx-02", [{"plan": [{"terms": "apixaban dose", "kind": "main"}]}, {"hits": []}])
+    trace("rs-tx-03", [ref_hit, {"note": {"source": "31618624", "relevant": False, "fact": ""}}])
+    trace("rs-tx-04", [{"hits": []}])
+    (tmp_path / "x" / "scores.jsonl").write_text(json.dumps(
+        {"id": "rs-tx-01", "seed": 0, "fact_right": False, "fact_why": "says 45%", "cited": 2, "supported": 1}) + "\n")
+    assert research_eval.failures(args(label="x")) == 0
+    out = capsys.readouterr().out
+    assert "x, dev: 3 traces, 2 not scored, reader notes not judged" in out
+    assert "## planner: 1 on 1 questions\n- rs-tx-02 seed 0: queries apixaban dose" in out
+    assert "## reader: 1 on 1 questions\n- rs-tx-03 seed 0: reference noted as not relevant" in out
+    assert "## writer: 1 on 1 questions\n- rs-tx-01 seed 0: says 45%" in out
+    assert "## writer unsupported: 1 on 1 questions\n- rs-tx-01 seed 0: 1 of 2 cited sentences" in out
+    assert "## gate turn 0: 1 on 1 questions" in out and '## gate stripped: 1 on 1 questions\n- rs-tx-01 seed 0: 45% is not in the text of [1] in "It is 45% [1]."' in out
+    assert "rs-tx-04" not in out
+
+
+def test_replay_reruns_one_role_on_stored_traces(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path / "results")
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "writer.md").write_text("- Name the study type.\n")
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01")) == 0
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="w", rules=rules)) == 0
+        writer_calls = fake.requests[before:]
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="reader", source="base", label="r")) == 0
+        reader_calls = fake.requests[before:]
+    assert len(writer_calls) == 1 and not writer_calls[0].get("response_format")
+    assert writer_calls[0]["messages"][0]["content"].endswith("Rules:\n- Name the study type.")
+    assert [b["response_format"]["json_schema"]["name"] for b in reader_calls[:-1]] == ["note"] * (len(reader_calls) - 1)
+    base = json.loads((tmp_path / "results" / "base" / "seed0" / "rs-tx-01.json").read_text())
+    w = json.loads((tmp_path / "results" / "w" / "seed0" / "rs-tx-01.json").read_text())
+    assert w["replay_of"] == "base" and w["error"] is None
+    assert [e for e in w["events"] if "note" in e] == [e for e in base["events"] if "note" in e]
+    assert w["events"][-1]["answer"]["text"] == base["events"][-1]["answer"]["text"]
+
+
+def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01")) == 0
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01", label="none", no_research=True)) == 0
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01", label="live", draft=True)) == 0
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="d", draft_from="none")) == 0
+        writer_calls = fake.requests[before:]
+    trace = lambda label: json.loads((tmp_path / label / "seed0" / "rs-tx-01.json").read_text())
+    draft = trace("none")["events"][-1]["answer"]["text"]
+    assert len(writer_calls) == 1 and f"Draft:\n{draft}\n\nNotes:" in writer_calls[0]["messages"][-1]["content"]
+    assert {"draft": draft} in trace("d")["events"] and trace("d")["error"] is None
+    assert any("draft" in e for e in trace("live")["events"]) and trace("live")["error"] is None
+
+
+def test_fact_only_score_is_one_call_per_answer_and_the_full_score_reuses_it(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    fact_calls = lambda reqs: sum(b["messages"][0]["content"].startswith("You check one answer") for b in reqs)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url)) == 0
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        first = fake.requests[before:]
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        assert len(fake.requests) == before + len(first)
+        capsys.readouterr()
+        assert research_eval.report(args(fact_only=True)) == 0
+        assert "| base | heldout | 0.500 (0.500, 0.500) | 1.000 (1.000, 1.000) | 2/2 |" in capsys.readouterr().out
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url)) == 0
+        full = fake.requests[before:]
+    assert len(first) == fact_calls(first) == 4 and fact_calls(full) == 0 and full
+    facts = [json.loads(l) for l in (tmp_path / "base" / "facts.jsonl").read_text().splitlines()]
+    scores = [json.loads(l) for l in (tmp_path / "base" / "scores.jsonl").read_text().splitlines()]
+    assert len(facts) == 4 and "quality" not in facts[0]
+    assert sorted((r["id"], r["seed"], r["fact_right"]) for r in scores) == sorted((r["id"], r["seed"], r["fact_right"]) for r in facts)
+
+
+def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():
+    fact = "Usually 200 mg on the first day. Then 100 mg a day"
+    assert research_eval.cite_all(fact) == "Usually 200 mg on the first day [1]. Then 100 mg a day [1]"
+    src = [{"id": "ref", "text": "Then 100 mg a day.", "preprint": False}]
+    assert [f["problem"] for f in research_eval.check(research_eval.cite_all(fact), src, {})] == [
+        "200 mg is not in the text of [1]"]
+
+
+def test_review_replay_scores_flags_against_the_judge(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake, FakeLLM(lambda m, b: "sentence 1: overstated -> soften") as rev:
+        assert research_eval.run(args(url=fake.url, seeds=1, ids="rs-tx-01")) == 0
+        capsys.readouterr()
+        a = args(split="heldout", judge_url=fake.url, reviewer_url=rev.url, reviewer_model="medgemma")
+        assert research_eval.replay_review(a) == 0
+        assert research_eval.replay_review(a) == 0
+        assert len(rev.requests) == 1
+    out = capsys.readouterr().out
+    assert "medgemma on base: 1 cited sentences, 0 without a judge verdict" in out
+    assert "balanced accuracy" not in out
+    flags = json.loads((tmp_path / "base" / "review-medgemma.jsonl").read_text().splitlines()[0])["flags"]
+    assert flags == [{"n": 1, "problem": "overstated -> soften", "sentence": "Lactic acidosis on metformin is rare [1]."}]
+
+
+def test_rerank_keeps_labels_first_then_the_paper_on_the_question_words():
+    def paper(i, title, abstract):
+        return {"id": i, "pmid": i, "doi": None, "title": title, "abstract": abstract, "open_access": False}
+    off = [paper(str(n), f"Global burden of disease {n}", "Mortality across countries.") for n in range(10)]
+    on = paper("99", "Metformin and lactic acidosis in kidney disease", "Lactic acidosis on metformin was rare.")
+    label = {"id": "label:x", "pmid": None, "doi": None, "title": "apixaban label", "abstract": "a", "open_access": False}
+    kept = research_eval.rerank("Is metformin lactic acidosis a worry with kidney disease?", ["metformin lactic acidosis"],
+                                [label], [off, off[:3] + [on]])
+    assert kept[0] is label and kept[1]["id"] == "99" and len(kept) == research_eval.MAX_SOURCES
+
+
+def test_retrieval_variants_strip_year_ranges_and_review_words():
+    assert research_eval.YEAR_RANGE_RE.sub(" ", "PSA screening 2019-2024").split() == ["PSA", "screening"]
+    assert research_eval.REVIEW_WORDS_RE.sub(" ", "PSA screening systematic review meta-analysis").split() == ["PSA", "screening"]
+
+
+def test_progress_line_shows_stages_notes_failed_queries_and_gate():
+    events = [{"plan": []}, {"search_failed": {"query": "q", "kind": "main", "error": "x"}},
+              {"note": {"relevant": True}}, {"note": {"relevant": False}},
+              {"gate": {"turn": 0, "failures": [1]}}, {"gate": {"turn": 1, "failures": [1]}},
+              {"answer": {"text": "", "stages": {"plan": 9.4, "search": 22.0, "read": 88.2}}}]
+    assert research_eval.progress(events) == (
+        " (plan 9 search 22 read 88; notes 1/2 relevant; 1 queries failed; gate 2 turns, stripped)")
+    assert research_eval.progress([{"answer": {"text": "alone"}}]) == ""
+
+
+def test_a_dropped_doctor_connection_waits_and_runs_the_question_again(monkeypatch):
+    waits = []
+    monkeypatch.setattr(research_eval, "doctor_back", lambda url: waits.append(url) or True)
+    calls = []
+    def flaky(events):
+        calls.append(1)
+        events.append({"note": len(calls)})
+        if len(calls) == 1:
+            raise httpx.ConnectError("Connection refused")
+        events.append({"answer": {"text": "ok"}})
+    events = [{"plan": []}]
+    assert research_eval.attempt(flaky, events, "q seed 0", "http://x/v1") is None
+    assert events == [{"plan": []}, {"note": 2}, {"answer": {"text": "ok"}}] and len(waits) == 1
+
+
+def test_a_doctor_that_does_not_come_back_stops_the_run_and_other_errors_are_not_retried(monkeypatch):
+    monkeypatch.setattr(research_eval, "doctor_back", lambda url: False)
+    def dead(events):
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+    try:
+        research_eval.attempt(dead, [], "q seed 0", "http://x/v1")
+        raise AssertionError("expected SystemExit")
+    except SystemExit as e:
+        assert "a rerun resumes" in str(e)
+    calls = []
+    def bad(events):
+        calls.append(1)
+        raise RuntimeError("model server answered 500")
+    assert research_eval.attempt(bad, [], "q seed 0", "http://x/v1") == "RuntimeError: model server answered 500"
+    assert len(calls) == 1

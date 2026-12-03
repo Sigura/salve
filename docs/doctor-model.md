@@ -387,3 +387,639 @@ none on topic.
 Expected: reference found low (0.2-0.35, the label third higher), fact right 0.3-0.45, quality 0.6-0.8 (what is
 cited is mostly supported; the loss is in what is never found). If so, the first change to measure against this row
 is the search ranking, not a rules file.
+
+## Research loop: citation-sorted search (expected, written before the run)
+
+Change: each main, harms and review query is also searched as `TITLE_ABS:(terms)` with `sort=CITED desc`, its hits
+merged round robin right after the default-ranked ones; the recent query is unchanged.
+
+Chosen on retrieval alone, dev only (2026-11-30): the planner's queries for the 30 dev questions (seed 0, GPU 3), then
+Europe PMC per variant, no reader or writer. Reference among the 8 kept sources (the eval's "reference found"):
+
+| search | found | labels | papers | reference anywhere in the fetched hits | kept sources from 2026 |
+|---|---|---|---|---|---|
+| default ranking (now) | 3/30 | 3/3 | 0/27 | 3 | 0.96 |
+| + `sort=CITED desc` on the same query | 4/30 | 3/3 | 1/27 | 6 | 0.65 |
+| + `TITLE_ABS` and `sort=CITED desc` (this change) | 10/30 | 3/3 | 7/27 | 15 | 0.59 |
+| same, cited hits merged first | 11/30 | 3/3 | 8/27 | 15 | 0.54 |
+
+Citation sort over full text brings back highly cited papers off topic (GBD, Lancet commissions); restricted to title
+and abstract it stays on topic. Merging the cited hits first gains one dev question, within noise, so it is left out.
+
+The dev numbers also say the baseline expectation above is too high for papers: with 0/27 dev papers found, the
+baseline's reference found is likely near the label share alone (about 0.1), not 0.2-0.35.
+
+Expected on the held-out row (60 x 3 seeds, paired against `research-base`): reference found +0.15 to +0.25 (to about
+0.3), mostly papers; fact right +0.05 to +0.15, less than found because a found paper still has to be read and cited
+right; quality within ±0.05; seconds +0 to +15% (the extra searches run in parallel, Europe PMC answers in 5-15 s).
+If found rises and fact right does not, the next change is in the reader or writer, not the search.
+
+## Research loop: the gate (expected, written before the replay and the row)
+
+`salve.research.check`, deterministic, off by default (`Research(gate=True)`, `research_eval.py run --gate`,
+`GATE=1 scripts/research_eval.sh`). Per cited sentence: each `[n]` is a source; each number with a unit or `%` is in
+the cited sources' text or in the question (the patient's own numbers); a cited preprint is called one; the cited
+paper's Crossref record is not retracted, its title (word overlap ≥ 0.5) and year (±1) match, and posted content
+marks it a preprint. A DOI Crossref does not know (DataCite) or a failed fetch is reported as unchecked, not as a
+failure. Quotes not found verbatim in the read text are dropped from the note before writing. Failures go back to the
+writer as `"sentence": problem` lines, at most 2 rewrites; what still fails loses its citations and is marked as the
+model's own knowledge; only cited sources stay, renumbered.
+
+Built on dev only: reference answers (each sentence of a dev item's fact cited to its reference text) flag 0/30, with
+16 of the 30 facts carrying a checked number. The first version of this check cited the fact as a whole after its
+final period, so no number was checked; cited per sentence, it flagged rs-tx-10 (the Lancet's "1·0 mmol/L"), and the
+number check now reads a middle dot as a decimal point.
+
+Expected, replay over the `research-base` held-out traces (`research_eval.py gate --label research-base`, judge
+verdicts per cited sentence): catch share 0.15-0.35 of the judge-unsupported sentences (the gate sees wrong numbers,
+bad `[n]` and unmarked preprints; most unsupported sentences overclaim in words, which it cannot see); false alarms
+at most 0.05 of the judge-supported ones (rounding, numbers converted by the reader); reference answers 0/60 flagged.
+
+Expected, the row with the gate against the same search without it (held out, 3 seeds, paired): quality +0.03 to
++0.08; fact right within ±0.03 (stripping keeps the sentence, only its citation goes); seconds +10 to +25% (a rewrite
+costs one writer call, needed in a minority of answers). If the replay's false alarms exceed 0.05, the number check is
+fixed on dev before the row is run.
+
+## Research loop: dev traces for failure counts (expected, written before the run)
+
+`research-dev` (30 dev questions x 3 seeds, the loop of this branch: citation-sorted search and the gate on; GPU free
+at the time, not GPU 1 or the baseline's). Its traces are what step 4 counts failures on, per role: planner (the
+reference is in no query's hits), reader (the reference was read but its note misses the fact), writer (a note has
+the fact, the answer does not; or a cited sentence the judge does not support), gate (failures at turn 0, and what is
+still stripped after the 2 rewrites).
+
+Expected: reference found about 0.33 (the retrieval check's 10/30), so the planner and search still own most misses;
+fact right 0.25-0.4; the gate fails at turn 0 in 20-40% of answers, mostly numbers, and strips a sentence in under
+10% after the rewrites; about 3.5 minutes per question with the rewrites.
+
+## Research loop: the reviewer (expected, written before the replay and the rows)
+
+`Research(reviewer=Member)`, off by default (`run --reviewer-url/--reviewer-model`, `REVIEWER_ID=<provider server>`
+in `scripts/research_eval.sh`). The reviewer gets the question, the notes and the answer with numbered sentences, and
+answers `OK` or at most 10 lines `sentence N: problem -> fix`; the writer judges each flag from the notes, and only the
+valid ones go into one rewrite; the gate stays last. Local models only: the writer is the doctor (E), the reviewer
+another model of the scored panel (MedGemma or stock Qwen3.8), and the switched pair as well.
+
+Replay first (`research_eval.py review --label <stored label> --reviewer-url ...`), flags against the judge's
+per-cited-sentence verdicts, positive = unsupported. Expected: balanced accuracy 0.55-0.65 (a reviewer of the same
+size as the writer, on the same notes, sees overclaims the gate cannot, but flags supported sentences too); the
+reviewer whose balanced accuracy is higher on dev goes into the end-to-end rows. Rows (held out, paired against the
+same loop without it): quality +0.02 to +0.06, fact right within ±0.03, seconds +20 to +40% (one review call, a flag
+judgement and a rewrite in a minority of answers). If the replay's balanced accuracy is under 0.55, no row is run.
+
+## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
+
+Traces 2026-11-30/12-01 on GPU 3 (main's loop: default Europe PMC ranking, no gate, no reviewer); judge
+deepseek-v4.1-flash (sglang fp8, llm_coder's `judge` service).
+
+| label | split | reference found | fact right | quality | solved in all seeds | seconds |
+|---|---|---|---|---|---|---|
+| research-base | heldout | 0.117 (0.117, 0.117, 0.117) | 0.261 (0.250, 0.267, 0.267) | 0.434 (0.412, 0.454, 0.435) | 12/60 | 120 |
+
+Split by reference and outcome (180 runs):
+
+| | runs | reference found | fact right |
+|---|---|---|---|
+| openFDA label (7 questions) | 21 | 21 | 19 |
+| paper (53 questions) | 159 | 0 | 28 |
+
+- Reference found: 0.117, every hit a label, 0/159 for papers. The first expectation (0.2-0.35) was wrong; the
+  revision from the dev retrieval check (about 0.1, papers near 0) holds.
+- Fact right: 0.261, below the expected 0.3-0.45. With the reference found it is 19/21; without it 28/159 (0.18),
+  from the model's own knowledge or another source.
+- Quality: 0.434, well below the expected 0.6-0.8. 38 answers cite nothing and score 0 by definition (none of them
+  has the fact right); over the 411 cited sentences of the rest, the judge supports 220 (0.535). The expectation's
+  premise ("what is cited is mostly supported") is wrong: half the cited sentences overclaim or cite the wrong
+  source, which is what the gate and the reviewer are for.
+- Seconds: 120 per question, below the smoke run's 3 minutes.
+
+So the search ranking stays the first change to measure (`research-cited`, running), and quality has room the gate
+and reviewer rows can show. Judge speed for reference: about 30-40 s per prompt (sglang fp8, experts on CPU), 5 hours
+for the 875 calls of this row.
+
+## Research loop: the no-research control and when to stop (expected, written 2026-12-01 before the research-cited and gate results)
+
+The baseline leaves open whether the loop beats the doctor answering alone. Fact right without the reference found
+was 28/159 (0.18), but those answers also had off-topic sources in front of them, and the 38 that cite nothing had no
+fact right, so 0.18 is only a hint of the doctor's own level.
+
+Control row `research-none` (`run --no-research`, `NO_RESEARCH=1`: the doctor's plain chat answer, the bot's system
+prompt and sampling with the seed, the diagnosis ladder off; no planner, search, reader or gate): 60 held-out questions
+x 3 seeds, scored on fact right only (reference found is 0
+and quality undefined, nothing is cited). Expected: fact right 0.15-0.25, about 20-40 s per question.
+
+Stop criterion, fixed now so the held-out results cannot shape it: once the research-cited row and the gate row are
+scored, the loop stays an opt-in (`/research`, the chat toggle) and is made a default nowhere unless
+- fact right is at least 0.35 and above `research-none` with the paired bootstrap interval excluding 0, and
+- of the cited sentences, the judge supports at least 0.6.
+
+If either fails, that is recorded here with the numbers; the reviewer and rules files are then measured only if
+their expected gain could close the gap (reviewer: quality +0.02 to +0.06), otherwise the next work is retrieval and
+the reader, or the loop is dropped.
+
+## Research loop: search pool and cut, dev replay (expected, written 2026-12-01 before the replay)
+
+On `research-dev` (citation-sorted search and the gate) the reference paper is in none of the 8 kept sources on
+64/90 runs (24/30 questions). Replay on the stored planner queries of all 90 dev runs, Europe PMC only, no model and
+no judge (`research_eval.py retrieval --label research-dev`): each paper query is fetched once with 100 hits in its own
+sort, and smaller pages are its top k. Labels are left as the loop has them. Variants, each against the loop as it is
+(5 hits per query, round-robin merge, 8 kept):
+1. pool: the reference anywhere in the top 5, 25 or 100 of any query (the ceiling for any cut);
+2. rerank: the top 25 per query merged, then ranked by how many of the question's and the queries' words the title
+   (counted twice) and abstract hold, weighted by rarity in the pool; 8 kept;
+3. the recent query without year ranges the planner put in its terms (18 of the 90 runs);
+4. the review query without the words its publication-type filter already covers (review, systematic, meta-analysis,
+   guideline; all 90 runs have them).
+
+Expected: the reference in the top 5 of some query on about the loop's share (26/90 runs), in the top 25 on 40-50%
+and in the top 100 on 50-65%; the rerank keeps it on 35-45% of runs (+10 to +20 runs); 3 within ±2 runs; 4 within
+±5 runs. A variant goes into the loop only if it gains on at least 3 dev questions and loses none; then it is a
+held-out row against `research-cited`.
+
+Result (2026-12-01, 278 distinct queries, 81 runs on the 27 dev paper questions; `work/retrieval-research-dev.txt`):
+
+| search | runs with the reference kept | questions | gained | lost |
+|---|---|---|---|---|
+| loop (5 per query, 8 kept) | 21/81 | 7/27 | | |
+| pool: in the top 5 of any query | 36/81 | 12/27 | 5 | 0 |
+| pool: in the top 25 of any query | 36/81 | 12/27 | 5 | 0 |
+| pool: in the top 100 of any query | 42/81 | 14/27 | 7 | 0 |
+| no year ranges in the recent query | 21/81 | 7/27 | 0 | 0 |
+| review query without review words | 21/81 | 7/27 | 2 | 2 |
+| rerank top 25 per query by words, 8 kept | 3/81 | 1/27 | 0 | 6 |
+
+- Where the reference is found at all it is at rank 0-3 of a query (21 runs at rank 0, 12 at 1, 3 at 3, 6 at 25-99),
+  42 of 48 times in a citation-sorted twin (36 the main one). So pages of 25 add nothing, and 100 add 6 runs at ranks
+  no cut would keep. The expectation (top 25 on 40-50%, top 100 on 50-65%) was too high; the top 5 share (36/81, 0.44)
+  is above the expected 26/90 because the loop throws half of it away.
+- The rerank by question words loses the reference on 6 questions and gains none: it ranks wordy on-topic papers over
+  the highly cited review or trial the citation sort put first. Out.
+- Year ranges and review words: no effect (0/0, 2/2). Out.
+- The loss is the cut: the reference is in a query's top 5 on 36 runs and kept on 21. Round robin takes rank 0 of
+  every query first (up to 3 labels and 7 paper queries, more than 8 slots), so the reference at rank 1-3 of the
+  main twin is never reached.
+
+Follow-up on the same cache (expected, written before computing): (a) the citation-sorted twins first in the round
+robin, after the labels: kept on 28-34 runs, no question lost; (b) 12 kept instead of 8 (reader cost +50%): 28-34
+runs. Rule as above: into the loop only with a gain on at least 3 dev questions and none lost.
+
+| cut | runs with the reference kept | questions | gained | lost |
+|---|---|---|---|---|
+| loop (8 kept, round robin in plan order) | 21/81 | 7/27 | | |
+| (a) citation-sorted twins first, 8 kept | 27/81 | 9/27 | 2 (rs-dx-09, rs-rk-02) | 0 |
+| (b) 12 kept | 30/81 | 10/27 | 3 (rs-dx-09, rs-rk-02, rs-tx-04) | 0 |
+
+(a) gains 6 runs, just under the expected 28-34, and 2 questions, under the bar of 3: out. (b) gains 9 runs (within
+28-34) on 3 questions and loses none: it passes the dev bar, at 4 more reader calls per question (about +50% reading
+time). Its next step is a held-out row against `research-cited` with only the cut changed; not run yet. Even then the
+reference is kept on at most 36/81 dev runs (the top-5 pool) unless the planner's queries change: 39/81 runs have it
+in no query's top 100, so the planner owns the larger share of what is left.
+
+## Research loop: dev traces result (`research-dev`, dev, 3 seeds, scored 2026-12-02)
+
+The loop of this branch (citation-sorted search, the gate on), 30 dev questions x 3 seeds on GPU 3; judge
+deepseek-v4.1-flash. Dev numbers, not comparable with the held-out rows.
+
+| label | split | reference found | fact right | quality | solved in all seeds | seconds |
+|---|---|---|---|---|---|---|
+| research-dev | dev | 0.289 (0.333, 0.300, 0.233) | 0.467 (0.500, 0.533, 0.367) | 0.587 (0.640, 0.597, 0.524) | 9/30 | 146 |
+
+Against the expectation:
+- Reference found 0.289, near the expected 0.33 (the retrieval check's 10/30 was seed 0 only; seed 0 here is 0.333).
+- Fact right 0.467, above the expected 0.25-0.4. With the reference found 22/26, without it 20/64.
+- The gate fails at turn 0 in 11/90 answers (0.12), below the expected 20-40%; all 28 failures are numbers, as
+  expected. After the rewrites a sentence is stripped in 3/90 answers (under the expected 10%).
+- 146 s per question, below the expected 3.5 minutes.
+- Quality 0.587: 15 answers cite nothing; of the 293 cited sentences the judge supports 208 (0.71).
+
+Failure counts (`research_eval.py failures --label research-dev`, `work/failures-research-dev.txt`; reader notes not
+judged yet, that part needs the judge from a `--llm` service):
+
+| role | runs | distinct dev questions | candidate for a rule (>= 3 questions) |
+|---|---|---|---|
+| planner: reference in no kept source | 64 | 24 | yes |
+| reader (unjudged part) | 0 | 0 | no |
+| writer: reference note has the fact, answer does not | 4 | 2 | no |
+| writer: a cited sentence the judge does not support | 50 | 25 | yes, but the pattern is not known yet |
+| gate turn 0 | 28 sentences in 11 answers | 4 | yes |
+| gate stripped | 7 sentences in 3 answers | 2 | no |
+
+- Gate turn 0: every failure is a percentage not in the cited text. Two kinds: the writer converts a ratio into a
+  percentage (rs-dx-05: hazard ratio 1.64 written as "64%"), and percentages that are in no note (rs-dx-03: 25%,
+  12%, 7.5%, 10%, the same in all 3 seeds). A writer rule ("give numbers exactly as the note has them; do not turn
+  ratios into percentages") is the candidate; its replay is a `replay --role writer` on these traces, both arms.
+- Writer unsupported: 25 questions, so it qualifies, but the scores keep no per-sentence reason. Writing a rule needs
+  the judge's reason per unsupported sentence first (a judged pass over the 85 sentences).
+- Planner: 24 questions; the search replay above says 39/81 paper runs have the reference in no query's top 100. A
+  planner rule is a `run --rules` on dev, with the doctor on a card.
+
+## Research loop: gate replay result (`research-base`, held out, 2026-12-02)
+
+`research_eval.py gate --label research-base` (`scripts/research_gate.sh`; judge verdicts per cited sentence cached in
+`eval/results/research/research-base/gate_support.jsonl`, output `work/gate-research-base.txt`).
+
+| | expected | result |
+|---|---|---|
+| catch share (flagged among judge-unsupported) | 0.15-0.35 | 8/194 (0.041) |
+| false alarms (flagged among judge-supported) | at most 0.05 | 11/217 (0.051) |
+| reference answers flagged | 0/60 | 2/60 (third run, after a retry on 5xx was added to the reference fetch; the first two runs died on Europe PMC 500/503) |
+
+- Catch share far below the expectation. Of the 194 unsupported sentences the gate flags 8: 3 bad `[n]` (one answer,
+  3 seeds), 2 titles that do not match the DOI record, 3 percentages not in the text. The rest overclaim in words,
+  which the gate cannot see; the expectation's "most unsupported sentences overclaim in words" holds, more strongly
+  than guessed.
+- False alarms, by check: 8 are "a preprint, and the sentence does not say so" (rs-dx-11 x 5, rs-tx-30 x 3). The judge
+  checks support, not labelling, so these are the gate's policy doing its job, not wrong flags. The number check's
+  own false alarms are 3/217 (0.014): "2550 mg" against the label's "2,550 mg" (rs-tx-12, 2 seeds; a thousands
+  separator), and "35%" computed from "7 patients" of 20 (rs-rk-24, 1 seed).
+- The 2 flagged reference answers are the eval set's own wording, not the source's: rs-rk-12's fact says "7-fold"
+  for RR 7.43, rs-rk-15's "12% higher" for RR 1.12. The check does not accept a number derived from the text (a
+  ratio as a percentage or a fold), the same conversion it catches the writer making on dev (hazard ratio 1.64 as
+  "64%"). Whether a derived number should pass is a policy choice; as built, the gate asks for the source's own
+  numbers, and these two facts do not use them.
+- Flags vary between replays: 17, 19 and 18 flagged in three replays; the 2 title mismatches appear only when
+  Crossref answers (a failed fetch is "unchecked", by design).
+- The thousands separator is a real gap in the number check, but it was found on held-out answers; by the standing
+  rules it can only be fixed from a dev case.
+
+So by the row's condition (false alarms over 0.05 means fix the number check first) the gate is just over, all of
+it from preprint labelling; the number check alone is under. With a catch share of 0.04 the gate row's expected
+quality gain (+0.03 to +0.08) is unlikely; its value is labelling preprints and removing bad `[n]`.
+
+## Research loop: where dev answers go wrong (review, 2026-12-02, dev traces only)
+
+A pass over the poor `research-dev` results to find what to change next; held-out answers are not used for this
+(standing rule). Numbers from the traces, `scores.jsonl` and the search replay cache.
+
+1. **Europe PMC failures inside the loop.** 30/90 dev runs had at least one query fail (read timeouts, 503, dropped
+   connections; the loop sends all 7-14 queries at once and never retries), 8 runs lost every query and answered
+   "the sources found do not answer". Runs with no failed query: found 21/60 (0.35), fact right 32/60 (0.53),
+   quality 0.71; some failed: 5/22, 10/22, 0.46; all failed: 0/8, 0/8, 0. On held out it hit fewer runs
+   (`research-cited` 11/180, `research-base` 6/180: the dev row ran while Europe PMC was slow). Candidate: retry with
+   backoff on 5xx and dropped connections, and a cap on parallel queries. A code fix, not a rule; dev row to confirm.
+2. **The planner's terms are too narrow.** 13 of the 27 dev paper questions never have the reference in any query's
+   top 100 over 3 seeds. Their main queries carry outcome words on top of the concepts ("minor head injury CT scan
+   indication", "PSA screening prostate cancer diagnosis rate", "smoking cessation life expectancy gain"), and every
+   word must match. Hand-written short queries of the core concepts with the citation sort put the reference in the
+   top 5 for 5 of 7 tried (Canadian CT Head Rule at rank 0, pre-eclampsia rank 1, rapid influenza tests rank 2) — by
+   hand, so only a hint. Candidate planner rule: "the main query names 2-4 core concepts only, no outcome or
+   measure words (rate, risk, indication, sensitivity, gain)"; its test is a planner `run --rules` on dev, both arms.
+3. **The cut to 8 sources** (search replay above): 12 kept passes the dev bar.
+4. **Writer numbers** (gate turn 0 on 4 questions): ratios turned into percentages, percentages in no note.
+5. **Writer, reference read but fact missing**: 4 runs on 2 questions (rs-tx-03 leaves out the 50 mg dose in all
+   3 seeds), under the rule bar.
+6. **Unsupported cited sentences** (85 of 293 on 25 questions): the largest quality loss, but the judge's reasons
+   are not kept per sentence; a judged pass over those 85 is needed before any rule.
+
+Order by expected gain per GPU hour: 1 (affects a third of the dev runs, no model change), then 2 and 3 (retrieval,
+which bounds fact right), then 6 (quality), then 4.
+
+## Research loop: search retry and the planner rule, dev rows (expected, written 2026-12-02 before the runs)
+
+Change in the loop: Europe PMC and openFDA calls go through `research.get`, which waits 5 s, then 10 s and tries
+again on a 5xx or a failed connection (3 tries in all; a 4xx is final); at most 4 queries run at once instead of all
+7-14. Candidate planner rule (`salve/rules-candidates/planner-concepts/planner.md`, from the review above: 13 dev
+paper questions never reach the reference, their queries carry outcome words):
+"Keep each query to 2-4 core concepts (...); leave out outcome and measure words such as rate, indication,
+sensitivity, specificity, prognosis, gain or long-term, except "adverse effects" in the harms query."
+
+Rows, dev, 3 seeds, gate on, GPU 3, judge as before:
+1. `research-dev-retry`: this loop with the retry, no rules. Against `research-dev`: runs with a failed query
+   from 30/90 to at most 5/90, runs with every query failed from 8 to 0; reference found +0.03 to +0.08, fact
+   right +0.03 to +0.08, quality +0.03 to +0.10 (the 15 answers citing nothing drop to about 7); seconds +0 to +15%
+   (retries and fewer parallel calls). Europe PMC's state differs between days, so the failed-query counts are the
+   direct measure, the scores only a check.
+2. `research-dev-planner`: the same with `--rules salve/rules-candidates/planner-concepts`, paired against
+   `research-dev-retry` (both arms, same seeds). The targeted failure (reference in no kept source) from about
+   55-60 runs to 35-45; never-found questions from 13 to 7-10; reference found +0.05 to +0.12; fact right +0.03 to
+   +0.08. By the rule bar (the targeted failure at least halves, no dev question worse) it most likely does not pass:
+   the expected drop is a third, not a half. If it does not, it stays out and the planner prompt itself ("the
+   condition, the outcome") is the next thing to look at, as a prompt change measured the same way.
+
+## Research loop: 12 kept sources, held-out row (expected, written 2026-12-02 before the run)
+
+Switch: `Research(keep=N)`, `run --keep N`, `KEEP=N` in `scripts/research_eval.sh` (default 8, unchanged). Row
+`research-keep12`: `research-cited`'s loop (citation-sorted search, no gate, no rules) with `KEEP=12`, 60 held-out
+questions x 3 seeds, paired against `research-cited`. One more difference than the cut: this row has the Europe PMC
+retry, `research-cited` did not (11/180 of its runs had a failed query); so the comparison is also given on the
+questions where no `research-cited` run had a failed query.
+
+Expected, from the dev replay (21 -> 30 of 81 paper runs, +3 questions, none lost) scaled down for held out:
+- reference found 0.267 -> 0.30-0.36 (+0.04 to +0.10); no question that `research-cited` found in all 3 seeds lost;
+- fact right +0.02 to +0.06 (about half the found gain turns into a right fact, as on dev: 22/26 with it found);
+- quality -0.03 to +0.03 (more notes in front of the writer, more off-topic ones among them);
+- seconds +30% to +50% (4 more reader calls per question).
+
+Admitted into the loop (default 12) if reference found gains at least 0.03 with the paired interval excluding 0 and
+fact right does not drop; otherwise the default stays 8 and the result is recorded here.
+
+## Research loop: gate row decision (2026-12-02)
+
+Skipped, by the owner's decision on the replay numbers above: catch share 0.04 makes the row's expected quality gain
+(+0.03 to +0.08) unlikely, and the row costs about 6 GPU hours. The gate stays opt-in (`GATE=1`, `Research(gate=True)`)
+for what it does catch: unlabelled preprints and `[n]` that point at no source. The stop criterion is read on
+`research-cited` (and `research-keep12`, if admitted) against `research-none`. Unsupported sentences that overclaim in
+words are left to the reviewer (step 5), the only part of the loop that reads meaning.
+
+## Research loop: the doctor alone on dev (expected, written 2026-12-02 before the run)
+
+Seen on held out while `research-none` and `research-cited` were still being scored (113 common pairs): the doctor
+alone has fact right 0.51 against the loop's 0.43. Split by whether the loop found the reference: found 31 pairs,
+loop 0.84 vs alone 0.77; not found 86 pairs, loop 0.28 vs alone 0.43. The writer prompt answers "from nothing else"
+and says when the notes do not answer, so on a missed search it drops what the doctor knows (median 157 words vs 400).
+This came from held-out answers, so by the standing rule it may not shape a change; it is checked on dev first.
+
+Row `research-none-dev` (`NO_RESEARCH=1`, dev, 3 seeds, GPU 3, scored with the judge in the same service), paired
+with `research-dev` (and `research-dev-retry` once scored). Expected:
+- fact right 0.45-0.60 overall (dev loop: 0.467);
+- on the dev runs where the loop did not find the reference (64/90 in `research-dev`): alone 0.40-0.55 vs the loop's
+  0.31 (20/64); on the found runs (26): alone 0.65-0.80 vs the loop's 0.85 (22/26);
+- about 20 s per question.
+
+Next step if on the not-found runs the doctor alone is at least 0.08 above the loop (paired by question, at least
+5 more questions right than wrong): a draft-first writer (the doctor's own answer, then the notes to cite, correct or
+mark it as own knowledge), replayed on the dev traces with both arms. Otherwise the writer stays as it is and the
+held-out gap is recorded as unexplained.
+
+## Research loop: draft-first writer, dev replay (expected, written 2026-12-02 before any replay)
+
+Change (opt-in, default off): `Research(draft=f)`, `run --draft`. Before the notes are written up, the doctor gives
+its plain chat answer (as in `research-none`); the writer (`DRAFT_WRITE_PROMPT`) keeps that draft, cites the notes
+that support a sentence, corrects a sentence a note contradicts, adds a missing finding from the notes, and leaves
+the rest without a number; the answer ends with "Sentences without a number are the model's own knowledge". With no
+relevant note the answer is the draft. `replay --role writer --draft-from L` takes the drafts from the stored
+answers of a `--no-research` label (same question and seed), so the replay needs no extra generation.
+
+Runs only if the dev no-research row passes its condition above. Replays on the `research-dev-retry` traces (dev,
+3 seeds, gate on as in that row), both arms on the same notes and seeds:
+- A `research-dev-write`: `replay --role writer --gate` (the current writer);
+- B `research-dev-draft`: the same with `--draft-from research-none-dev`.
+
+Expected, B against A: fact right on the runs where the reference was not found to within 0.05 of
+`research-none-dev` on the same runs (A about 0.3); on found runs no lower than A - 0.03; overall +0.08 to +0.20.
+Supported share of cited sentences at least 0.6 (fewer cited sentences, each tied to a note). Seconds: B's writer
+input is longer by the draft (about 400 words), +5 to +15% writer time.
+Admitted as the `/research` writer if overall fact right gains at least 0.08 with the paired interval excluding 0,
+no more than 2 dev questions lose, and the supported share stays at least 0.6; then one held-out row confirms.
+
+## Research loop: the no-research control, result (`research-none`, held out, 3 seeds, scored 2026-12-02)
+
+| label | reference found | fact right (seeds) | quality | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-none | 0 | 0.517 (0.500, 0.533, 0.517) | - | 22/60 | 19 |
+| research-base | 0.117 | 0.261 | 0.434 | 12/60 | 120 |
+| research-cited (123/180 scored) | 0.289 | 0.400 | 0.563 | 24/60 | 131 |
+
+Against the expectation (fact right 0.15-0.25, 20-40 s): far above on fact right, at the low end on time. The 0.18
+of the baseline's not-found runs was not the doctor's own level; the loop's writer drops what the doctor knows.
+- Alone minus `research-base`: fact right +0.256, interval +0.133 to +0.372, better on 28 questions, worse on 6.
+- Alone minus `research-cited` (partial): +0.083, interval -0.031 to +0.192, better on 16, worse on 13.
+
+Stop criterion, fact-right part (final once `research-cited` is fully scored): the loop is not above
+`research-none`; on the partial scores it is 0.08 below. So far the loop stays opt-in. The dev row
+`research-none-dev` decides whether the draft-first writer replay runs (its expectation above).
+
+## Research loop: planner rule, dev row, reference found (`research-dev-planner`, traces done 2026-12-02 19:28)
+
+Deterministic part, from the traces (no judge yet), 90 runs each, 0 errors:
+
+| label | reference found | runs without the reference kept | questions never found (all seeds) | seconds |
+|---|---|---|---|---|
+| research-dev | 0.289 | 64 | 19 | 146 |
+| research-dev-retry | 0.322 | 61 | 20 | 240 |
+| research-dev-planner | 0.400 | 54 | 18 | 139 |
+
+Against the expectation: found +0.078 over `research-dev-retry` (expected +0.05 to +0.12); the targeted failure from
+61 to 54 runs (expected 35-45); by question, found in more seeds on 5, fewer on 2. The rule bar (the failure at least
+halves, no dev question worse) is not met on this count, as expected; the rule stays a candidate until fact right
+is scored (`research-dev-planner-facts`), then it is decided. The retry row's 240 s against 146 s is not in its
+expected +0-15%; not yet looked into.
+
+## Research loop: why `research-dev-retry` took 240 s (looked into 2026-12-02)
+
+Expected +0 to +15% over `research-dev` (146 s); measured 240 s (+64%). From the stored traces (no stage times in
+them) and the service logs:
+
+| row | ran | seconds mean / median / p90 | notes | full texts | gate turns | answer words | s per note |
+|---|---|---|---|---|---|---|---|
+| research-dev | 12-01 15:35-19:09 | 146 / 141 / 258 | 6.9 | 2.7 | 1.00 | 166 | 12-25 |
+| research-dev-retry | 12-02 10:01-15:56 | 240 / 233 / 358 | 7.8 | 3.2 | 1.16 | 192 | 27-34 |
+| research-dev-planner | 12-02 16:01-19:28 | 139 / 129 / 189 | 7.8 | 2.0 | 1.11 | 183 | 13-24 |
+
+- Not the retry code: `research-dev-planner` runs the same loop (retries, 4 queries at once) at 139 s.
+- Not more work: the planner row reads as many notes (7.8) and writes as long answers; retry reads ~1 more full text
+  per run, which explains a few percent, not +64%.
+- The slowness is even over all six hours (27-34 s per note in every block of 15 runs), so it is not one burst of
+  Europe PMC failures. Something made the doctor or the searches slower all morning; which one cannot be told now:
+  - its llama-server log (`work/serve-research-dev-retry.log`) was overwritten when devbox restarted the service at
+    15:56 (20 lines left; `research-dev` and `research-dev-planner` logs show 39 and 38 generated tok/s);
+  - `research.get` did not log its retries, and the traces carry only the total seconds.
+  - Other services on GPU 3 then: `research-none` tried to start on CUDA3 :8097 13 times from 09:55 to 10:03 and
+    again at 12:54-12:55 (with `research-keep12`); each load failed with "cudaMalloc failed: out of memory" (the
+    retry row held the card) and exited, so no second server stayed on the card. Its 10:03 start failed its
+    prerequisite check with "Europe PMC unreachable from this container", so Europe PMC was failing that morning;
+    slow searches with retries (waits of 5 and 10 s, 60 s timeouts) are the likelier cause, not proven.
+- Consequence for the comparisons: seconds of `research-dev-retry` are not used for any decision; its scores are
+  unaffected (the same answers whatever the speed).
+
+Added so the next slow row can be split: each answer carries `stages` (seconds of plan, search, read, write, and
+check when the gate or reviewer is on), the run's progress line prints them, and `research.get` logs each retry
+(`retry 1/2 www.ebi.ac.uk: HTTP 503`). `scripts/research_eval.sh` will append to the llama-server log with a start line
+instead of overwriting it; that commit waits on `claude/research-draft` until no service runs the script.
+
+## Research loop: search retry, dev row, result (`research-dev-retry`, fact right scored 2026-12-02 21:40)
+
+| label | runs with a failed query | runs with every query failed | reference found | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|---|---|
+| research-dev | 30/90 | 8 | 0.289 | 0.467 (0.500, 0.533, 0.367) | 9/30 | 146 |
+| research-dev-retry | 3/90 | 0 | 0.322 | 0.522 (0.567, 0.500, 0.500) | 14/30 | 240 |
+
+Against the expectation: failed-query runs 30 -> 3 (expected at most 5) and all-failed 8 -> 0, the direct measure,
+met. Reference found +0.033 and fact right +0.056 (interval -0.044 to +0.178; better on 6 questions, worse on 3),
+both inside the expected +0.03 to +0.08. Seconds +64%, outside +0-15% (see "why research-dev-retry took 240 s").
+Quality waits for the full scoring. The retry stays in.
+
+## Research loop: planner rule decision (`research-dev-planner`, fact right scored 2026-12-02 22:02)
+
+| label | reference found | runs without the reference kept | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-dev-retry | 0.322 | 61 | 0.522 (0.567, 0.500, 0.500) | 14/30 | 240 |
+| research-dev-planner | 0.400 | 54 | 0.511 (0.467, 0.533, 0.533) | 13/30 | 139 |
+
+Fact right -0.011 (interval -0.133 to +0.122; better on 2 questions, worse on 4), against the expected +0.03 to
++0.08. The targeted failure fell by a ninth (61 -> 54), not by half, and 4 questions got worse: **out** by the rule
+bar. `salve/rules/planner.md` stays empty; the candidate stays in `salve/rules-candidates/planner-concepts/` as a
+record. As written before the run, the next planner step is the planner prompt itself ("the condition, the
+outcome"), measured the same way. The extra references it found did not turn into right facts, so the reader and
+writer on found references are checked first (`failures` once the full scores are in).
+
+## Research loop: the doctor alone on dev, result (`research-none-dev`, dev, 3 seeds, scored 2026-12-02 22:42)
+
+| label | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|
+| research-none-dev | 0.433 (0.433, 0.433, 0.433) | 9/30 | 26 |
+| research-dev | 0.467 (0.500, 0.533, 0.367) | 9/30 | 146 |
+| research-dev-retry | 0.522 (0.567, 0.500, 0.500) | 14/30 | 240 |
+
+(The three seeds' equal means are a coincidence: 13/30 right in each, the answers differ between seeds for every
+question.) Alone minus loop: -0.033 against `research-dev` (interval -0.211 to +0.133; better on 9, worse on 10),
+-0.089 against `research-dev-retry` (interval -0.267 to +0.089; better on 6, worse on 10). The held-out gap (alone
++0.08 over `research-cited`) does not show on dev overall.
+
+Split by whether the loop kept the reference (paired per run; questions counted by summed seeds):
+
+| pairing | runs | loop | alone | alone - loop | questions alone better / worse |
+|---|---|---|---|---|---|
+| research-dev, not found | 64 | 0.312 | 0.438 | +0.125 | 9 / 4 |
+| research-dev, found | 26 | 0.846 | 0.423 | -0.423 | 1 / 7 |
+| research-dev-retry, not found | 61 | 0.377 | 0.426 | +0.049 | 5 / 3 |
+| research-dev-retry, found | 29 | 0.828 | 0.448 | -0.379 | 1 / 7 |
+
+Against the expectation: overall 0.433 (expected 0.45-0.60, a little below); not found, alone 0.438 vs the loop's
+0.312 (expected 0.40-0.55 vs 0.31, met); found, alone 0.42 (expected 0.65-0.80, far below: on these questions the
+loop's sources carry the fact the doctor does not know); 26 s (expected about 20).
+
+Condition for the draft-first replay (alone at least 0.08 above the loop on the not-found runs, at least 5 more
+questions right than wrong): met against `research-dev`, the row it was written for (+0.125, 9 - 4 = 5, at the
+edge); not met against `research-dev-retry` (+0.049, 5 - 3 = 2), the row whose traces the replay uses. The retry
+lifted the loop on not-found runs (0.312 -> 0.377), which shrank the gap. Whether the replay runs is the owner's
+call (asked 2026-12-02 22:50).
+
+## Research loop: citation-sorted search, held-out result and the stop criterion (`research-cited`, scored 2026-12-02 23:28)
+
+| label | reference found | fact right (seeds) | quality (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-base | 0.117 | 0.261 (0.250, 0.267, 0.267) | 0.434 (0.412, 0.454, 0.435) | 12/60 | 120 |
+| research-cited | 0.267 | 0.439 (0.400, 0.467, 0.450) | 0.604 (0.638, 0.584, 0.590) | 24/60 | 127 |
+| research-none | 0 | 0.517 (0.500, 0.533, 0.517) | - | 22/60 | 19 |
+
+Against the expectation (vs `research-base`): reference found +0.15 (expected +0.15 to +0.25, the low edge); fact
+right +0.178, interval +0.089 to +0.278, better on 15 questions, worse on 2 (expected +0.05 to +0.15, above);
+quality +0.170, interval +0.086 to +0.261, better on 34, worse on 17 (expected within ±0.05, far above: the
+answers citing nothing fell from 38 to 18); seconds +6% (expected +0-15%). The search change stays in.
+
+Stop criterion (written 2026-12-01):
+- fact right at least 0.35: 0.439, met;
+- above `research-none` with the paired interval excluding 0: -0.078, interval -0.189 to +0.039 (better on 13,
+  worse on 16), **not met**;
+- the judge supports at least 0.6 of the cited sentences: 344/540 = 0.637, met.
+
+So the loop stays opt-in (`/research`, the chat toggle) and is made a default nowhere. As written with the
+criterion, the reviewer (quality +0.02 to +0.06) cannot close a fact-right gap, so it is not measured next; the next
+work is the writer on missed searches (the draft-first replay, running), retrieval (`research-keep12`, running) and
+the reader on found references.
+
+## Research loop: 12 kept sources, held-out result (`research-keep12`, traces done 2026-12-03 01:10)
+Paired against `research-cited`, 60 held-out questions x 3 seeds, 180/180 traces, no error traces. Reference found
+needs no judge; fact right and quality are not scored (the row ran with `JUDGE=later`).
+
+| | `research-cited` | `research-keep12` | expected |
+|---|---|---|---|
+| reference found | 0.267 | 0.300 (+0.033, interval 0.000 to +0.083) | 0.30-0.36 (+0.04 to +0.10) |
+| papers found | 27/159 | 33/159 | |
+| questions better / worse (found, seed sum) | | 2 / 0 (rs-rk-13, rs-tx-25, all 3 seeds each) | none lost |
+| on the 49 questions with no failed query in `research-cited` | 0.224 | 0.265 (+0.041) | |
+| runs with a failed query | 11/180 | 2/180 | |
+| notes per run | 7.7 | 11.8 | |
+| seconds median | 115 | 193 (+67%) | +30% to +50% |
+
+Against the bar written before the run: the gain is 0.033, at least 0.03, but the paired interval does not exclude 0
+(its low edge is 0.000: the whole gain is two questions). **Not admitted: the default stays 8.** None of the 16
+questions `research-cited` found in all seeds was lost. The gain is below the expected +0.04 to +0.10 and the time
+cost is above the expected one; the dev replay's +3 questions shrank to +2 on held out. Fact right isn't needed for
+the decision and isn't scored for now (it would take ~180 judge calls while the judge is the bottleneck); `KEEP=N`
+stays as a switch.
+
+## Research loop: draft-first writer, dev replay result (`research-dev-draft` vs `research-dev-write`, fact right scored 2026-12-03 01:30)
+Both arms replay the writer on the `research-dev-retry` traces (gate on), the drafts from `research-none-dev`; fact
+right only.
+
+| runs | n | A `research-dev-write` | B `research-dev-draft` | `research-none-dev` | expected B |
+|---|---|---|---|---|---|
+| reference not found | 61 | 0.393 | 0.426 | 0.426 | within 0.05 of the doctor alone (met) |
+| reference found | 29 | 0.828 | 0.828 | 0.448 | at least A - 0.03 (met) |
+| all | 90 | 0.533 | 0.556 | 0.433 | A +0.08 to +0.20 (+0.022: not met) |
+
+- B against A: +0.022, interval −0.067 to +0.122; better on 5 questions, worse on 4 (rs-dx-07 3→2, rs-dx-09 3→1,
+  rs-dx-10 1→0, rs-rk-08 3→2); 13/30 solved in all seeds vs 14/30.
+- B against the doctor alone: +0.122, interval −0.000 to +0.267; better on 10, worse on 5.
+- Seconds (replay, writer and gate only): median 31 vs 8; expected +5 to +15% writer time. The draft is rewritten in
+  full, not edited.
+- Supported share not measured (fact right only).
+
+Both per-split expectations are met: the draft-first writer is as good as the doctor alone where the search misses
+and as good as the loop where it finds. The overall expectation assumed A at about 0.3 on the missed runs (from
+`research-dev`); on these retry traces A is already 0.393, so the gap left to close was only 0.033 and the overall
+gain is small. **By the bar written before the replay (+0.08 with the interval excluding 0, at most 2 questions
+worse) it is not admitted**: the `/research` writer stays as it is, `run --draft` stays opt-in. The held-out gap to
+the doctor alone (−0.078 on `research-cited`) is what the draft-first writer was meant to close; whether that
+justifies a held-out row despite the dev bar is the owner's decision, not this replay's.
+
+## Research loop: search retry, dev row, quality (`research-dev-retry`, fully scored 2026-12-03 04:50)
+Quality 0.664 vs 0.587 for `research-dev` (+0.077, interval −0.009 to +0.173; better on 12 questions, worse on 11);
+expected +0.03 to +0.10: met. With fact right +0.056 and found +0.033 (above), all three are inside the expectation;
+only the seconds (+64%) are not. The retry stays in.
+
+## Research loop: planner rule, dev row, quality (`research-dev-planner`, fully scored 2026-12-03 08:00)
+Quality 0.685 vs 0.664 for `research-dev-retry` (+0.021, interval −0.081 to +0.131; better on 15 questions, worse on
+14). No change to the decision: the rule stays out (fact right −0.011, 4 questions worse, the targeted failure down
+by a ninth).
+
+## Research loop: failures on `research-dev-retry` (dev, fully scored, 2026-12-03 08:05)
+`failures --label research-dev-retry` (reader notes not judged):
+
+| role | failures | distinct questions | rule bar (3 questions) |
+|---|---|---|---|
+| planner (reference in no kept source) | 61 | 21 | the rule tried is out; the prompt itself is next |
+| writer: reference read, fact omitted | 5 | 2 (rs-tx-03 x3, rs-dx-10 x2) | under |
+| writer: unsupported cited sentence | 63 | 25 | over; the judge's reasons need grouping before a rule |
+| gate turn 0 (a number not in the cited text) | 28 | 5 (rs-dx-03, rs-dx-05, rs-rk-02, rs-rk-07, rs-rk-08) | over |
+| gate stripped | 3 | 1 | under |
+
+On found references the loop loses the fact on 2 questions only (both from the writer leaving out one of several
+numbers: a dose range, a sensitivity), so a reader/writer rule for found references does not qualify. Two writer
+failures qualify: numbers not in the cited text (5 questions, the writer-numbers rule already in the plan) and
+unsupported cited sentences (25 questions, reasons to be grouped first). Each needs its expectation written before a
+two-arm replay on these traces.
+
+## Research loop: writer numbers rule, dev replay (expected, written 2026-12-03 before the replay)
+Failure (`failures --label research-dev-retry`, gate turn 0): 28 numbers not in the cited text, in 13 runs on 5 dev
+questions (rs-dx-03, rs-dx-05, rs-rk-02, rs-rk-07, rs-rk-08). Read from the dev lines only, they are numbers the
+writer derived: complements ("sensitivity 75%, meaning 25% are missed", NPV 92.5% as "7.5% still had"), ratios as
+percent changes (HR 1.85 as "85% increased risk", RR 1.64 as "64% more likely"), and a percentage from counts.
+
+Candidate `salve/rules-candidates/writer-numbers/writer.md` (one line): give each number as the note states it; no
+ratio-to-percent conversion, complements or percentages from counts.
+
+Replay, both arms on the `research-dev-retry` traces with the gate on, same notes and seeds:
+- A `research-dev-write` (done: the current writer, empty rules; it reproduces the source row's count exactly: 28
+  number failures in 13 runs on 5 questions, 2 runs stripped, 1.20 gate turns);
+- B `research-dev-numbers`: `replay --role writer --gate --rules salve/rules-candidates/writer-numbers`.
+
+Expected, B against A:
+- number failures at gate turn 0: 28 -> 5-12, runs with one 13 -> 3-7 (some derived numbers will stay);
+- gate turns 1.20 -> 1.05-1.12, runs stripped 2 -> 0-2;
+- fact right (fact only): −0.02 to +0.02. The gate already rewrites these sentences, and the judge accepts either
+  form of a number, so little moves; the risk is a fact the set words as a derived number.
+
+Admitted into `salve/rules/writer.md` by the bar in `salve/AGENTS.md`: the targeted failure at least halves (≤ 14)
+and no dev question gets worse on fact right (seed sum). Then held out runs once for this rules-file version.
+
+## Research loop: writer numbers rule, dev replay result (`research-dev-numbers` vs `research-dev-write`, fact right scored 2026-12-03 09:20)
+
+| | A no rule (`research-dev-write`) | B rule (`research-dev-numbers`) | expected B |
+|---|---|---|---|
+| number failures at gate turn 0 | 28 | 24 | 5-12 |
+| runs with one / questions | 13 / 5 | 13 / 5 | 3-7 runs |
+| gate turns | 1.20 | 1.16 | 1.05-1.12 |
+| runs stripped | 2 | 1 | 0-2 |
+| fact right | 0.533 | 0.522 | A ±0.02 |
+
+Fact right B − A −0.011 (interval −0.089 to +0.067; better on 2 questions, rs-rk-06 0 → 2 and rs-rk-07 0 → 1 of 3
+seeds; worse on 2, rs-dx-09 3 → 1 and rs-rk-08 3 → 1). Replay 9 s per run (writer and gate only).
+
+The writer keeps deriving the same numbers with the rule in its prompt: "85%" from HR 1.85 and "46%" (rs-rk-08),
+"64%" from RR 1.64 (rs-dx-05), "25%" missed from a sensitivity of 75% (rs-dx-03); only 4 of the 28 go. Fact right is
+within the expectation. **Out** on both counts of the bar: the failure falls by a seventh, not by half, and 2 dev
+questions get worse. `salve/rules/writer.md` stays empty; the candidate stays in `salve/rules-candidates/writer-numbers`
+as a record. The gate's rewrite turns remain what handles these numbers.

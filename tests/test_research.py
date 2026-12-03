@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from fake_server import FakeLLM
 from salve import research
 from salve.pipeline import Pipeline, Settings
-from salve.research import Research, crossref, full_text, label, merge, search
+from salve.research import OWN_KNOWLEDGE, Research, crossref, full_text, label, merge, search
 from salve.server import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,6 +94,29 @@ def test_merge_round_robin_without_duplicates():
     assert len(merge([search(web, "a")] * 3, limit=2)) == 2
 
 
+def test_run_keeps_only_keep_hits_for_the_reader():
+    with FakeLLM(doctor) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2).run(QUESTION))
+    assert len(evs[1]["hits"]) == 2
+    assert sum("note" in e or "skipped" in e for e in evs) == 2
+
+
+def test_draft_first_writer_revises_the_doctors_answer():
+    draft = "Metformin rarely causes lactic acidosis."
+    with FakeLLM(doctor) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), draft=lambda q: draft).run(QUESTION))
+        writer = [b for b in fake.requests if not b.get("response_format")]
+    assert {"draft": draft} in evs
+    assert len(writer) == 1 and writer[0]["messages"][0]["content"].startswith("You revise a doctor's draft")
+    assert f"Draft:\n{draft}\n\nNotes:" in writer[0]["messages"][-1]["content"]
+    assert evs[-1]["answer"]["text"].endswith("\n\n" + OWN_KNOWLEDGE)
+
+
+def test_draft_is_the_answer_when_no_source_is_relevant():
+    evs = list(Research(httpx.Client(), "http://unused", draft=lambda q: "D.").answer(QUESTION, [], 0.0))
+    assert evs[-1]["answer"]["text"] == "D.\n\n" + OWN_KNOWLEDGE and evs[-1]["answer"]["sources"] == []
+
+
 def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):
     seen: list[str] = []
     with FakeLLM(doctor) as fake:
@@ -101,13 +124,20 @@ def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):
     assert [next(iter(e)) for e in evs] == ["plan", "hits", "skipped"] + ["note"] * 4 + ["answer"]
     assert evs[2]["skipped"] == {"source": "PMC9226589", "read": "no text"}
     plan = evs[0]["plan"]
-    assert "PUB_TYPE" in plan[2]["query"] and re.search(r"PUB_YEAR:\[\d{4} TO \d{4}\]", plan[3]["query"])
+    assert [(q["kind"], q.get("sort")) for q in plan] == [
+        ("main", None), ("main", "CITED desc"), ("harms", None), ("harms", "CITED desc"),
+        ("review", None), ("review", "CITED desc"), ("recent", None)]
+    assert "PUB_TYPE" in plan[4]["query"] and re.search(r"PUB_YEAR:\[\d{4} TO \d{4}\]", plan[6]["query"])
+    assert plan[1]["query"] == "TITLE_ABS:(metformin lactic acidosis)"
+    assert plan[5]["query"].startswith("(TITLE_ABS:(metformin lactic acidosis)) AND (PUB_TYPE:")
+    assert sum("sort=CITED+desc" in u for u in seen) == 3
     reads = {e["note"]["source"]: e["note"]["read"] for e in evs if "note" in e}
     assert reads["42730203"] == "full text" and reads["31618624"] == "abstract"
     answer = evs[-1]["answer"]
     assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
     assert "PMID 31618624, doi:10.1016/j.diabres.2019.107879" in answer["text"]
     assert len(answer["sources"]) == 4
+    assert list(answer["stages"]) == ["plan", "search", "read", "write"]
     assert seen and not any(w in u.lower() for u in seen for w in ("father", "takes"))
 
 
@@ -164,7 +194,7 @@ def test_drugs_in_the_plan_bring_their_labels_into_the_answer():
     seen: list[str] = []
     with FakeLLM(with_drug) as fake:
         evs = list(Research(httpx.Client(), fake.url, recorded(seen)).run("Should my 82-year-old mother take less apixaban?"))
-    assert evs[0]["plan"][0] == {"terms": "apixaban", "kind": "label", "query": "apixaban"} and len(evs[0]["plan"]) == 4
+    assert evs[0]["plan"][0] == {"terms": "apixaban", "kind": "label", "query": "apixaban"} and len(evs[0]["plan"]) == 7
     note = next(e["note"] for e in evs if "note" in e and e["note"]["source"].startswith("label:"))
     assert note["read"] == "label"
     answer = evs[-1]["answer"]
@@ -182,9 +212,139 @@ def test_label_prefers_a_single_ingredient_product():
     assert label(web, "apixaban")[0]["set_id"] == "41a133ef-e461-48ad-8221-b735bdd0ec25"
 
 
-def test_a_failed_search_is_reported_and_the_rest_still_answers():
+def test_a_failed_search_is_reported_and_the_rest_still_answers(monkeypatch):
+    monkeypatch.setattr(research, "RETRY_WAIT", 0)
     with FakeLLM(doctor) as fake:
         evs = list(Research(httpx.Client(), fake.url, recorded([], failing_query="PUB_YEAR")).run(QUESTION))
     failed = [e["search_failed"] for e in evs if "search_failed" in e]
     assert len(failed) == 1 and failed[0]["kind"] == "recent" and failed[0]["error"].startswith("HTTPStatusError")
     assert evs[-1]["answer"]["sources"]
+
+
+def test_check_flags_numbers_preprints_and_unknown_citations():
+    sources = [{"id": "a", "text": "Mortality fell by 28% (95% CI 20 to 35).", "preprint": False},
+               {"id": "b", "text": "A preprint: 12 mg daily.", "preprint": True}]
+    ok = "Mortality fell by 28% [1]. At 55 kg she needs a lower dose [1]. A preprint reports 12 mg daily [2]."
+    assert research.check(ok, sources, {}, question="She weighs 55 kg.") == []
+    lancet = [{"id": "c", "text": "21% per 1·0 mmol/L lower LDL", "preprint": False}]
+    assert research.check("Events fell 21% per 1.0 mmol/L [1]. And per 1·0 mmol/L [1].", lancet, {}) == []
+    assert [f["problem"] for f in research.check("Per 2·0 mmol/L [1].", lancet, {})] == ["2·0 mmol/L is not in the text of [1]"]
+    bad = "Mortality fell by 40% [1]. One study used 12 mg [2]. Another found more [3]."
+    assert [f["problem"] for f in research.check(bad, sources, {"a": "is retracted"})] == [
+        "40% is not in the text of [1]", "[1] is retracted", "[2] is a preprint and the sentence does not say so",
+        "[3] is not a source; the sources are [1] to [2]"]
+
+
+def test_record_problems_against_the_doi_record():
+    h = {"title": "Metformin and lactic acidosis in kidney disease", "year": 2019, "doi": "10.1/x"}
+    rec = {"title": "Metformin and lactic acidosis in kidney disease.", "year": 2020, "type": "journal-article",
+           "retracted": False}
+    assert research.record_problem(h, rec) is None
+    assert research.record_problem(h, {**rec, "retracted": True}) == "is retracted"
+    assert research.record_problem(h, {**rec, "title": "Statins in the elderly"}).startswith("has a title that does not")
+    assert research.record_problem(h, {**rec, "year": 2012}) == "has the year 2019, its DOI record 2012"
+
+
+def gated_doctor(answers: list[str]):
+    def answer(messages, body):
+        if (body.get("response_format") or {}).get("json_schema"):
+            return doctor(messages, body)
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+    return answer
+
+
+def test_gate_sends_failures_back_and_keeps_only_cited_sources():
+    with FakeLLM(gated_doctor(["Lactic acidosis occurs in 45% of users [1]. It is rare [2].",
+                               "Lactic acidosis on metformin is rare [1]."])) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), gate=True).run(QUESTION))
+    gates = [e["gate"] for e in evs if "gate" in e]
+    assert [g["turn"] for g in gates] == [0, 1]
+    assert gates[0]["failures"] == [{"sentence": "Lactic acidosis occurs in 45% of users [1].",
+                                     "problem": "45% is not in the text of [1]"}]
+    assert gates[1]["failures"] == []
+    answer = evs[-1]["answer"]
+    assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
+    assert [s["pmid"] for s in answer["sources"]] == ["31618624"]
+
+
+def test_gate_strips_what_still_fails_after_two_fixes():
+    with FakeLLM(gated_doctor(["Lactic acidosis occurs in 45% of users [1]."])) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), gate=True).run(QUESTION))
+    assert [e["gate"]["turn"] for e in evs if "gate" in e] == [0, 1, 2]
+    answer = evs[-1]["answer"]
+    assert answer["text"] == "Lactic acidosis occurs in 45% of users" + research.OWN + "."
+    assert answer["sources"] == []
+
+
+def test_rules_files_are_appended_to_their_role_only(tmp_path):
+    (tmp_path / "writer.md").write_text("- Say how many people a trial had.\n")
+    (tmp_path / "planner.md").write_text("")
+    systems: dict[str, str] = {}
+    def spy(messages, body):
+        name = (body.get("response_format") or {}).get("json_schema", {}).get("name", "writer")
+        systems[name] = messages[0]["content"]
+        return doctor(messages, body)
+    with FakeLLM(spy) as fake:
+        list(Research(httpx.Client(), fake.url, recorded([]), rules=tmp_path).run(QUESTION))
+    assert systems["writer"].endswith("\n\nRules:\n- Say how many people a trial had.")
+    assert systems["queries"] == research.PLAN_PROMPT and systems["note"] == research.READ_PROMPT
+
+
+def test_parse_review_keeps_only_flags_on_real_sentences():
+    reply = "Sentence 2: 40% is 28% in note [1] -> say 28%\nsentence 9: no such sentence -> x\nOK otherwise"
+    assert research.parse_review(reply, 3) == [{"n": 2, "problem": "40% is 28% in note [1] -> say 28%"}]
+    assert research.parse_review("OK", 3) == []
+
+
+def test_reviewer_flags_are_judged_by_the_writer_before_a_rewrite():
+    def writer(messages, body):
+        name = (body.get("response_format") or {}).get("json_schema", {}).get("name")
+        if name == "flags":
+            assert "Flags:\n1. " in messages[-1]["content"] and "\n2. " in messages[-1]["content"]
+            return json.dumps({"flags": [{"n": 1, "valid": True}, {"n": 2, "valid": False}]})
+        if name:
+            return doctor(messages, body)
+        if len(messages) > 2:
+            assert '"It is common [1].": common contradicts note 1 -> say rare' in messages[-1]["content"]
+            assert "Lactic acidosis is serious" not in messages[-1]["content"]
+            return "It is rare [1]. Lactic acidosis is serious [1]."
+        return "It is common [1]. Lactic acidosis is serious [1]."
+    def reviewer(messages, body):
+        assert body["model"] == "medgemma" and messages[0]["content"] == research.REVIEW_PROMPT
+        assert "Answer:\n1. It is common [1].\n2. Lactic acidosis is serious [1]." in messages[-1]["content"]
+        return "sentence 1: common contradicts note 1 -> say rare\nsentence 2: too strong -> soften"
+    with FakeLLM(writer) as fake, FakeLLM(reviewer) as rev:
+        member = research.Member(name="medgemma", url=rev.url, model="medgemma")
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), reviewer=member).run(QUESTION))
+    review = next(e["review"] for e in evs if "review" in e)
+    assert [f["n"] for f in review["flags"]] == [1, 2] and review["valid"] == [1]
+    assert evs[-1]["answer"]["text"].startswith("It is rare [1]. Lactic acidosis is serious [1].")
+
+
+def test_an_ok_review_costs_no_rewrite():
+    calls: list[str] = []
+    def writer(messages, body):
+        calls.append((body.get("response_format") or {}).get("json_schema", {}).get("name") or "write")
+        return doctor(messages, body)
+    with FakeLLM(writer) as fake, FakeLLM(lambda m, b: "OK") as rev:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), reviewer=research.Member("q", rev.url)).run(QUESTION))
+    assert next(e["review"] for e in evs if "review" in e) == {"flags": [], "valid": []}
+    assert calls.count("write") == 1 and "flags" not in calls
+
+
+def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_client_error(monkeypatch, caplog):
+    monkeypatch.setattr(research, "RETRY_WAIT", 0)
+    answers = iter([503, "drop", 200])
+    def handler(request):
+        a = next(answers)
+        if a == "drop":
+            raise httpx.RemoteProtocolError("Server disconnected", request=request)
+        return httpx.Response(a)
+    assert research.get(httpx.Client(transport=httpx.MockTransport(handler)), "https://www.ebi.ac.uk/x").status_code == 200
+    assert [r.getMessage() for r in caplog.records] == [
+        "retry 1/2 www.ebi.ac.uk: HTTP 503", "retry 2/2 www.ebi.ac.uk: RemoteProtocolError"]
+    calls = []
+    web = httpx.Client(transport=httpx.MockTransport(lambda req: calls.append(1) or httpx.Response(404)))
+    assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 404 and len(calls) == 1
+    web = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(503)))
+    assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 503

@@ -44,3 +44,4 @@ def test_every_item_names_its_fact_sentence_and_where_it_is():
             assert it["where"] == "label: dosage_and_administration" and ref["set_id"], it["id"]
         else:
             assert it["where"] in ("abstract", "full text") and ref["pmid"], it["id"]
+

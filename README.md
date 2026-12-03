@@ -48,8 +48,12 @@ queries for Europe PMC, plus a `label` query per drug named), `search_failed` (a
 go on), `hits` (at most 8 sources, with year, type, preprint and retraction flags), a `note` or `skipped` per source
 (read on the open-access full text when there is one, else the abstract; for a drug, its newest US label's dosage
 section from openFDA; retracted papers are skipped), then `answer` (text with `[n]` citations and the sources
-listed). Only the search terms leave the machine. Hosts the research code may call are in `salve/hosts.txt`. The
-plan for the next steps (a deterministic gate, rules files, a reviewer) is `docs/research-plan.md`.
+listed). Each main, harms and review query is searched twice: Europe PMC's default ranking and, on title and
+abstract, sorted by citations, so classic trials come back. Only the search terms leave the machine. Hosts the
+research code may call are in `salve/hosts.txt`. Off until their eval rows pay: the gate (`gate` events: citations,
+numbers, preprints and Crossref records checked, failures rewritten or stripped of their citation) and a reviewer
+(another local model; `review` event). The plan is `docs/research-plan.md`; working rules, rules files and how a
+rule gets in are in `salve/AGENTS.md`.
 
 Settings are `SALVE_*` environment variables (listed at the top of `src/salve/server.py`); a non-loopback
 `SALVE_HOST` requires `SALVE_TOKEN_FILE`.
@@ -114,9 +118,17 @@ result row and never for a rule; each with its reference and the verbatim senten
 ```bash
 python -I eval/research_set.py check                     # every fact sentence still at its source (network)
 devbox serve research-eval --llm local -- env SERVE_DEV=CUDA3 scripts/research_eval.sh   # serve, 3 seeds, score, report
+#   env: LABEL, BASE, SPLIT, GATE=1, REVIEWER_ID=<provider server>, NO_RESEARCH=1 (control: plain chat answer), RULES=<rules folder>, KEEP=<sources kept, 8>, JUDGE=later (traces only) | only (score, report)
+devbox serve research-replay --llm local -- env SERVE_DEV=CUDA3 SOURCE=L ARMS="A B" scripts/research_replay.sh  # replay arms on L's traces, score, report vs A
+#   env: ROLE (writer), RULES, GATE=1, FACT_ONLY=1 (fact right only, one judge call per answer), JUDGE=later | only; an arm A:D takes drafts from the --no-research label D
 python -I eval/research_eval.py run --label L --url URL --seeds 3 --split heldout        # traces in eval/results/research/L/
 python -I eval/research_eval.py score --label L --judge-url URL                          # fact right, quality, reference found
 python -I eval/research_eval.py report --label L --base B                                # paired per question, bootstrap interval
+python -I eval/research_eval.py failures --label L                                       # failures per role, dev only
+python -I eval/research_eval.py replay --role writer --source L --label N --url URL      # one role again on stored traces
+#   run and replay also take --draft / --draft-from D (draft-first writer), --keep N, --gate, --rules DIR; score and report take --fact-only
+python -I eval/research_eval.py gate --label L --judge-url URL                           # gate vs judge; reference answers
+python -I eval/research_eval.py review --label L --reviewer-url U --judge-url URL        # reviewer's balanced accuracy
 ```
 
 Own quants: `scripts/convert_meditron.sh` (safetensors to bf16 GGUF to Q4_K_M), `quant/make_calib.py` (answers to

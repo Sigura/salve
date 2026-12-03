@@ -5,6 +5,8 @@
 #      SERVE_MTP=1: speculative decoding with the model's own MTP layer (needs nextn tensors in the GGUF; one slot),
 #      SERVE_SLEEP_SEC (default 600; -1 = never): idle seconds before the weights and KV leave the GPU (~0.4 GB stays);
 #      the next completion reloads them, /health and /models do not.
+#      SERVE_RESTARTS (default 0): restart llama-server this many times when it exits (eval services; a run waits
+#      for /health and redoes the question it lost).
 set -euo pipefail
 model=${1:?usage: serve.sh MODEL.gguf [PORT] [CTX] [args...]}
 port=${2:-8087}
@@ -21,6 +23,19 @@ spec=()
 export LD_LIBRARY_PATH=${CONDA_PREFIX:-$HOME/.devbox/conda/envs/salve}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
 echo "serving $model on :$port ctx=$ctx dev=$dev reasoning-budget=$budget sleep-idle=${sleep_sec}s"
-exec "$ENGINE/llama-server" -m "$model" --alias doctor --host 127.0.0.1 --port "$port" -c "$ctx" \
-  -ngl 999 -dev "$dev" -t 8 -tb 8 -fa on -ctk q8_0 -ctv q8_0 --parallel 1 --jinja \
-  --reasoning-format deepseek --reasoning-budget "$budget" --fit off --sleep-idle-seconds "$sleep_sec" "${spec[@]}" "$@"
+args=(-m "$model" --alias doctor --host 127.0.0.1 --port "$port" -c "$ctx"
+  -ngl 999 -dev "$dev" -t 8 -tb 8 -fa on -ctk q8_0 -ctv q8_0 --parallel 1 --jinja
+  --reasoning-format deepseek --reasoning-budget "$budget" --fit off --sleep-idle-seconds "$sleep_sec" "${spec[@]}" "$@")
+restarts=${SERVE_RESTARTS:-0}
+(( restarts > 0 )) || exec "$ENGINE/llama-server" "${args[@]}"
+child=
+trap '[[ -n $child ]] && kill "$child" 2>/dev/null; wait; exit 143' TERM INT
+for (( i = 0; ; i++ )); do
+    "$ENGINE/llama-server" "${args[@]}" &
+    child=$!
+    rc=0
+    wait "$child" || rc=$?
+    (( i < restarts )) || { echo "llama-server exited (rc $rc), no restarts left" >&2; exit "$rc"; }
+    echo "--- $(date -Is) llama-server exited (rc $rc); restart $(( i + 1 ))/$restarts in 10 s"
+    sleep 10
+done

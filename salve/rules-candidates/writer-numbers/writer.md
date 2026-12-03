@@ -1,0 +1,1 @@
+Give each number as the cited note states it (for example "HR 1.85", "sensitivity 75%"); do not turn a ratio into a percent increase, compute a complement such as "so 25% are missed", or work out a percentage from counts.
