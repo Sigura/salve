@@ -364,3 +364,16 @@ def test_citation_hop_ranks_papers_linked_from_more_kept_papers_first_and_skips_
     links_of = {"1": {"refs": ["2", "10", "11"], "cites": [["20", 500]]},
                 "2": {"refs": ["10"], "cites": [["21", 900], ["11", 3]]}}
     assert research_eval.hop(kept, links_of) == ["11", "10", "21", "20"]  # 10 and 11 both twice; 11 is cited
+
+
+def test_pick_asks_in_chunks_then_once_among_the_chunk_picks(monkeypatch):
+    monkeypatch.setattr(research_eval, "PICK_CHUNK", 3)
+    asked = []
+    def call(client, url, messages, **params):
+        lines = [l for l in messages[1]["content"].splitlines() if l[:1].isdigit()]
+        asked.append(len(lines))
+        return {"choices": [{"message": {"content": json.dumps({"picks": [len(lines), 1] if len(asked) < 3 else [3, 1]})}}]}
+    monkeypatch.setattr(research_eval.ddx, "call", call)
+    cands = [(str(n), f"title {n}", "2020") for n in range(1, 7)]
+    assert research_eval.pick(None, "u", "q", cands, 0) == ["6", "3"]
+    assert asked == [3, 3, 4]

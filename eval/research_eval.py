@@ -26,6 +26,8 @@ gate    replays the gate (salve.research.check) over a label's stored answers, w
 support-check  each support judge (SUPPORT_JUDGES) on a label's hand-labelled cited sentences
         (support_labels.jsonl): its "no" verdicts and the share the labels call supported. Into
         support_check-<judge>.jsonl.
+hop-pick  the model picks papers from each dev run's citation-hop pool (hop.jsonl, links.jsonl from `retrieval`),
+        into hop_pick.jsonl; the reference kept per run and question against the loop and the link-count cut.
 
 Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
 
@@ -37,6 +39,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py support-check --label NAME --judge-url URL [--judge-key-file F] [--variants base,quote,think]
+       eval/research_eval.py hop-pick --label NAME [--url URL]
 """
 import argparse
 import json
@@ -58,6 +61,7 @@ from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
+from salve import ddx  # noqa: E402
 from salve.consilium import Member  # noqa: E402
 from salve.research import (EPMC, GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research, check, get, merge,  # noqa: E402
                             query_string, search, sentences)
@@ -611,15 +615,17 @@ def rerank(question: str, terms: list[str], labels: list[dict], results: list[li
 
 
 def links(web: httpx.Client, pmid: str) -> dict:
-    """A paper's reference list (up to HOP_REFS) and its HOP_CITES most cited citing papers (of the first 100), PMIDs only."""
+    """A paper's reference list (up to HOP_REFS) and its HOP_CITES most cited citing papers (of the first 100): PMIDs,
+    and their titles and years."""
     def page(kind: str, size: int) -> list[dict]:
         r = get(web, f"{EPMC}/MED/{pmid}/{kind}", {"format": "json", "pageSize": size})
         r.raise_for_status()
         return (r.json().get(f"{kind[:-1]}List") or {}).get(kind[:-1]) or []
-    refs = [x["id"] for x in page("references", HOP_REFS) if x.get("source") == "MED" and x.get("id")]
-    cites = sorted(([x["id"], int(x.get("citedByCount") or 0)] for x in page("citations", 100)
-                    if x.get("source") == "MED" and x.get("id")), key=lambda c: -c[1])[:HOP_CITES]
-    return {"pmid": pmid, "refs": refs, "cites": cites}
+    refs = [x for x in page("references", HOP_REFS) if x.get("source") == "MED" and x.get("id")]
+    cites = sorted((x for x in page("citations", 100) if x.get("source") == "MED" and x.get("id")),
+                   key=lambda x: -int(x.get("citedByCount") or 0))[:HOP_CITES]
+    return {"pmid": pmid, "refs": [x["id"] for x in refs], "cites": [[x["id"], int(x.get("citedByCount") or 0)] for x in cites],
+            "titles": {x["id"]: [x.get("title") or "", x.get("pubYear") or ""] for x in refs + cites}}
 
 
 def hop(kept: list[dict], links_of: dict[str, dict]) -> list[str]:
@@ -637,6 +643,90 @@ def hop(kept: list[dict], links_of: dict[str, dict]) -> list[str]:
                 count[p] = count.get(p, 0) + 1
         cited.update({c: n for c, n in ln["cites"]})
     return sorted(count, key=lambda p: (-count[p], -cited.get(p, 0)))
+
+
+PICK_CHUNK = 120
+PICK_PROMPT = """You choose papers for a medical question. Below is the question, then numbered paper titles with
+their year. Pick up to {n} papers whose results most likely answer the question directly: the trial, cohort or
+accuracy study, or the review, on exactly the question's comparison and population. Reply with one JSON object:
+{{"picks": [numbers]}}, best first; [] when none fits."""
+PICK_SCHEMA = {"type": "object", "properties": {"picks": {"type": "array", "maxItems": HOP_ADD, "items": {"type": "integer"}}},
+               "required": ["picks"]}
+
+
+def pick(client: httpx.Client, url: str, question: str, cands: list[tuple[str, str, str]], seed: int) -> list[str]:
+    """The model's HOP_ADD picks (PMIDs) among candidates (pmid, title, year): chunks of PICK_CHUNK in their order,
+    up to HOP_ADD picks each, then one pick among the chunk picks when there are more than HOP_ADD."""
+    def ask(cs: list[tuple[str, str, str]]) -> list[str]:
+        titles = "\n".join(f"{i}. {t} ({y})" for i, (_, t, y) in enumerate(cs, 1))
+        d = ddx.call(client, url, [{"role": "system", "content": PICK_PROMPT.format(n=HOP_ADD)},
+                                   {"role": "user", "content": f"Question: {question}\n\nPapers:\n{titles}"}],
+                     max_tokens=200, temperature=0, seed=seed,
+                     response_format={"type": "json_schema", "json_schema": {"name": "picks", "schema": PICK_SCHEMA}})
+        raw = d["choices"][0]["message"].get("content") or ""
+        nums = json.loads(raw)["picks"]
+        bad = [n for n in nums if not 1 <= n <= len(cs)]
+        if bad:
+            raise ValueError(f"picks out of range 1-{len(cs)}: {bad}")
+        return list(dict.fromkeys(cs[n - 1][0] for n in nums))[:HOP_ADD]
+    picked = [p for i in range(0, len(cands), PICK_CHUNK) for p in ask(cands[i:i + PICK_CHUNK])]
+    if len(picked) <= HOP_ADD:
+        return picked
+    by = {c[0]: c for c in cands}
+    return ask([by[p] for p in picked])
+
+
+def hop_pick(args) -> int:
+    """The model (--url) picks HOP_ADD papers from each dev paper run's citation-hop pool (hop.jsonl and the titles in
+    links.jsonl, both written by `retrieval`), into hop_pick.jsonl; prints the reference kept per run and question
+    for the loop, the link-count cut and the model's pick."""
+    by_id = {it["id"]: it for it in items("dev")}
+    runs = read_jsonl(RESULTS / args.label / "hop.jsonl")
+    if not runs:
+        raise SystemExit(f"no {RESULTS / args.label / 'hop.jsonl'}: run `retrieval --label {args.label}` first")
+    titles = {}
+    for r in read_jsonl(RESULTS / args.label / "links.jsonl"):
+        titles.update(r.get("titles") or {})
+    path = RESULTS / args.label / "hop_pick.jsonl"
+    done = {(r["id"], r["seed"]): r for r in read_jsonl(path, repair=True) if "error" not in r}
+    client = httpx.Client(timeout=600)
+    with path.open("a") as f:
+        for r in runs:
+            if (r["id"], r["seed"]) in done:
+                continue
+            cands = [(p, *titles.get(p, ["", ""])) for p in r["hop"]]
+            cands = [c for c in cands if c[1]]
+            t0 = time.monotonic()
+            try:
+                rec = {"id": r["id"], "seed": r["seed"], "candidates": len(cands),
+                       "picks": pick(client, args.url, by_id[r["id"]]["question"], cands, r["seed"])}
+            except (ValueError, RuntimeError, KeyError, httpx.HTTPError) as e:
+                rec = {"id": r["id"], "seed": r["seed"], "error": f"{type(e).__name__}: {e}"[:300]}
+            rec["seconds"] = round(time.monotonic() - t0, 1)
+            append_jsonl(f, rec)
+            if "error" not in rec:
+                done[(r["id"], r["seed"])] = rec
+            print(f"   {r['id']} seed {r['seed']}: {rec.get('error') or rec['picks']} ({rec['seconds']} s)", flush=True)
+    found: dict[str, dict[str, int]] = {}
+    for r in runs:
+        pmid = by_id[r["id"]]["reference"]["pmid"]
+        picks = done.get((r["id"], r["seed"]), {}).get("picks", [])
+        for name, hit in {"loop (8 kept)": r["loop_found"],
+                          f"loop + top {HOP_ADD} of the hop by links": r["loop_found"] or pmid in r["hop"][:HOP_ADD],
+                          f"loop + the model's {HOP_ADD} picks from the hop": r["loop_found"] or pmid in picks,
+                          "pool: the hop (ceiling)": r["loop_found"] or pmid in r["hop"]}.items():
+            per_q = found.setdefault(name, {})
+            per_q[r["id"]] = per_q.get(r["id"], 0) + hit
+    base = found["loop (8 kept)"]
+    errors = sum(1 for r in runs if (r["id"], r["seed"]) not in done)
+    print(f"\n{args.label}: {len(runs)} dev paper runs, {errors} without picks\n")
+    print("| search | runs with the reference | questions | gained | lost |\n|---|---|---|---|---|")
+    for name, per_q in found.items():
+        gained = sorted(q for q in per_q if per_q[q] > base[q])
+        lost = sorted(q for q in per_q if per_q[q] < base[q])
+        print(f"| {name} | {sum(per_q.values())}/{len(runs)} | {sum(v > 0 for v in per_q.values())}/{len(per_q)} | "
+              f"{len(gained)} {' '.join(gained)} | {len(lost)} {' '.join(lost)} |")
+    return 0
 
 
 def retrieval(args) -> int:
@@ -700,6 +790,7 @@ def retrieval(args) -> int:
                 print(f"linked {n}/{len(todo)}", flush=True)
 
     found: dict[str, dict[str, int]] = {}
+    runs = []
     for t in traces:
         pmid, question = by_id[t["id"]]["reference"]["pmid"], by_id[t["id"]]["question"]
         stored = next(e["hits"] for e in t["events"] if "hits" in e)
@@ -718,12 +809,15 @@ def retrieval(args) -> int:
                 "25 per query, 8 kept": (labels + merge(results("loop", POOL)))[:MAX_SOURCES],
                 "25 per query, 12 kept": (labels + merge(results("loop", POOL), limit=12))[:12]}
         linked = hop(kept["loop (5 per query, 8 kept)"], links_of)
+        runs.append({"id": t["id"], "seed": t["seed"], "loop_found": any(h.get("pmid") == pmid for h in kept["loop (5 per query, 8 kept)"]),
+                     "hop": linked})
         kept[f"loop + top {HOP_ADD} of the citation hop"] = kept["loop (5 per query, 8 kept)"] + [{"pmid": p} for p in linked[:HOP_ADD]]
         anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, 10, POOL, 50, FETCH)}
         anywhere["pool: top 100 of any query or the citation hop"] = anywhere[f"pool: top {FETCH} of any query"] + [{"pmid": p} for p in linked]
         for name, hits in {**anywhere, **kept}.items():
             per_q = found.setdefault(name, {})
             per_q[t["id"]] = per_q.get(t["id"], 0) + any(h.get("pmid") == pmid for h in hits)
+    write_atomic(RESULTS / args.label / "hop.jsonl", "".join(json.dumps(r) + "\n" for r in runs))
     base = found["loop (5 per query, 8 kept)"]
     print(f"\n{args.label}: {len(traces)} runs on {len(base)} dev paper questions\n")
     print("| search | runs with the reference | questions | gained | lost |\n|---|---|---|---|---|")
@@ -788,7 +882,7 @@ def report(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval",
-                                        "support-check"])
+                                        "support-check", "hop-pick"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -834,7 +928,8 @@ def main() -> int:
     if args.command == "replay" and not (args.role and args.source):
         ap.error("replay needs --role and --source")
     return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
-            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check}[args.command](args)
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
+            "hop-pick": hop_pick}[args.command](args)
 
 
 if __name__ == "__main__":
