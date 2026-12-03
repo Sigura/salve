@@ -27,6 +27,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
+from salve.examples import EXAMPLES
 from salve.library import Embedder, Library, NotFound
 from salve.pipeline import Pipeline, Settings
 from salve.research import Research
@@ -57,7 +58,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
     lib = library
     res = research or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens,
                                  wait_loaded=pipe.wait_loaded)
-    page = PAGE.read_text()
+    page = PAGE.read_text().replace("/*EXAMPLES*/[]", json.dumps(EXAMPLES).replace("<", "\\u003c"))
 
     @app.middleware("http")
     async def auth(request: Request, call_next):

@@ -15,6 +15,7 @@ import time
 import httpx
 
 from salve.library import DEFAULT_PROJECT, Library, NotFound, slugify, write_json
+from salve.examples import telegram_text
 from salve.pipeline import Pipeline
 
 log = logging.getLogger("salve")
@@ -49,6 +50,7 @@ Commands:
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
 /help or /start: this text"""
+HELP += "\n\n" + telegram_text()
 
 
 def russian(text: str) -> bool:
@@ -251,7 +253,7 @@ class Bot:
             self.topics[key]["chat"] = None
             write_json(self.state_file, self.topics)
             self.call("sendMessage", **where, text=f"New chat in project {self.lib.project(slug)['name']}. "
-                                                   "Ask a new question.")
+                                                   "Ask a new question.\n\n" + telegram_text())
         elif command == "/resume":
             self.resume(where, key, slug, rest)
         elif command == "/consilium":
