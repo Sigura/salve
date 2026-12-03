@@ -373,7 +373,8 @@ class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
-                 draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False):
+                 draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
+                 reader: Member | None = None):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
@@ -381,7 +382,8 @@ class Research:
         before a rewrite. `keep`: how many merged hits go on to the reader. `draft`: the doctor's own answer to a question; with it the
         writer revises that answer with the notes instead of writing from the notes alone. `plan_prompt`: the planner's
         prompt (a candidate in a replay). `hop`: after the merge, up to HOP_ADD papers the kept ones cite or are cited
-        by, picked by the model from their titles, also go to the reader."""
+        by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
+        (the doctor still plans, writes and checks)."""
         self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
@@ -389,6 +391,8 @@ class Research:
         self.drafted: str | None = None
         self.reviewer = reviewer
         self.reviewer_client = reviewer.client() if reviewer else None
+        self.reader = reader
+        self.reader_client = reader.client() if reader else None
         self.gate = gate
         self.rules_dir = rules
         self.client = client
@@ -404,9 +408,10 @@ class Research:
         text = path.read_text().strip() if path.exists() else ""
         return f"\n\nRules:\n{text}" if text else ""
 
-    def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int) -> dict:
-        d = ddx.call(self.client, self.url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                     max_tokens=max_tokens, temperature=0, **self.seed,
+    def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int, member: Member | None = None) -> dict:
+        client, url = (self.reader_client, member.url) if member else (self.client, self.url)
+        d = ddx.call(client, url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                     max_tokens=max_tokens, temperature=0, **self.seed, **({"model": member.model} if member and member.model else {}),
                      response_format={"type": "json_schema", "json_schema": {"name": name, "schema": schema}})
         choice = d["choices"][0]
         raw = choice["message"].get("content") or ""
@@ -446,7 +451,7 @@ class Research:
         if not text:
             return None
         note = self._json(READ_PROMPT + self.rules("reader"), f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
-                          "note", READ_SCHEMA, 600)
+                          "note", READ_SCHEMA, 600, self.reader)
         return {**note, "year": h["year"]}
 
     def listing(self, notes: list[dict]) -> str:

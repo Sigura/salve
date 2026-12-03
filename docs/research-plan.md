@@ -100,5 +100,8 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 6. `salve/AGENTS.md` (under 40 lines): how to run the eval and replays, how a rule gets in and out, what the gate
    checks, the standing rules.
 
+7. Queued (owner, 2026-12-03): deepseek-v4.1-flash as the reader, dev replay (`research-dev-read-ds` against
+   `research-dev-write`); if it passes, deepseek as planner and reader in a full dev row.
+
 Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
 Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.

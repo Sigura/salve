@@ -500,7 +500,8 @@ Since (2026-12-03 evening): the writer overclaim rule and planner prompt C are o
 per query and the link-count citation hop are out, and the citation hop picked by the doctor passes the dev replay
 (reference kept 21 -> 45/81 runs, +8 questions, none lost), so its full dev row (`research-dev-hop`) runs. None of the
 three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. Open rows
-(expectation written, run going): `research-dev-hop`, `quote-think`.
+(expectation written, run going): `research-dev-hop`, `quote-think`; queued: `research-dev-read-ds` (deepseek as the
+reader, dev replay, after `quote-think`).
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -1556,3 +1557,34 @@ Expected:
   judges sit at 23-42%, and part of that may be label noise (11 borderline). If it is not met, the support judge
   work stops here: new labels (a second labeller on the same 85 and 40 fresh sentences) before any other prompt,
   so that an agreement rule can be checked on sentences it was not chosen on.
+
+## Research loop: deepseek as the reader, dev replay (expected, written 2026-12-03 before the replay)
+
+Owner's idea (Telegram 2026-12-03 22:00): a stronger model reads the papers into findings, the doctor still plans,
+writes and checks. The owner OK'd deepseek-v4.1-flash (local, the judge's server in llm_coder) for the reader role in
+this experiment; the "local med panel models only" rule stands for everything else until a result says otherwise.
+`Research(reader=Member)`, `--reader-url`, replay arm `LABEL@READER_ID` in `scripts/research_replay.sh`.
+
+Replay of the reader (and, after it, the writer and gate as they are) on the stored hits and texts of
+`research-dev-retry` (90 dev runs, 7.8 notes a run, no new searches); base `research-dev-write` (the writer replayed
+on the same stored notes with the same rules and gate: fact right 0.533), so the arms differ only by who wrote the
+notes. Run (after `research-sjcheck2` ends, so the judge is free; GPU 3):
+`devbox serve research-readds --llm local -- env SERVE_DEV=CUDA3 SOURCE=research-dev-retry ROLE=reader GATE=1 FACT_ONLY=1 ARMS="research-dev-write research-dev-read-ds@deepseek-v4.1-flash" scripts/research_replay.sh`
+
+Expected:
+- fact right 0.53-0.58 (±0 to +0.05): the reference paper is among the notes on 29 of 90 runs, and those already
+  score 0.83; on the other 61 a better reading of the wrong papers helps little. Most of any gain comes from notes
+  marked relevant that the doctor skips, or wrong numbers in its notes.
+- notes marked relevant: within ±15% of the doctor's; quotes found verbatim in the text at least as often.
+- questions worse (paired, of 30): ≤ 2.
+- errors: 0 runs failed (the judge's server takes json_schema output; if it does not, the first runs fail and the
+  replay stops there: a setup fault, not a result).
+- time: the replay takes 1-3 h (720 note calls on a shared GPU 0), and slows the judge meanwhile.
+- caveat: deepseek is also the fact judge. Fact right (the answer against the reference answer) is the less exposed
+  score, and the answer text is still the doctor's, but a gain under +0.05 is not distinguishable from that bias.
+- the bar: fact right ≥ +0.05 with the paired interval above 0 and ≤ 2 questions worse. Then (queued, expectation
+  first) a full dev row with deepseek reading the hop-found papers too, and a second check of the gain with the
+  hand labels or another judge. Under it: the reader is not the gap; the doctor keeps the role.
+- second idea, queued behind this: the doctor writes the request and deepseek also plans the searches (planner +
+  reader), full dev row; only after this replay, since search is where the loop loses most (21 of 81 paper runs keep
+  the reference without the hop).
