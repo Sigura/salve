@@ -483,7 +483,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-numbers` (replay) | dev | 0.322 | 0.522 | – | 12/30 | 9 | vs write: gate numbers 28 → 5-12, fact right ±0.02 | 28 → 24; −0.011, 2 questions worse. **Out** |
 | `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
-| `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | | 14/30 | | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | running |
+| `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1170,3 +1170,35 @@ that keeps "diagnostic accuracy" (and "systematic review meta-analysis" in the r
 would, if the two effects add, reach ~0.43 (dx 15, rk 9, tx 15): +0.11, failure 61 → ~51, still short of halving
 it. It needs its own expectation and search-only check; the 39/81 paper runs with the reference in no query's top
 100 remain a search limit no planner wording has moved by more than a few runs.
+
+## Research loop: the support judge, uncut source and its metadata, result (`research-dev-retry-sj`, 2026-12-03 16:40)
+
+| | old judge (`research-dev-retry`) | new judge (`research-dev-retry-sj`) | expected |
+|---|---|---|---|
+| unsupported of 337 cited | 98 | 75 | 65-80 |
+| unsupported → supported / supported → unsupported | – | 33 / 10 | – / 0-5 |
+| quality | 0.664 | 0.753 | +0.05 to +0.10 |
+| fact right, found | 0.522, 0.322 | 0.522, 0.322 | unchanged |
+| judge errors among the unsupported | 36 of 98 (37%) | **31 of 75 (41%)**; 22 (29%) without 9 borderline | ≤ 10% |
+
+Quality +0.089 (interval +0.036 to +0.149; better on 14 questions, worse on 3). The judge died once mid-run (the
+llm_coder judge service restarted at 14:23); the score resumed from 33 answers after the restart.
+
+The `researcher` agent checked all 75 against the note's text and the hit's metadata (the two 12000-character papers
+by term search, not read whole), the 10 supported → unsupported flips, and 10 of the 33 other flips:
+- the 33 that became supported are mostly right (9 of 10 sampled: the year from the hit, text past 6000 characters);
+- the 10 that became unsupported are mostly wrong (9 of 10: the population or the figure is in the text);
+- the 75: overclaim 31 (9 questions; a figure moved to another subgroup, definition or population, as before), judge
+  error 31 (14 questions), other 9 (a narrative review called a systematic review, a sentence-split fragment, the
+  user's case applied), own knowledge 4, numbers 0, wrong `[n]` 0;
+- the judge disagrees with itself across seeds on the same sentence and source (the German microsimulation; "90%
+  sensitivity, a negative does not rule out").
+
+The count and quality moved as expected, the bar did not: **the judge with the whole text is still wrong on 3-4 of
+10 sentences it marks unsupported**, so the missing text explained the false "no"s it fixed but not the judge's own
+misreadings, which it now makes on longer inputs as well. The change stays (it fixes 33 and the paired comparison
+improves), but quality numbers remain a noisy measure; its absolute level is ~0.85 by the agent's reading (75 − 31
+real failures of 337, per sentence), not 0.75. A writer rule aimed at the 31 real overclaims (~9% of cited sentences)
+cannot be told from this judge's noise on 90 answers. Before the overclaim rule is scored: a better support judge
+(thinking on, or a sentence-and-quote prompt), checked against these hand-checked labels (75 unsupported, 10 + 10
+flips) first. Rows are not rescored with this judge.
