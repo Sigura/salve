@@ -114,11 +114,14 @@ def run(args) -> int:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
                                     reviewer=reviewer(args), keep=args.keep,
+                                    **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
+                    if "hits" in ev and args.search_only:
+                        break
         error = attempt(one, events, f"{it['id']} seed {seed}", settings.model_url)
         rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
@@ -660,6 +663,10 @@ def main() -> int:
     ap.add_argument("--fact-only", action="store_true",
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
+    ap.add_argument("--plan-prompt", type=Path, help="run: a file whose text replaces the planner's prompt (a candidate)")
+    ap.add_argument("--search-only", action="store_true",
+                    help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
+                         "reference found without an answer")
     ap.add_argument("--reasons", action="store_true",
                     help="score: judge again, keeping the reasons, the cited sentences of scored answers with an "
                          "unsupported one, into reasons.jsonl (for labels scored before reasons were kept)")

@@ -41,7 +41,7 @@ def args(**kw):
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
-                draft_from=None, fact_only=False, reasons=False)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False)
     return Namespace(**{**base, **kw})
 
 
@@ -300,3 +300,15 @@ def test_full_score_keeps_support_reasons_and_reasons_rejudges_only_answers_scor
     assert sorted((r["id"], r["seed"], r["scored_supported"], len(r["support"])) for r in reasons) == sorted(
         (r["id"], r["seed"], r["supported"], r["cited"]) for r in partial)
     assert all(v["why"] == "w" for r in reasons for v in r["support"])
+
+
+def test_search_only_run_with_a_plan_prompt_file_stops_after_the_search(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    prompt = tmp_path / "plan_prompt.txt"
+    prompt.write_text("CANDIDATE PLANNER PROMPT\n")
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, label="s", plan_prompt=prompt, search_only=True)) == 0
+    systems = [b["messages"][0]["content"] for b in fake.requests]
+    assert systems and all(s == "CANDIDATE PLANNER PROMPT" for s in systems)
+    traces = [json.loads(p.read_text()) for p in sorted((tmp_path / "s").glob("seed*/*.json"))]
+    assert len(traces) == 4 and all(t["error"] is None and "hits" in t["events"][-1] for t in traces)

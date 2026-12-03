@@ -1044,3 +1044,25 @@ Expected:
 - a writer rule is drafted only for a group on at least 3 dev questions that one writer instruction can target and
   the gate can't see (so not the numbers, whose rule is out); the largest such group is likely the overclaim. Its
   two-arm replay gets its own expectation first.
+
+## Research loop: the planner prompt, dev search-only check (expected, written 2026-12-03 before the runs)
+
+The planner-concepts rule (appended to the prompt) is out: runs without the reference kept 61 -> 54 on
+`research-dev-retry`, fact right -0.011. It asked for 2-4 core concepts and no outcome words while the prompt itself
+still asks for "the condition, the outcome". The candidate `salve/rules-candidates/planner-prompt/plan_prompt.txt`
+replaces that line: 2-4 terms, the condition, the test or treatment, the population only when the question turns
+on it, no outcome or measure words, "adverse effects" in the harms query; the kinds and drugs are unchanged.
+
+Reference found depends only on the planner and the search, so the first check stops each run after the search
+(`SEARCH_ONLY=1`, ~30 s a run instead of ~240): both arms on the same day, dev, 3 seeds, one after the other on
+GPU 3: A `research-dev-plan-a` with the current prompt, B `research-dev-plan-b` with the candidate
+(`PLAN_PROMPT=`). Expected:
+- A: reference found 0.30-0.36 and 57-63 runs without the reference kept (as `research-dev-retry`; Europe PMC's
+  state moves it by a few runs).
+- B: found +0.06 to +0.14 over A (the rule gave +0.078 with the old line still in the prompt); runs without the
+  reference 42-52; questions with the reference in no seed from A's count down by 2-5; at most 1 question found in
+  A's 3 seeds and in none of B's.
+- the bar (the same as for a rule): the targeted failure at least halves, no question lost. B is unlikely to halve
+  it (expected a fifth to a third), so it is most likely out at this check, and the full row (fact right, ~4 h of
+  doctor time and ~5 h of judge) is run only if it passes. If it is out, what's left on the planner side is that
+  39/81 dev paper runs have the reference in no query's top 100: a search problem as much as a wording one.
