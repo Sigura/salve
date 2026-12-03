@@ -30,7 +30,7 @@ finished since the PR was last updated, what runs, what is on them.
 ## While runs are going
 - Every 30 minutes (CronCreate, minutes 7 and 37) run `scripts/research_status.sh`, add `serve_list` only when a
   service looks stuck or finished, and send one short Telegram reply to chat 414577394: progress and ETA per job,
-  judge health, "On you: <exact command>" or "Nothing on you". Stop the cron when nothing runs.
+  intermediate results so far (counts and scores already available, against the expectation), judge health, "On you: <exact command>" or "Nothing on you". Stop the cron when nothing runs.
 - Watch for ends with one background `until grep -qE '== done|== failed' <log>; do sleep 30; done` per job, not a
   Monitor on `tail -F` (it expires every 30 minutes and missed an end once).
 - Long reads (traces, logs, judge outputs, many files) go to the `researcher` agent with a question that wants

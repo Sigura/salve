@@ -1004,3 +1004,22 @@ Expected, B against A:
 
 Admitted into `salve/rules/writer.md` by the bar in `salve/AGENTS.md`: the targeted failure at least halves (≤ 14)
 and no dev question gets worse on fact right (seed sum). Then held out runs once for this rules-file version.
+
+## Research loop: writer numbers rule, dev replay result (`research-dev-numbers` vs `research-dev-write`, fact right scored 2026-12-03 09:20)
+
+| | A no rule (`research-dev-write`) | B rule (`research-dev-numbers`) | expected B |
+|---|---|---|---|
+| number failures at gate turn 0 | 28 | 24 | 5-12 |
+| runs with one / questions | 13 / 5 | 13 / 5 | 3-7 runs |
+| gate turns | 1.20 | 1.16 | 1.05-1.12 |
+| runs stripped | 2 | 1 | 0-2 |
+| fact right | 0.533 | 0.522 | A ±0.02 |
+
+Fact right B − A −0.011 (interval −0.089 to +0.067; better on 2 questions, rs-rk-06 0 → 2 and rs-rk-07 0 → 1 of 3
+seeds; worse on 2, rs-dx-09 3 → 1 and rs-rk-08 3 → 1). Replay 9 s per run (writer and gate only).
+
+The writer keeps deriving the same numbers with the rule in its prompt: "85%" from HR 1.85 and "46%" (rs-rk-08),
+"64%" from RR 1.64 (rs-dx-05), "25%" missed from a sensitivity of 75% (rs-dx-03); only 4 of the 28 go. Fact right is
+within the expectation. **Out** on both counts of the bar: the failure falls by a seventh, not by half, and 2 dev
+questions get worse. `salve/rules/writer.md` stays empty; the candidate stays in `salve/rules-candidates/writer-numbers`
+as a record. The gate's rewrite turns remain what handles these numbers.
