@@ -327,3 +327,33 @@ def test_search_only_run_with_a_plan_prompt_file_stops_after_the_search(monkeypa
     assert systems and all(s == "CANDIDATE PLANNER PROMPT" for s in systems)
     traces = [json.loads(p.read_text()) for p in sorted((tmp_path / "s").glob("seed*/*.json"))]
     assert len(traces) == 4 and all(t["error"] is None and "hits" in t["events"][-1] for t in traces)
+
+
+def test_support_check_scores_each_judge_against_the_labels(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(research_eval, "RESULTS", tmp_path)
+    trace = {"id": "rs-dx-01", "seed": 0, "events": [
+        {"hits": [{"id": "a", "title": "T", "year": "2020", "types": ""}]},
+        {"note": {"source": "a", "text": "Sensitivity was 90% in adults."}},
+        {"answer": {"text": "Sensitivity 90% [1]. In children too [1].\n\nSources:\n[1] x", "sources": [{"id": "a"}]}}]}
+    (tmp_path / "L" / "seed0").mkdir(parents=True)
+    (tmp_path / "L" / "seed0" / "rs-dx-01.json").write_text(json.dumps(trace))
+    labels = [{"id": "rs-dx-01", "seed": 0, "sentence": "Sensitivity 90% [1].", "label": "supported", "borderline": False},
+              {"id": "rs-dx-01", "seed": 0, "sentence": "In children too [1].", "label": "unsupported", "borderline": False}]
+    (tmp_path / "L" / "support_labels.jsonl").write_text("".join(json.dumps(r) + "\n" for r in labels))
+    sent = []
+    class Chat:
+        def __init__(self, *a):
+            pass
+        def complete(self, messages, **kw):
+            sent.append((messages[0]["content"], kw))
+            quote = "sensitivity was 90%  in adults" if "Sensitivity 90%" in messages[1]["content"] else "in children"
+            return {"content": json.dumps({"claims": [{"claim": "c", "quote": quote}], "verdict": "no", "why": "w"})}
+    monkeypatch.setattr(research_eval, "Chat", Chat)
+    args = Namespace(label="L", judge_url="u", judge_key_file=None, judge_model=None, workers=1, variants="quote,think")
+    assert research_eval.support_check(args) == 0
+    out = capsys.readouterr().out
+    assert "| quote | 2/2 | 0 | 2 | 1 (50%) | 1 (50%) | 1/1 | 1 |" in out
+    assert "Then decide" in sent[0][0] and sent[2][1]["chat_template_kwargs"] == {"thinking": True}
+    assert len((tmp_path / "L" / "support_check-quote.jsonl").read_text().splitlines()) == 2
+    research_eval.support_check(args)
+    assert len(sent) == 4

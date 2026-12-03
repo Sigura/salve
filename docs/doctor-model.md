@@ -1225,3 +1225,52 @@ Expected, B against A:
 - fact right −0.02 to +0.02; gate turns and stripped runs within ±0.05 / ±1.
 - bar (as for every rule): overclaims at least halve and no dev question worse on fact right (seed sum). Most likely
   out; then the writer side stops getting rules and the work goes to retrieval.
+
+## Research loop: a better support judge, checked on the hand labels (expected, written 2026-12-03 before the check)
+
+The current support judge (`base`: one-line verdict, thinking off, temperature 0) is wrong on 31 of the 75 sentences
+it marks unsupported on `research-dev-retry-sj` (41%), so it cannot score the overclaim rule. Two candidates, both on
+the same deepseek-v4.1-flash, in `SUPPORT_JUDGES` (`eval/research_eval.py`):
+- `quote`: the sentence split into claims, for each the shortest verbatim passage of the source that states it or
+  "", then the verdict (`yes` only when every claim has a quote); the quotes are checked against the text
+  deterministically (reported, they do not change the verdict). Thinking off, temperature 0.
+- `think`: the current prompt with thinking on (`chat_template_kwargs.thinking`, temperature 1.0 as in llm_coder's
+  thinking check, up to 16000 tokens).
+
+Check: `support-check --label research-dev-retry-sj` (`scripts/research_support_check.sh`), all three judges on the
+85 labelled sentences of `support_labels.jsonl` (45 unsupported: 31 overclaim, 10 other, 4 own knowledge; 40
+supported: 31 the judge called unsupported, 9 sampled flips; 11 borderline). The sentence and its cited texts come
+from the stored trace, as in `score`. `base` runs again because the judge is not stable across calls.
+
+Expected:
+- `base`: "no" on 70-80; wrong among them 35-45%; finds 42-45 of the 45 unsupported.
+- `quote`: wrong among its "no" 15-30%; finds 36-42 of 45; quotes not in the text ≤ 10% of its quotes; ~20-40 s
+  a sentence.
+- `think`: wrong 10-25%; finds 37-43 of 45; 1-3 min a sentence, so ~2-4 h for the 85 with the overclaim fact scoring
+  sharing the judge.
+- the bar: wrong among "no" ≤ 10% (≤ 15% without the borderline ones) and at least 38 of the 45 found. Most likely
+  neither meets it; if one comes within 5 points, the next candidate is the two together (`quote` with thinking).
+  The judge that passes scores the two overclaim arms (`research-dev-write`, `research-dev-overclaim`); its "no"s
+  outside these 85 are unchecked by this test, so 20 of its new "no"s on that scoring are checked by hand.
+- Limits: the labels are an agent's reading (11 borderline), and the 85 are sentences some judge already called
+  unsupported, so this measures how often a "no" is wrong, not how many unsupported sentences a judge misses
+  elsewhere.
+
+## Research loop: kind-aware planner prompt, dev search-only check (expected, written 2026-12-03 before the run)
+
+The planner-prompt candidate B (2-4 terms, no outcome or measure words) moved reference found by kind: diagnosis
+15 → 9, risk 2 → 9, treatment 12 → 15 of 30 (A → B). The three diagnosis questions it lost have a
+diagnostic-accuracy review as reference and B's queries lost "diagnostic accuracy" / "meta-analysis". Candidate C
+`salve/rules-candidates/planner-prompt-kind/plan_prompt.txt` is B plus one sentence: only when the question asks how
+well a test or exam finds a condition, the main query adds "diagnostic accuracy" and the review query
+"systematic review meta-analysis" ("accuracy" leaves B's banned list).
+
+Run: `research-dev-plan-c`, dev, 3 seeds, `SEARCH_ONLY=1`, GPU 3, after the overclaim replay; against A
+`research-dev-plan-a` (run 2026-12-03, Europe PMC's state may have moved a few runs since). Expected:
+- found per kind: diagnosis 12-15, risk 7-9, treatment 13-15; overall 0.36-0.43 (A 0.322): +0.04 to +0.11.
+- runs without the reference 51-57 (A 61); questions lost (A 3/3, C 0/3) ≤ 1; questions with the reference in no
+  seed 16-19 (A 20).
+- the bar (as for a rule: the failure at least halves, no question lost) is not met even at the top of the range;
+  the check tells whether the two effects add. If C reaches ≥ +0.08 with no question lost, its full dev row (fact
+  right) is worth the doctor's ~4 h; otherwise the planner work stops at wording and the search itself (top-100
+  misses on 39/81 paper runs) is next.
