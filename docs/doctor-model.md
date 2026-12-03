@@ -1200,8 +1200,9 @@ misreadings, which it now makes on longer inputs as well. The change stays (it f
 improves), but quality numbers remain a noisy measure; its absolute level is ~0.85 by the agent's reading (75 − 31
 real failures of 337, per sentence), not 0.75. A writer rule aimed at the 31 real overclaims (~9% of cited sentences)
 cannot be told from this judge's noise on 90 answers. Before the overclaim rule is scored: a better support judge
-(thinking on, or a sentence-and-quote prompt), checked against these hand-checked labels (75 unsupported, 10 + 10
-flips) first. Rows are not rescored with this judge.
+(thinking on, or a sentence-and-quote prompt), checked against these hand-checked labels first: `eval/results/research/research-dev-retry-sj/support_labels.jsonl`
+(85 sentences: the 75 unsupported, which include the 10 reverse flips, and 10 sampled other flips; `label`,
+`group`, `borderline`, `checked`; local, results are not in git). Rows are not rescored with this judge.
 
 ## Research loop: writer overclaim rule, dev replay (expected, written 2026-12-03 before the replay)
 
