@@ -12,7 +12,8 @@ The state lives in files, not in a handoff prompt. Read, in this order, and noth
    result so far. The last sections say what is pending.
 4. PR #9 (`mcp__devbox-gh__pr_status 9`): its `## Changes` list is the to-do list; unchecked items are open.
 
-Then run `scripts/research_status.sh` and `mcp__devbox-jobs__serve_list`. Report to the user in a few lines: what
+Read 1-3 and run `scripts/research_status.sh` in one Bash call, in parallel with 4 and `mcp__devbox-jobs__serve_list`;
+separate the files with `echo "--- name"` (a bare `====` is a zsh parse error). Start from the PR's `## Next`. Report to the user in a few lines: what
 finished since the PR was last updated, what runs, what is on them.
 
 ## Working rules
