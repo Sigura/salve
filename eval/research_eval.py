@@ -668,8 +668,10 @@ def retrieval(args) -> int:
                 "citation-sorted twins first, 8 kept": (labels + merge(
                     [r for q, r in zip(qs, results("loop")) if q.get("sort")] +
                     [r for q, r in zip(qs, results("loop")) if not q.get("sort")]))[:MAX_SOURCES],
-                "12 kept": (labels + merge(results("loop"), limit=12))[:12]}
-        anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, POOL, FETCH)}
+                "12 kept": (labels + merge(results("loop"), limit=12))[:12],
+                "25 per query, 8 kept": (labels + merge(results("loop", POOL)))[:MAX_SOURCES],
+                "25 per query, 12 kept": (labels + merge(results("loop", POOL), limit=12))[:12]}
+        anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, 10, POOL, 50, FETCH)}
         for name, hits in {**anywhere, **kept}.items():
             per_q = found.setdefault(name, {})
             per_q[t["id"]] = per_q.get(t["id"], 0) + any(h.get("pmid") == pmid for h in hits)

@@ -1366,3 +1366,22 @@ Expected:
 - Limits: the reference set was picked from known papers, which favours well-cited ones that a hop reaches more
   easily than a real question's best source would be; the replay uses the stored queries, so it measures the hop,
   not a planner that knows about it.
+
+## Research loop: search side, more hits per query, dev replay (expected, written 2026-12-03 before the replay)
+
+The owner asked for "more hits per query" to be measured rather than bounded from the 2026-12-01 replay (on
+`research-dev`, before the Europe PMC retry). Replay: `research_eval.py retrieval --label research-dev-retry` (the
+loop as it is, 90 dev runs; paper runs only), each stored query fetched once with 100 hits in its own sort, smaller
+pages are its top k. Added to the earlier variants: the pool at top 10 and 50, and the cut with 25 hits per query,
+8 or 12 kept.
+
+Expected (81 paper runs on 27 questions, if the retry run's queries match `research-dev`'s in kind):
+- pool, reference in the top k of any query: top 5 34-38, top 10 35-39, top 25 35-40, top 50 37-42, top 100 40-45;
+  the runs with it in no query's top 100 36-41 (was 39).
+- cut: 25 per query with 8 kept the same as the loop ±1 run (the round robin fills 8 slots from ranks 0-1 of the
+  ~10 queries, so ranks 5-24 are never reached); 25 per query with 12 kept the same as 5 per query with 12 kept
+  ±1 (28-33 runs; ranks 0-1 fill 12 slots too).
+- So more hits per query alone gains nothing at any cut the reader can afford; the extra 4-6 runs in the top 100
+  are at ranks 25-99. If the top-50/100 pool gains ≥ 3 questions over the top 5, the next step is a cut that reaches
+  them (a rerank of the deep pages only), with its own expectation; otherwise more hits is out and the citation hop
+  (previous section) is the search-side candidate.
