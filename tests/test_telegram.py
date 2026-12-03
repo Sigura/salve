@@ -75,7 +75,7 @@ def test_answer_streams_into_the_topic_and_clear_starts_a_new_chat(tmp_path):
     edits = [p for meth, p in tg.calls if meth == "editMessageText"]
     assert [e["text"] for e in edits][-1] == "seen ['rash']"
     assert "seen ['cough', 'fever']" in tg.texts() and "seen ['other topic']" in tg.texts()
-    assert "New chat in project Topic 5. Ask a new question." in tg.texts()
+    assert any(t.startswith("New chat in project Topic 5. Ask a new question.\n\n") for t in tg.texts())
     sends = [p for meth, p in tg.calls if meth == "sendMessage"]
     assert all(p["chat_id"] == -100 for p in sends) and {p["message_thread_id"] for p in sends} == {5, 6}
     assert edits[-1]["message_id"] == tg.next_id and tg.messages[tg.next_id] == "seen ['rash']"
@@ -240,3 +240,15 @@ def test_answer_is_sent_as_html_and_as_text_when_telegram_rejects_it(tmp_path):
     with FakeLLM(lambda ms, b: "Take **500 mg**.") as m:
         bot(m, tg, tmp_path / "2").handle(message("dose?"))
     assert tg.messages[tg.next_id] == "Take **500 mg**." and ("rejected", {}) in tg.calls
+
+
+def test_start_and_clear_show_the_usage_examples(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/start", topic=5))
+        b.handle(message("/clear", topic=5))
+    start, clear = [p["text"] for meth, p in tg.calls if meth == "sendMessage" and "Examples:" in p["text"]]
+    assert "/consilium 72-year-old with atrial fibrillation" in start and "/project Mom - cardiology" in start
+    assert clear.startswith("New chat in project Topic 5. Ask a new question.\n\nExamples:\n\n1. A case")
+    assert "then: Potassium came back 5.6 mmol/L." in clear and len(start) < 4096

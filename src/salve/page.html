@@ -81,6 +81,11 @@
   .danger { color: var(--warn); font-size: 12px; }
   .chip { font-size: 12px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
   .chip:hover { background: var(--hover); color: var(--fg); }
+  .examples { display: none; max-width: 780px; margin: 14px auto 0; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .empty-mode .examples { display: grid; max-height: calc(58vh - 150px); overflow-y: auto; }
+  .example { text-align: left; font-size: 13px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }
+  .example b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 3px; }
+  .example:hover { background: var(--hover); }
 
   .composer-wrap { padding: 0 20px 14px; }
   .empty-mode .composer-wrap { position: absolute; left: 0; right: 0; top: 42vh; }
@@ -154,6 +159,7 @@
       </div>
     </form>
     <div class="note" id="note"></div>
+    <div class="examples" id="examples"></div>
   </div>
 </div>
 
@@ -171,6 +177,7 @@
                   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   let projects = [], chats = [], project = store.get('salve.project') || 'general', chat = null;
   let panel = false, temp = false, tempConv = null, busy = false, searchHits = null;
+  const EXAMPLES = /*EXAMPLES*/[];
 
   async function api(method, path, body) {
     const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -462,6 +469,13 @@
   function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 220) + 'px'; }
   ta.oninput = grow;
   $('panel').onclick = () => { panel = !panel; $('panel').classList.toggle('on', panel); };
+  for (const e of EXAMPLES) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'example';
+    const how = [e.panel ? 'With ⚖ Consilium.' : '', e.project ? `In a project such as "${e.project}" with her documents (📎).` : '', e.then ? 'Then: ' + e.then : ''].filter(Boolean).join(' ');
+    b.innerHTML = '<b>' + esc(e.title) + '</b>' + esc(e.text) + (how ? '<div class="hint" style="padding:4px 0 0">' + esc(how) + '</div>' : '');
+    b.onclick = () => { ta.value = e.text; panel = !!e.panel; $('panel').classList.toggle('on', panel); ta.focus(); ta.dispatchEvent(new Event('input')); };
+    $('examples').appendChild(b);
+  }
   $('temp').onclick = () => {
     if (chat && chat.messages && chat.messages.length && !temp) newChat();
     temp = !temp; $('temp').classList.toggle('on', temp); if (temp) { chat = null; tempConv = null; setTitle(''); }
