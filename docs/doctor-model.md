@@ -481,7 +481,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-none-dev` | dev | 0 | 0.433 | – | 9/30 | 26 | 0.45-0.60; not found 0.40-0.55; found 0.65-0.80; ~20 s | 0.433; 0.438; 0.42; 26 s |
 | `research-dev-draft` (replay) | dev | 0.322 | 0.556 | – | 13/30 | 39 | vs write: +0.08-0.20; not found ≈ alone; found ≥ A − 0.03 | +0.022; 0.426 = alone; 0.828 = A. **Not admitted** |
 | `research-dev-numbers` (replay) | dev | 0.322 | 0.522 | – | 12/30 | 9 | vs write: gate numbers 28 → 5-12, fact right ±0.02 | 28 → 24; −0.011, 2 questions worse. **Out** |
-| `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; groups (see its section) | running |
+| `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | running |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
@@ -1088,3 +1088,38 @@ GPU 3: A `research-dev-plan-a` with the current prompt, B `research-dev-plan-b` 
   it (expected a fifth to a third), so it is most likely out at this check, and the full row (fact right, ~4 h of
   doctor time and ~5 h of judge) is run only if it passes. If it is out, what's left on the planner side is that
   39/81 dev paper runs have the reference in no query's top 100: a search problem as much as a wording one.
+
+## Research loop: unsupported cited sentences, result (`research-dev-retry` rejudged with reasons, 2026-12-03 12:50)
+
+The judge again: **98 unsupported of 257** cited sentences (expected 85-110), the same total as the first scoring;
+all 63 answers again hold one (expected ≥ 50), on 25 questions. The grouping is not a sample of judge drift.
+
+Groups (the `researcher` agent read every reason and checked ~55 of the 98 against the trace's notes; the rest from
+the reason alone, ±5):
+
+| group | sentences | share | questions | expected share |
+|---|---|---|---|---|
+| overclaim | 39 | 40% | 17 | 35-55% |
+| own knowledge cited | 11 | 11% | 5 | 15-30% |
+| number derived / not in source | 2 | 2% | 1 | 10-25% |
+| wrong `[n]` | 0 | 0% | 0 | 5-15% |
+| judge error (the note says it) | 36 | 37% | 14 | ≤ 10% |
+| other (list item left out, wrong count noun, the user's details applied) | 10 | 10% | 4 | – |
+
+- Overclaim as expected, mostly not a stronger verb but a figure moved to the wrong group: a number kept but
+  attached to another subgroup, definition, study or population (~27: "43.8% sensitivity" of the AND definition
+  given for the test, a men-only rate ratio for everyone, hypertensive disorders of pregnancy as "pre-eclampsia");
+  superlatives and verbs (~8: "highest", "superior to both", "did not increase" for "did not reduce").
+- Numbers 2, not 10-25: the gate's rewrite turns already strip derived numbers before scoring (the 28 gate turn-0
+  failures are fixed or dropped), so few reach the judge.
+- **Judge errors 37%, far above ≤ 10%.** The support judge sees each cited source's text cut at 6000 characters
+  (`judge_support`), and no metadata. 58 of the 98 unsupported sentences cite a source longer than that, against 45
+  of the 159 supported ones (59% vs 28%); ~16 of the 36 are the year, study type or population, which the writer
+  takes from the note's metadata, ~20 a fact the note's quote holds. The quality column (cited sentences supported)
+  so far undercounts by roughly a third of its failures, alike in every row, so the paired comparisons stand but
+  the absolute level does not.
+- A writer rule qualifies on the bar's first part (overclaim: 17 questions, one instruction can target it, the gate
+  checks numbers, not which group a number belongs to): "keep each figure with the population, comparator and
+  definition the note gives it". Its effect is measured by the support judge, so the judge comes first: the support
+  judge gets the source text uncut (or the reader's span) and the note's year and type, rescored on
+  `research-dev-retry` with its own expectation; then the overclaim rule's two-arm replay.
