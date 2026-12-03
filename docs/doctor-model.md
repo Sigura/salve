@@ -954,3 +954,8 @@ gain is small. **By the bar written before the replay (+0.08 with the interval e
 worse) it is not admitted**: the `/research` writer stays as it is, `run --draft` stays opt-in. The held-out gap to
 the doctor alone (−0.078 on `research-cited`) is what the draft-first writer was meant to close; whether that
 justifies a held-out row despite the dev bar is the owner's decision, not this replay's.
+
+## Research loop: search retry, dev row, quality (`research-dev-retry`, fully scored 2026-12-03 04:50)
+Quality 0.664 vs 0.587 for `research-dev` (+0.077, interval −0.009 to +0.173; better on 12 questions, worse on 11);
+expected +0.03 to +0.10: met. With fact right +0.056 and found +0.033 (above), all three are inside the expectation;
+only the seconds (+64%) are not. The retry stays in.
