@@ -1330,3 +1330,39 @@ Both are the model applying a conditional instruction to the wrong question: the
 can do. Gains of +0.04 to +0.08 come with 2-3 lost questions in each candidate. With planner wording now tried three
 times (rule, B, C), the next retrieval step is the search side (more hits per query, or a second ranking pass), not
 another prompt. `salve/rules-candidates/planner-prompt-kind/` stays as a record.
+
+## Research loop: search side, one citation hop for the references no query finds (expected, written 2026-12-03 before the replay)
+
+The search replay on `research-dev` (section "search pool and cut, dev replay") found the reference paper in no
+query's top 100 on 39/81 dev paper runs, and showed where it is found at all, it is at rank 0-3 (pages of 25 add
+nothing, 100 add 6 runs at ranks no cut keeps; the word rerank lost 6 questions). So the two search-side changes
+named in the handoff cannot reach these 39 runs: more hits per query adds at most the 6 runs of ranks 25-99, and a
+second ranking pass only reorders hits that are already fetched. Their ceiling is known without a run; neither is
+replayed.
+
+What can reach them is a source the queries do not return. Candidate: one citation hop from what the search already
+keeps. The loop's sources are mostly highly cited reviews and trials (the citation-sorted twins), and the reference
+of a dev question is usually a landmark trial, cohort or accuracy study such reviews cite. For each run, take its 8
+kept paper hits; for each, its reference list (Europe PMC `/{source}/{id}/references`, up to 100) and the papers
+citing it (`/{source}/{id}/citations`, top 25, citation count); count per candidate paper how many of the kept hits
+link to it; rank by that count, ties by citation count. Same host (`www.ebi.ac.uk`), no model, no judge.
+
+Replay: a `retrieval` variant on the stored queries of `research-dev-retry` (the loop as it is), dev paper runs only,
+the links cached next to `retrieval.jsonl`. Measured, against the loop (8 kept):
+1. ceiling: the reference anywhere in the hop's pool, on the 39 runs it is in no query's top 100, and overall;
+2. cut: the top 2 of the hop added to the 8 kept (10 sources, +25% reader calls), reference kept per run and question.
+
+Expected:
+- ceiling: the reference in the hop's pool on 12-22 of the 39 runs (mostly via reference lists; citations add 0-3);
+  overall pool 50-60/81 (now 42/81 in the top 100).
+- cut (top 2 added): reference kept on +6 to +14 runs over the loop on 3-6 dev questions, none lost (the 8 kept stay
+  as they are, so a loss can come only from a changed search between days).
+- links fetched: ~8 x 2 calls a run, 90 runs, ~1,400 calls with the cache, under an hour at the retry's pace;
+  reference lists missing for 20-40% of kept hits (Europe PMC has them only where it has the full text or Crossref
+  deposited them).
+- the bar, as for the search changes before: a gain on at least 3 dev questions and none lost; then a full dev row
+  (fact right, the doctor's ~4 h) with the hop in the loop, before any held-out row. If the ceiling is under 8 of
+  the 39, the hop is out and the planner's queries stay the limit.
+- Limits: the reference set was picked from known papers, which favours well-cited ones that a hop reaches more
+  easily than a real question's best source would be; the replay uses the stored queries, so it measures the hop,
+  not a planner that knows about it.

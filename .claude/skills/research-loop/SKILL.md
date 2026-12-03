@@ -1,6 +1,6 @@
 ---
 name: research-loop
-description: Continue salve's research-loop work (PR #10; #9 is merged) in a fresh session - load the state from the repo, check the runs, send the 30-minute Telegram reports, write up finished rows against their expectations. Use when the user says /research-loop, "continue the research loop", or pastes an old research handoff.
+description: Continue salve's research-loop work (PR #12; #9 and #10 are merged) in a fresh session - load the state from the repo, check the runs, send the 30-minute Telegram reports, write up finished rows against their expectations. Use when the user says /research-loop, "continue the research loop", or pastes an old research handoff.
 ---
 
 # salve research loop
@@ -12,7 +12,7 @@ The state lives in files, not in a handoff prompt. Read, in this order, and noth
    scores against expectations` (every row against its expectation), and the last 3 sections (the pending
    expectations and latest results). Any other section only when a decision or an unchecked PR item needs it, by
    its heading.
-4. The open research PR (#10; #9 is merged), `mcp__devbox-gh__pr_status 10`: its `## Next` and unchecked
+4. The open research PR (#12; #9 and #10 are merged), `mcp__devbox-gh__pr_status 12`: its `## Next` and unchecked
    `## Changes` items are the to-do list.
 
 Read 1-3 and run `scripts/research_status.sh` in one Bash call, in parallel with 4 and `mcp__devbox-jobs__serve_list`:
@@ -29,7 +29,7 @@ its own section is written. Start from the PR's `## Next`. Report to the user in
 finished since the PR was last updated, what runs, what is on them.
 
 ## Working rules
-- Branch `claude/research-ranking`, one open PR (#10); commit there, push with `mcp__devbox-gh__push`. After each finished
+- Branch `claude/research-ranking`, one open PR (#12); commit there, push with `mcp__devbox-gh__push`. After each finished
   piece: write it in `docs/doctor-model.md` against its expectation, commit, push, then re-fetch the PR body and
   update its checklist with `mcp__devbox-gh__update_pr`.
 - Write the expectation in `docs/doctor-model.md` and commit it before any run or replay it is for.
@@ -50,6 +50,6 @@ finished since the PR was last updated, what runs, what is on them.
   numbers back; keep raw dumps out of this session. Write-ups and commits stay here.
 
 ## Measuring whether this setup helps
-At each handoff (end of a session), add one line to the PR #10 body under `## Workflow check`:
+At each handoff (end of a session), add one line to the PR #12 body under `## Workflow check`:
 `<date> | session start: tool calls until the first useful action | 30-min report: tool calls, approx. KB of tool
 output | missed events | handoff lost: yes/no`. The baseline is the session of 2026-12-01/02 (see that section).
