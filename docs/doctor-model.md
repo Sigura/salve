@@ -964,3 +964,20 @@ only the seconds (+64%) are not. The retry stays in.
 Quality 0.685 vs 0.664 for `research-dev-retry` (+0.021, interval −0.081 to +0.131; better on 15 questions, worse on
 14). No change to the decision: the rule stays out (fact right −0.011, 4 questions worse, the targeted failure down
 by a ninth).
+
+## Research loop: failures on `research-dev-retry` (dev, fully scored, 2026-12-03 08:05)
+`failures --label research-dev-retry` (reader notes not judged):
+
+| role | failures | distinct questions | rule bar (3 questions) |
+|---|---|---|---|
+| planner (reference in no kept source) | 61 | 21 | the rule tried is out; the prompt itself is next |
+| writer: reference read, fact omitted | 5 | 2 (rs-tx-03 x3, rs-dx-10 x2) | under |
+| writer: unsupported cited sentence | 63 | 25 | over; the judge's reasons need grouping before a rule |
+| gate turn 0 (a number not in the cited text) | 28 | 5 (rs-dx-03, rs-dx-05, rs-rk-02, rs-rk-07, rs-rk-08) | over |
+| gate stripped | 3 | 1 | under |
+
+On found references the loop loses the fact on 2 questions only (both from the writer leaving out one of several
+numbers: a dose range, a sensitivity), so a reader/writer rule for found references does not qualify. Two writer
+failures qualify: numbers not in the cited text (5 questions, the writer-numbers rule already in the plan) and
+unsupported cited sentences (25 questions, reasons to be grouped first). Each needs its expectation written before a
+two-arm replay on these traces.
