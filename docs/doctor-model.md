@@ -467,6 +467,28 @@ reviewer whose balanced accuracy is higher on dev goes into the end-to-end rows.
 same loop without it): quality +0.02 to +0.06, fact right within ±0.03, seconds +20 to +40% (one review call, a flag
 judgement and a rewrite in a minority of answers). If the replay's balanced accuracy is under 0.55, no row is run.
 
+## Research loop: scores against expectations (kept up to date; each row's details in its own sections below)
+
+| row | split | found | fact right | quality | solved all seeds | s | expected | verdict |
+|---|---|---|---|---|---|---|---|---|
+| `research-base` | held out | 0.117 | 0.261 | 0.434 | 12/60 | 120 | found ~0.1 (revised) | found as revised; fact right, quality below the first expectation |
+| `research-cited` | held out | 0.267 | 0.439 | 0.604 | 24/60 | 127 | vs base: found +0.15-0.25, fact right +0.05-0.15, quality ±0.05, s +0-15% | found +0.15; fact right **+0.178**; quality **+0.170**; s +6%. Stays in |
+| `research-none` | held out | 0 | 0.517 | – | 22/60 | 19 | fact right 0.15-0.25 | far above; loop −0.078 against it: stop criterion not met |
+| `research-keep12` | held out | 0.300 | not scored | – | – | 211 | vs cited: found +0.04-0.10, s +30-50% | +0.033 (interval 0.000 to +0.083); s +67%. **Not admitted**, default 8 |
+| `research-dev` | dev | 0.289 | 0.467 | 0.587 | 9/30 | 146 | found ~0.33, fact right 0.25-0.4 | found a bit low, fact right above |
+| `research-dev-retry` | dev | 0.322 | 0.522 | 0.664 | 14/30 | 240 | vs dev: failed-query runs ≤ 5/90, found, fact right +0.03-0.08, quality +0.03-0.10; s +0-15% | 3/90; +0.033; +0.056; +0.077; s **+64%**. Stays in |
+| `research-dev-planner` | dev | 0.400 | 0.511 | 0.685 | 13/30 | 139 | vs retry: found +0.05-0.12, failure 61 → 35-45, fact right +0.03-0.08 | +0.078; 61 → 54; −0.011, 4 questions worse; quality +0.021. **Out** |
+| `research-none-dev` | dev | 0 | 0.433 | – | 9/30 | 26 | 0.45-0.60; not found 0.40-0.55; found 0.65-0.80; ~20 s | 0.433; 0.438; 0.42; 26 s |
+| `research-dev-draft` (replay) | dev | 0.322 | 0.556 | – | 13/30 | 39 | vs write: +0.08-0.20; not found ≈ alone; found ≥ A − 0.03 | +0.022; 0.426 = alone; 0.828 = A. **Not admitted** |
+| `research-dev-numbers` (replay) | dev | 0.322 | 0.522 | – | 12/30 | 9 | vs write: gate numbers 28 → 5-12, fact right ±0.02 | 28 → 24; −0.011, 2 questions worse. **Out** |
+| `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; groups (see its section) | running |
+| `research-dev-plan-a` / `-plan-b` (search only) | dev | | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | running |
+
+The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
+loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
+overall the doctor alone is ahead on held out. Prompt rules have not moved the doctor so far (planner and writer
+numbers both out).
+
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
 Traces 2026-11-30/12-01 on GPU 3 (main's loop: default Europe PMC ranking, no gate, no reviewer); judge
