@@ -17,6 +17,8 @@ order: `docs/research-plan.md`. Every measurement and decision: `docs/doctor-mod
 - Replays on stored traces: `replay --role reader|writer --source L --label N [--rules DIR]`, both arms (with and
   without the rule), then `score` and `report --label <with> --base <without>`; the planner's is a `run --rules DIR`. `gate --label L` (gate vs judge, reference answers must flag 0);
   `review --label L --reviewer-url U` (balanced accuracy of the reviewer's flags).
+- Search replays (dev, no answers): `retrieval --label L`, then `hop-pick` (`HOP_PICK=1`); `HOP=1` runs the loop with
+  the citation hop. Support judge on hand labels: `scripts/research_support_check.sh` (`VARIANTS=...`).
 
 ## Rules files (`salve/rules/{planner,reader,writer,reviewer}.md`, appended to the role's prompt)
 - In: `failures --label <dev label>` shows the failure on at least 3 distinct dev questions (not runs) for that role

@@ -3,18 +3,30 @@
 Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
 as its own commit with its numbers in `docs/doctor-model.md`.
 
-Status (2026-12-03): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling are in #9.
-Results, each against its written expectation in `docs/doctor-model.md`:
+Status (2026-12-03, 21:50): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
+and #10 (merged); the citation hop and the support-judge check in #12 (open). Results, each against its written
+expectation in `docs/doctor-model.md` (overall table: its section "scores against expectations"):
 - Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
   retry (dev: failed-query runs 30 -> 3 of 90, fact right +0.056, quality +0.077).
 - Off, recorded: the gate (catches 0.04 of unsupported sentences; opt-in), 12 kept sources (held out found +0.033,
-  interval touching 0; `KEEP=N` switch), the planner-concepts rule (out on dev), the draft-first writer (dev +0.022
-  against the current writer; `--draft` opt-in), the reviewer (not measured: quality only).
+  interval touching 0; `KEEP=N` switch), the draft-first writer (dev +0.022; `--draft` opt-in), the reviewer (not
+  measured: quality only).
+- Out on dev: writer rules for numbers not in the cited text (fact right -0.011) and for overclaims (+-0.000), each
+  with 2 questions worse; three planner wordings (the concepts rule, prompt B, kind-aware prompt C: found +0.04 to +0.08, each
+  losing 2-3 questions); more hits per query (pages of 10-100 add 2 questions, ranks 5-24 never hold the reference);
+  the word rerank (6 questions lost); the citation hop ranked by link count (+1 question).
+- Passes on dev (search replay): the **citation hop picked by the doctor**: the reference lists of the 8 kept papers
+  hold the reference on 27 of the 39 dev paper runs no query's top 100 reaches; the doctor reads the titles and picks
+  2: reference kept 21 -> 45 of 81 runs, 7 -> 15 of 27 questions, none lost. In the loop as `HOP=1` (opt-in); its
+  full dev row (fact right) runs, then a held-out row if it passes.
+- The support judge (quality): on 85 hand-labelled sentences none of three judges is good enough (wrong among its
+  "no": base 42%, quote 23%, think 26%; bar 10%); a fourth (quote with thinking) runs. Quality numbers carry that
+  caveat; fact right does not use this judge.
 - Stop criterion not met: on held out the doctor alone (0.517) beats the loop (0.439), so `/research` stays opt-in.
-  Where the search keeps the reference the loop is far ahead (dev 0.83 vs 0.45); 39/81 dev paper runs never have it
-  in any query's top 100, so retrieval (the planner) is the main limit.
-- Next: writer rules for numbers not in the cited text (5 dev questions) and unsupported cited sentences (25), then
-  the planner prompt.
+  On dev the loop's fact right is 0.83 on runs where the search keeps the reference and 0.38 where it does not (the
+  doctor alone: 0.43), so retrieval is the main limit.
+- Next: the hop's dev row, then its held-out row against `research-cited`; the fourth judge, then new labels if it
+  fails.
 
 ## Hosts
 
@@ -33,7 +45,12 @@ Only the search terms leave the machine, never the question or the conversation.
 
 1. **Planner** (doctor): the question to 3-6 term queries as JSON: generic names, one query for harms, one for a
    guideline or review, one restricted to the last 5 years.
-2. **Search**: Europe PMC per query, top hits merged by PMID/DOI, with year, type, preprint and retraction flags.
+2. **Search**: Europe PMC per query (each non-recent query also as a citation-sorted twin on title and abstract), top
+   hits merged round robin by PMID/DOI, with year, type, preprint and retraction flags; Europe PMC calls retried on
+   5xx and dropped connections.
+   **Citation hop** (opt-in, `Research(hop=True)`, `HOP=1` in the eval): the reference lists (up to 100) and the 25 most
+   cited citing papers of the 8 kept papers, ranked by how many kept papers link to each; the doctor reads the titles
+   in rounds of 120 and picks 2, which are fetched and go to the reader after the 8.
 3. **Reader** (doctor): per kept source (at most 8), on the open-access text when there is one, else the abstract:
    a note `{fact, quotes[], study_type, n, population, year}`; quotes must be verbatim.
 4. **Writer** (doctor): the answer from the notes only, each claim with `[n]`; the sources listed.
@@ -63,6 +80,13 @@ on the chat page. Real conversations never go to disk; eval runs store their who
   seconds. 3 seeds; mean with per-seed values, solved in all seeds, paired bootstrap interval per question.
 - Traces in `eval/results/research/<label>/seed<k>/<id>.json`; replays per role (planner, reader, writer, reviewer)
   run on them.
+- Search replays without the doctor's answers (dev paper runs, stored planner queries): `retrieval` (pool depth,
+  cuts, the citation hop by link count; caches `retrieval.jsonl`, `links.jsonl`, writes `hop.jsonl`) and `hop-pick`
+  (the doctor's picks from the hop, `HOP_PICK=1`). `SEARCH_ONLY=1` stops a run after the search.
+- The support judge is checked on hand labels: `support-check` (`scripts/research_support_check.sh`, `VARIANTS` of
+  `SUPPORT_JUDGES`) against `support_labels.jsonl`; bar <= 10% wrong among its "no" and >= 38 of 45 found.
+- `scripts/research_status.sh`: one status of all labels and services (traces, scored, fact right, found per kind,
+  each judge's support-check row, the judge service's health), for the 30-minute reports.
 
 ## Order
 
