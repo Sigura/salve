@@ -59,8 +59,8 @@ from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
 from salve.consilium import Member  # noqa: E402
-from salve.research import (GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research, check, merge, query_string,  # noqa: E402
-                            search, sentences)
+from salve.research import (EPMC, GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research, check, get, merge,  # noqa: E402
+                            query_string, search, sentences)
 
 RESULTS = HERE / "results" / "research"
 ITEM_TRIES = 3  # a run question is tried again after a dropped connection, once the doctor answers again
@@ -590,6 +590,7 @@ REVIEW_WORDS_RE = re.compile(r"\b(?:systematic|reviews?|meta-?analys[ie]s|guidel
 WORD_RE = re.compile(r"[a-z][a-z0-9-]{2,}")
 STOP = set("the and for with that this from are was were has have what which when does should can not".split())
 POOL, FETCH = 25, 100
+HOP_REFS, HOP_CITES, HOP_ADD = 100, 25, 2
 
 
 def words_of(text: str) -> set[str]:
@@ -607,6 +608,35 @@ def rerank(question: str, terms: list[str], labels: list[dict], results: list[li
     score = [sum(idf[w] * (2 if w in t else 1) for w in want if w in t or w in a) for t, a in docs]
     ranked = [h for _, h in sorted(zip(score, pool), key=lambda x: -x[0])]
     return (labels + ranked)[:MAX_SOURCES]
+
+
+def links(web: httpx.Client, pmid: str) -> dict:
+    """A paper's reference list (up to HOP_REFS) and its HOP_CITES most cited citing papers (of the first 100), PMIDs only."""
+    def page(kind: str, size: int) -> list[dict]:
+        r = get(web, f"{EPMC}/MED/{pmid}/{kind}", {"format": "json", "pageSize": size})
+        r.raise_for_status()
+        return (r.json().get(f"{kind[:-1]}List") or {}).get(kind[:-1]) or []
+    refs = [x["id"] for x in page("references", HOP_REFS) if x.get("source") == "MED" and x.get("id")]
+    cites = sorted(([x["id"], int(x.get("citedByCount") or 0)] for x in page("citations", 100)
+                    if x.get("source") == "MED" and x.get("id")), key=lambda c: -c[1])[:HOP_CITES]
+    return {"pmid": pmid, "refs": refs, "cites": cites}
+
+
+def hop(kept: list[dict], links_of: dict[str, dict]) -> list[str]:
+    """PMIDs linked to the kept papers (in their reference lists or citing them), not kept already, ranked by how
+    many kept papers link to them, then by citation count."""
+    have = {h["pmid"] for h in kept if h.get("pmid")}
+    count: dict[str, int] = {}
+    cited: dict[str, int] = {}
+    for h in kept:
+        ln = links_of.get(h.get("pmid"))
+        if not ln:
+            continue
+        for p in set(ln["refs"]) | {c for c, _ in ln["cites"]}:
+            if p not in have:
+                count[p] = count.get(p, 0) + 1
+        cited.update({c: n for c, n in ln["cites"]})
+    return sorted(count, key=lambda p: (-count[p], -cited.get(p, 0)))
 
 
 def retrieval(args) -> int:
@@ -653,6 +683,22 @@ def retrieval(args) -> int:
             if n % 50 == 0:
                 print(f"fetched {n}/{len(todo)}", flush=True)
 
+    def loop_kept(t: dict) -> list[dict]:
+        stored = next(e["hits"] for e in t["events"] if "hits" in e)
+        labels = [{**h, "abstract": h["title"]} for h in stored if h.get("source") == "openfda"]
+        return (labels + merge([cache[(variant(q, "loop")["query"], q.get("sort"))][:PER_QUERY]
+                                for q in plans[(t["id"], t["seed"])]]))[:MAX_SOURCES]
+    links_path = RESULTS / args.label / "links.jsonl"
+    links_of = {r["pmid"]: r for r in read_jsonl(links_path, repair=True)}
+    todo = sorted({h["pmid"] for t in traces for h in loop_kept(t) if h.get("pmid")} - set(links_of))
+    print(f"{len(todo)} kept papers to link", flush=True)
+    with links_path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
+        for n, rec in enumerate(pool.map(lambda p: links(web, p), todo), 1):
+            links_of[rec["pmid"]] = rec
+            append_jsonl(f, rec)
+            if n % 50 == 0:
+                print(f"linked {n}/{len(todo)}", flush=True)
+
     found: dict[str, dict[str, int]] = {}
     for t in traces:
         pmid, question = by_id[t["id"]]["reference"]["pmid"], by_id[t["id"]]["question"]
@@ -671,7 +717,10 @@ def retrieval(args) -> int:
                 "12 kept": (labels + merge(results("loop"), limit=12))[:12],
                 "25 per query, 8 kept": (labels + merge(results("loop", POOL)))[:MAX_SOURCES],
                 "25 per query, 12 kept": (labels + merge(results("loop", POOL), limit=12))[:12]}
+        linked = hop(kept["loop (5 per query, 8 kept)"], links_of)
+        kept[f"loop + top {HOP_ADD} of the citation hop"] = kept["loop (5 per query, 8 kept)"] + [{"pmid": p} for p in linked[:HOP_ADD]]
         anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, 10, POOL, 50, FETCH)}
+        anywhere["pool: top 100 of any query or the citation hop"] = anywhere[f"pool: top {FETCH} of any query"] + [{"pmid": p} for p in linked]
         for name, hits in {**anywhere, **kept}.items():
             per_q = found.setdefault(name, {})
             per_q[t["id"]] = per_q.get(t["id"], 0) + any(h.get("pmid") == pmid for h in hits)
