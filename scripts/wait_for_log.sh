@@ -9,7 +9,8 @@ cd "$(dirname "$0")/.."
 log=$1
 shift
 [[ -f $log ]] || { echo "no log $log" >&2; exit 1; }
-echo "== waiting for '== done' or '== failed' in $log"
+# The lines this prints must not contain the markers themselves: a watcher on this service's own log waits for them.
+echo "== waiting for the end marker (done or failed) in $log"
 until grep -qE '== done|== failed' "$log"; do sleep 60; done
-echo "== $(date -Is) $(grep -E '== done|== failed' "$log" | tail -1); starting: $*"
+echo "== $(date -Is) $log ended; starting: $*"
 exec "$@"
