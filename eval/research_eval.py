@@ -61,10 +61,9 @@ from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
 from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
-from salve import ddx  # noqa: E402
 from salve.consilium import Member  # noqa: E402
-from salve.research import (EPMC, GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research, check, get, merge,  # noqa: E402
-                            query_string, search, sentences)
+from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, PER_QUERY, RULES, Research, check, hop, links,  # noqa: E402
+                            merge, pick, query_string, search, sentences)
 
 RESULTS = HERE / "results" / "research"
 ITEM_TRIES = 3  # a run question is tried again after a dropped connection, once the doctor answers again
@@ -139,7 +138,7 @@ def run(args) -> int:
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args), keep=args.keep,
+                                    reviewer=reviewer(args), keep=args.keep, hop=args.hop,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
@@ -594,7 +593,6 @@ REVIEW_WORDS_RE = re.compile(r"\b(?:systematic|reviews?|meta-?analys[ie]s|guidel
 WORD_RE = re.compile(r"[a-z][a-z0-9-]{2,}")
 STOP = set("the and for with that this from are was were has have what which when does should can not".split())
 POOL, FETCH = 25, 100
-HOP_REFS, HOP_CITES, HOP_ADD = 100, 25, 2
 
 
 def words_of(text: str) -> set[str]:
@@ -612,68 +610,6 @@ def rerank(question: str, terms: list[str], labels: list[dict], results: list[li
     score = [sum(idf[w] * (2 if w in t else 1) for w in want if w in t or w in a) for t, a in docs]
     ranked = [h for _, h in sorted(zip(score, pool), key=lambda x: -x[0])]
     return (labels + ranked)[:MAX_SOURCES]
-
-
-def links(web: httpx.Client, pmid: str) -> dict:
-    """A paper's reference list (up to HOP_REFS) and its HOP_CITES most cited citing papers (of the first 100): PMIDs,
-    and their titles and years."""
-    def page(kind: str, size: int) -> list[dict]:
-        r = get(web, f"{EPMC}/MED/{pmid}/{kind}", {"format": "json", "pageSize": size})
-        r.raise_for_status()
-        return (r.json().get(f"{kind[:-1]}List") or {}).get(kind[:-1]) or []
-    refs = [x for x in page("references", HOP_REFS) if x.get("source") == "MED" and x.get("id")]
-    cites = sorted((x for x in page("citations", 100) if x.get("source") == "MED" and x.get("id")),
-                   key=lambda x: -int(x.get("citedByCount") or 0))[:HOP_CITES]
-    return {"pmid": pmid, "refs": [x["id"] for x in refs], "cites": [[x["id"], int(x.get("citedByCount") or 0)] for x in cites],
-            "titles": {x["id"]: [x.get("title") or "", x.get("pubYear") or ""] for x in refs + cites}}
-
-
-def hop(kept: list[dict], links_of: dict[str, dict]) -> list[str]:
-    """PMIDs linked to the kept papers (in their reference lists or citing them), not kept already, ranked by how
-    many kept papers link to them, then by citation count."""
-    have = {h["pmid"] for h in kept if h.get("pmid")}
-    count: dict[str, int] = {}
-    cited: dict[str, int] = {}
-    for h in kept:
-        ln = links_of.get(h.get("pmid"))
-        if not ln:
-            continue
-        for p in set(ln["refs"]) | {c for c, _ in ln["cites"]}:
-            if p not in have:
-                count[p] = count.get(p, 0) + 1
-        cited.update({c: n for c, n in ln["cites"]})
-    return sorted(count, key=lambda p: (-count[p], -cited.get(p, 0)))
-
-
-PICK_CHUNK = 120
-PICK_PROMPT = """You choose papers for a medical question. Below is the question, then numbered paper titles with
-their year. Pick up to {n} papers whose results most likely answer the question directly: the trial, cohort or
-accuracy study, or the review, on exactly the question's comparison and population. Reply with one JSON object:
-{{"picks": [numbers]}}, best first; [] when none fits."""
-PICK_SCHEMA = {"type": "object", "properties": {"picks": {"type": "array", "maxItems": HOP_ADD, "items": {"type": "integer"}}},
-               "required": ["picks"]}
-
-
-def pick(client: httpx.Client, url: str, question: str, cands: list[tuple[str, str, str]], seed: int) -> list[str]:
-    """The model's HOP_ADD picks (PMIDs) among candidates (pmid, title, year): chunks of PICK_CHUNK in their order,
-    up to HOP_ADD picks each, then one pick among the chunk picks when there are more than HOP_ADD."""
-    def ask(cs: list[tuple[str, str, str]]) -> list[str]:
-        titles = "\n".join(f"{i}. {t} ({y})" for i, (_, t, y) in enumerate(cs, 1))
-        d = ddx.call(client, url, [{"role": "system", "content": PICK_PROMPT.format(n=HOP_ADD)},
-                                   {"role": "user", "content": f"Question: {question}\n\nPapers:\n{titles}"}],
-                     max_tokens=200, temperature=0, seed=seed,
-                     response_format={"type": "json_schema", "json_schema": {"name": "picks", "schema": PICK_SCHEMA}})
-        raw = d["choices"][0]["message"].get("content") or ""
-        nums = json.loads(raw)["picks"]
-        bad = [n for n in nums if not 1 <= n <= len(cs)]
-        if bad:
-            raise ValueError(f"picks out of range 1-{len(cs)}: {bad}")
-        return list(dict.fromkeys(cs[n - 1][0] for n in nums))[:HOP_ADD]
-    picked = [p for i in range(0, len(cands), PICK_CHUNK) for p in ask(cands[i:i + PICK_CHUNK])]
-    if len(picked) <= HOP_ADD:
-        return picked
-    by = {c[0]: c for c in cands}
-    return ask([by[p] for p in picked])
 
 
 def hop_pick(args) -> int:
@@ -699,7 +635,7 @@ def hop_pick(args) -> int:
             t0 = time.monotonic()
             try:
                 rec = {"id": r["id"], "seed": r["seed"], "candidates": len(cands),
-                       "picks": pick(client, args.url, by_id[r["id"]]["question"], cands, r["seed"])}
+                       "picks": pick(client, args.url, by_id[r["id"]]["question"], cands, {"seed": r["seed"]})}
             except (ValueError, RuntimeError, KeyError, httpx.HTTPError) as e:
                 rec = {"id": r["id"], "seed": r["seed"], "error": f"{type(e).__name__}: {e}"[:300]}
             rec["seconds"] = round(time.monotonic() - t0, 1)
@@ -904,6 +840,8 @@ def main() -> int:
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
     ap.add_argument("--plan-prompt", type=Path, help="run: a file whose text replaces the planner's prompt (a candidate)")
+    ap.add_argument("--hop", action="store_true",
+                    help="run: the citation hop after the merge (papers the kept ones cite or are cited by, picked by the model)")
     ap.add_argument("--search-only", action="store_true",
                     help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
                          "reference found without an answer")
