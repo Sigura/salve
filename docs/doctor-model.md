@@ -1226,6 +1226,9 @@ Expected, B against A:
 - bar (as for every rule): overclaims at least halve and no dev question worse on fact right (seed sum). Most likely
   out; then the writer side stops getting rules and the work goes to retrieval.
 
+Replay done 2026-12-03 17:10 on GPU 3 (B; A is the earlier GPU 3 replay): 90/90 each, 0 errors; gate turns per answer
+1.14 → 1.12, answers still stripped 2 → 1, within the expected ±0.05 / ±1. Fact right and overclaims pending.
+
 ## Research loop: a better support judge, checked on the hand labels (expected, written 2026-12-03 before the check)
 
 The current support judge (`base`: one-line verdict, thinking off, temperature 0) is wrong on 31 of the 75 sentences
