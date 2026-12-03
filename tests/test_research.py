@@ -126,6 +126,18 @@ def test_hop_adds_the_paper_the_model_picks_from_the_kept_papers_references():
     assert [h["id"] for h in next(e["hits"] for e in evs if "hits" in e)][-1] == "901"
 
 
+def test_another_reader_model_writes_the_notes_and_the_doctor_the_rest():
+    def names(log):
+        return lambda m, b: log.append(((b.get("response_format") or {}).get("json_schema", {}).get("name"), b["model"])) or doctor(m, b)
+    doc, other = [], []
+    with FakeLLM(names(doc)) as fake, FakeLLM(names(other)) as rd:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2,
+                            reader=research.Member("ds", rd.url, model="ds")).run(QUESTION))
+    assert other and other == [("note", "ds")] * sum("note" in e for e in evs)
+    assert ("queries", "default") in doc and "note" not in [n for n, _ in doc]
+    assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
 def test_draft_first_writer_revises_the_doctors_answer():
     draft = "Metformin rarely causes lactic acidosis."
     with FakeLLM(doctor) as fake:
