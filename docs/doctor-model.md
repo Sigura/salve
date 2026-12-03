@@ -959,3 +959,8 @@ justifies a held-out row despite the dev bar is the owner's decision, not this r
 Quality 0.664 vs 0.587 for `research-dev` (+0.077, interval −0.009 to +0.173; better on 12 questions, worse on 11);
 expected +0.03 to +0.10: met. With fact right +0.056 and found +0.033 (above), all three are inside the expectation;
 only the seconds (+64%) are not. The retry stays in.
+
+## Research loop: planner rule, dev row, quality (`research-dev-planner`, fully scored 2026-12-03 08:00)
+Quality 0.685 vs 0.664 for `research-dev-retry` (+0.021, interval −0.081 to +0.131; better on 15 questions, worse on
+14). No change to the decision: the rule stays out (fact right −0.011, 4 questions worse, the targeted failure down
+by a ninth).
