@@ -102,6 +102,13 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 
 7. Queued (owner, 2026-12-03): deepseek-v4.1-flash as the reader, dev replay (`research-dev-read-ds` against
    `research-dev-write`); if it passes, deepseek as planner and reader in a full dev row.
+8. Running (owner's go, 2026-12-04): the citation hop on held out, paired with the current loop (`research-retry`,
+   `research-hop`); its only held-out look, bar set before the runs.
+9. Queued last (owner, 2026-12-04): the doctor (E) against deepseek-v4.1-flash, dev only (choosing a model is a
+   decision): (a) MedQA 300 letter-only knowledge, `eval/run_eval.py knowledge` on deepseek's server, no judge;
+   (b) each model alone without search on the 30 dev research questions, 3 seeds, fact right against the reference
+   answers (doctor alone 0.433), cross-checked by stock Qwen3.8 as a second judge since deepseek judges its own
+   answers; needs an `ANSWER_ID` switch in `scripts/research_eval.sh`. Expectations before each.
 
 Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
 Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.
