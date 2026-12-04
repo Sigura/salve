@@ -438,8 +438,9 @@ def reviewer(args) -> Member | None:
 def reader(args) -> Member | None:
     if not args.reader_url:
         return None
+    # The reader's server may be the judge's, shared with scoring: wait as long as the judge client does.
     return Member(name=args.reader_model or "reader", url=args.reader_url, model=args.reader_model,
-                  key_file=args.reader_key_file)
+                  key_file=args.reader_key_file, timeout=900)
 
 
 def replay_review(args) -> int:
