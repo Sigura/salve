@@ -30,10 +30,11 @@ class Member:
     url: str
     model: str | None = None
     key_file: str | None = None
+    timeout: float = 60
 
     def client(self) -> httpx.Client:
         key = Path(self.key_file).expanduser().read_text().strip() if self.key_file else None
-        return httpx.Client(timeout=60, headers={"Authorization": f"Bearer {key}"} if key else {})
+        return httpx.Client(timeout=self.timeout, headers={"Authorization": f"Bearer {key}"} if key else {})
 
 
 def parse_members(spec: str) -> list[Member]:
