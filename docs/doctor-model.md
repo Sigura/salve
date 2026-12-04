@@ -1703,3 +1703,27 @@ the judge server's own pace with other clients on it: ~285 s a run, ~35-40 s a n
 the judge's calls per 30 min before the run. The 60 s reader timeout failed every call once dev-hop's scoring shared
 the server. That is fixed (`Member.timeout` 900 s), and failed traces' cached scores are rescored (`score`, with a test).
 The judge caveat (deepseek judges the facts) does not matter here: the arms do not differ.
+
+## Research loop: new support labels, by the agent (expected, written 2026-12-05 02:00 before labelling)
+
+Owner's choice (2026-12-05): the agent (Claude, this session) labels. The 85 labels of
+`research-dev-retry-sj/support_labels.jsonl` were also the agent's reading (an earlier session), so this is not an
+independent second labeller: the relabel measures how stable the agent's labels are, not human agreement.
+
+1. **Relabel of the 85**, blind: sentence and cited texts from the trace only, without the old label, its note or any
+   judge verdict. Same scale: supported / unsupported, borderline flag.
+2. **40 fresh sentences** from `research-dev-hop` (dev; its base-judge verdicts in `scores.jsonl`: 493 cited
+   sentences, 88 "no"), none of the 85: 20 the base judge called unsupported and 20 it called supported, spread over
+   the three kinds, drawn with a fixed seed; labelled blind to the verdict. Into
+   `research-dev-hop/support_labels.jsonl` (same fields), so `support-check --label research-dev-hop` runs on them.
+3. Then `support-check` with `base,quote,think,quote-think` on the 40 (judge time ~3-4 h, after the held-out hop
+   scoring).
+
+Expected:
+- relabel: the same supported/unsupported label on 76-81 of the 85 (89-95%); most changes among the 11 borderline.
+  Fewer than 72 (85%) means the labels are too unstable to hold a judge to a 10% bar.
+- fresh 40: of the 20 base "no", 7-11 labelled supported (base was wrong on 42% of its "no"s); of the 20 base "yes",
+  0-3 labelled unsupported; 3-6 borderline.
+- judges on the 40 (20 "no" are too few to pass a bar alone): read together with the 85 (125 sentences). `quote-think`
+  wrong among its "no" 15-30%, as on the 85. A judge passes only at ≤ 10% wrong (≤ 15% without borderline) on the
+  125 and finds ≥ 85% of the unsupported; most likely none does, and quality stays a caveated number.
