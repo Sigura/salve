@@ -1727,3 +1727,26 @@ Expected:
 - judges on the 40 (20 "no" are too few to pass a bar alone): read together with the 85 (125 sentences). `quote-think`
   wrong among its "no" 15-30%, as on the 85. A judge passes only at ≤ 10% wrong (≤ 15% without borderline) on the
   125 and finds ≥ 85% of the unsupported; most likely none does, and quality stays a caveated number.
+
+## Research loop: new support labels, by the agent, result (2026-12-05 02:10; the judges on the 40 pending)
+
+Labelled blind by five agent passes of 25 (sentence and cited texts only, shuffled across both sets). Files (local):
+`research-dev-retry-sj/support_labels_relabel.jsonl` (the 85), `research-dev-hop/support_labels.jsonl` (the 40, with
+`base_supported` kept for the comparison only).
+
+- **Relabel of the 85: same label on 73 (86%)** (expected 76-81, 89-95%): below the range, just above the 72 floor.
+  10 of the 12 changes are borderline on one side; on the 38 both passes call clear, 36 agree. The relabel is milder:
+  10 unsupported → supported, 2 the other way (45 → 37 unsupported), and it marks 40 borderline against 13. The
+  changes are mostly "other" (6) and overclaim (2): a review called "systematic", background figures from a paper's
+  introduction, a fragment sentence.
+- **Fresh 40:** of the 20 base "no", **12 labelled supported** (expected 7-11: base wrong on 60% here); of the 20 base
+  "yes", 2 unsupported (expected 0-3). Borderline 14 (expected 3-6): the second pass flags borderline about 3x as
+  often as the first, so "strict" shares are not comparable across the two label sets.
+- The four judges' stored verdicts on the 85, read against the relabel (post hoc, not a decision): wrong among "no"
+  base 53%, quote 31%, think 37%, quote-think 36% (old labels 42 / 23 / 26 / 25%); strict 34 / 19 / 16 / 20%. The
+  ranking holds (quote least wrong); every judge is further from the bar, not closer.
+
+Reading: one labeller's supported/unsupported line moves on ~1 in 7 sentences, nearly all borderline ones. A 10%
+"wrong among no" bar is close to that label noise on the borderline sentences, but the judges' errors are 2-5x that,
+so the judge, not the labels, is the main problem. `research-sjcheck3` (queued after the hop rescore) runs the four
+judges on the 40; the judge decision is written with it, on the 125.
