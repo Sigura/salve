@@ -205,6 +205,25 @@ def test_fact_only_score_is_one_call_per_answer_and_the_full_score_reuses_it(mon
     assert sorted((r["id"], r["seed"], r["fact_right"]) for r in scores) == sorted((r["id"], r["seed"], r["fact_right"]) for r in facts)
 
 
+def test_a_trace_redone_after_an_error_is_scored_again(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url)) == 0
+        good = sorted((tmp_path / "base").glob("seed*/*.json"))[0]
+        kept = good.read_text()
+        failed = {**json.loads(kept), "error": "ReadTimeout: timed out", "events": []}
+        good.write_text(json.dumps(failed))
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        capsys.readouterr()
+        assert research_eval.report(args(fact_only=True)) == 0
+        assert "| 0.750 (0.500, 1.000) | 1/2 |" in capsys.readouterr().out
+        good.write_text(kept)
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        capsys.readouterr()
+        assert research_eval.report(args(fact_only=True)) == 0
+        assert "| 1.000 (1.000, 1.000) | 2/2 |" in capsys.readouterr().out
+
+
 def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():
     fact = "Usually 200 mg on the first day. Then 100 mg a day"
     assert research_eval.cite_all(fact) == "Usually 200 mg on the first day [1]. Then 100 mg a day [1]"
