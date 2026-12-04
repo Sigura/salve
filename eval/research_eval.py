@@ -44,6 +44,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -126,9 +127,15 @@ def run(args) -> int:
         p = trace_path(args.label, seed, qid)
         return p.exists() and json.loads(p.read_text())["error"] is None
     todo = [(seed, it) for seed in range(args.seeds) for it in items(args.split, args.ids) if not done(seed, it["id"])]
+    if args.reverse:
+        todo.reverse()
     print(f"{len(todo)} runs to do for {args.label}")
     sampling = settings.sampling
     for n, (seed, it) in enumerate(todo, 1):
+        # Another process may share the label (one from each end, --reverse): it may have done this run since the start.
+        if done(seed, it["id"]):
+            print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: done by another process", flush=True)
+            continue
         t0 = time.monotonic()
         events: list[dict] = []
         def one(events: list[dict], seed=seed, it=it) -> None:
@@ -839,6 +846,11 @@ def main() -> int:
     ap.add_argument("--judge-model")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
+    # REVERSE=1 in the environment too: scripts/research_eval.sh cannot be edited while services run it (bash reads it
+    # lazily), and the second process of a split row is started through it.
+    ap.add_argument("--reverse", action="store_true", default=os.environ.get("REVERSE") == "1",
+                    help="run: the runs to do in reverse order, so a second process on the same label meets the first in "
+                         "the middle (each skips runs the other has finished); also REVERSE=1")
     ap.add_argument("--base", help="report: the label to compare with, paired per question")
     ap.add_argument("--gate", action="store_true", help="run, replay: the loop with its gate (salve.research.check)")
     ap.add_argument("--no-research", action="store_true",
