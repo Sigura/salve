@@ -492,6 +492,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` citation hop (search replay) | dev | – | – | – | – | | hop reaches 12-22 of the 39 runs no query finds, pool 50-60/81; top 2 added: +6 to +14 runs on 3-6 questions, none lost | 27/39, pool 69/81 (above); top 2 added: +3 runs, **1 question** (rs-dx-01), none lost. **Out** as a cut; the pool stays a lead |
 | `research-dev-retry` hop picked by the doctor (search replay) | dev | – | – | – | – | | picks the reference on 3-6 of the 9 reachable questions; with the loop 30-39/81 runs, 10-13/27 questions, none lost; ≤ 2% bad picks | 6 of 9 (+2 more the cut had dropped); **45/81 runs, 15/27 questions (+8), none lost**; 0 bad picks. **Passes** the dev bar: full dev row next |
 | `research-dev-retry-sj` support check (85 hand labels) | dev | – | – | – | – | | wrong among "no": base 35-45%, quote 15-30%, think 10-25%; bar ≤ 10% (≤ 15% strict) and ≥ 38/45 found | base 42% (28%), 43/45; quote 23% (12%), 37/45; think **26%** (18%), 42/45. **None passes** |
+| `research-dev-read-ds` (replay, deepseek reader) | dev | 0.322 | 0.522 | – | 13/30 | 285 | vs write: fact right 0.53-0.58, ≤ 2 worse, relevant notes ±15%, 0 errors, 1-3 h; bar ≥ +0.05, interval above 0 | −0.011 (interval −0.100 to +0.078), 3 worse; relevant notes +42%; 0 errors on the rerun; ~9 h. **Out**: the doctor keeps the reader role |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -503,9 +504,9 @@ per query and the link-count citation hop are out, and the citation hop picked b
 (reference kept 21 -> 45/81 runs, +8 questions, none lost), so its full dev row (`research-dev-hop`) runs. None of the
 three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. `quote-think`
 (4th judge) fails too: 25% wrong (18% strict). The citation hop's
-dev row: found 0.322 → 0.567, fact right +0.056 but its interval spans 0: opt-in, no held-out row. Open rows
-(expectation written, run going): `research-dev-read-ds` (deepseek as the reader, dev replay; first pass failed on
-timeouts, rerun after the host reboot).
+dev row: found 0.322 → 0.567, fact right +0.056 but its interval spans 0: opt-in; the owner sent it to held out
+anyway (paired rows `research-retry` / `research-hop`, running, bar set before). deepseek as the reader: fact right
+−0.011 against the doctor's notes: out, the reader is not the gap.
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -1673,3 +1674,32 @@ Expected:
   questions is above 0 and ≤ 4 questions are worse. Otherwise it stays opt-in. Both rows are also reported against
   `research-none` (0.517, the doctor alone), the stop criterion; quality (base support judge) is reported, not
   decided on.
+
+## Research loop: deepseek as the reader, dev replay, result (`research-dev-read-ds`, 2026-12-04 16:30)
+
+Run as written in the expectation, on GPU 3, in two passes. The first pass ran 2026-12-04 01:59-07:15: 13 runs were
+fine and 77 failed on the 60 s reader timeout. The rerun of those 77 (09:55-16:00) had a 900 s timeout and 0
+ReadTimeouts or other errors. Fact-only scoring of the rerun ended at 16:30. Base: `research-dev-write`, the doctor's
+own notes with the same writer, rules and gate.
+
+| | `research-dev-write` (doctor reads) | `research-dev-read-ds` (deepseek reads) | expected |
+|---|---|---|---|
+| fact right | 0.533 (0.533 / 0.533 / 0.533) | **0.522** (0.567 / 0.500 / 0.500) | 0.53-0.58 |
+| paired fact right, 30 questions | | −0.011, 95% interval **−0.100 to +0.078**; 3 better, 3 worse | ≥ +0.05, interval above 0, ≤ 2 worse |
+| solved in all seeds | 14/30 | 13/30 | |
+| notes marked relevant (of 705) | 272 (39%) | 387 (55%), **+42%** | within ±15% |
+| errors | | 0 on the rerun | 0 |
+| seconds a run | 9 (writer only) | 285 (reading ~35-40 s a note on the judge's server) | 1-3 h for the replay |
+
+Fact right is just under its range, with as many questions better as worse: **out**. The doctor keeps the reader
+role. The deepseek planner + reader dev row queued behind this replay is not run, since its premise was a reader gain.
+deepseek marks 42% more notes relevant, well outside the ±15% expected. The writer gets the same papers either way, so
+marking more of them relevant does not change the answers. This fits the expectation's reasoning: on the 61 runs
+without the reference, a better reading of the wrong papers gives little. Verbatim quotes were not counted, because
+the result does not depend on them.
+
+The expectation's time line was wrong. The replay took ~9 h of reading over the two passes, not 1-3 h. The rate was
+the judge server's own pace with other clients on it: ~285 s a run, ~35-40 s a note. That pace was already visible in
+the judge's calls per 30 min before the run. The 60 s reader timeout failed every call once dev-hop's scoring shared
+the server. That is fixed (`Member.timeout` 900 s), and failed traces' cached scores are rescored (`score`, with a test).
+The judge caveat (deepseek judges the facts) does not matter here: the arms do not differ.
