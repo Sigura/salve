@@ -1644,3 +1644,32 @@ What would decide it: the interval is wide because 30 dev questions with 3 seeds
 the gain sits on the questions the hop newly finds. A held-out row (60 questions) would narrow the interval by
 about a factor of 1.4 (√2), but the rule is that a row goes to held out only after it passes on dev; changing that is
 the owner's call. Otherwise the gap left is in the 39 runs where the reference is still not among the notes.
+
+## Research loop: the citation hop on held out, paired with the current loop (expected, written 2026-12-04 before the runs)
+
+The owner's call (2026-12-04 10:30): the hop goes to held out although its dev row was under the bar (fact right
++0.056, interval −0.078 to +0.178 on 30 questions), because 30 dev questions cannot settle a gain of that size.
+This is the hop's only held-out look: whatever the result, nothing about the hop (pool, pick prompt, number added)
+is changed on it, and no other held-out row of the hop follows.
+
+Two held-out rows, 60 questions, 3 seeds, judge after the traces, everything else as the dev rows (gate on, the
+current writer and rules):
+- `research-retry`, the current loop without the hop (the base; `research-cited` is older, has no retry, gate or
+  rules, so it cannot isolate the hop): `devbox serve research-retry --llm local -- env SERVE_DEV=CUDA2 PORT=8098
+  LABEL=research-retry GATE=1 BASE=research-cited scripts/research_eval.sh` (GPU 2, now).
+- `research-hop`: `devbox serve research-hop --llm local -- env SERVE_DEV=CUDA3 PORT=8099 LABEL=research-hop GATE=1
+  HOP=1 BASE=research-retry scripts/research_eval.sh` (GPU 3, once `research-readds` has ended; the deepseek
+  planner + reader dev row queued there waits behind it). The two rows run some hours apart; Europe PMC's drift
+  between them is part of the noise.
+
+Expected:
+- `research-retry`: found 0.27-0.33 (`research-cited` 0.267, retry added +0.033 on dev); fact right 0.44-0.52
+  (`research-cited` 0.439; retry, gate and rules added +0.056 on dev against `research-dev`); ~240 s a run.
+- `research-hop` against it: found +0.18 to +0.28 (dev +0.245; dev questions where the doctor may know the
+  reference by title may not carry over); fact right +0.03 to +0.10 (dev +0.056); questions worse ≤ 4 of 60;
+  ~210-260 s a run; hop failures ≤ 10 runs.
+- Each row: 180 runs at ~240 s, ~12 h of traces, then 3-6 h of scoring on the judge's server.
+- The bar (set now): the hop is admitted (on by default) only if the paired fact-right interval over the 60
+  questions is above 0 and ≤ 4 questions are worse. Otherwise it stays opt-in. Both rows are also reported against
+  `research-none` (0.517, the doctor alone), the stop criterion; quality (base support judge) is reported, not
+  decided on.
