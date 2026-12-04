@@ -43,7 +43,7 @@ def args(**kw):
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False)
     return Namespace(**{**base, **kw})
 
 
@@ -398,3 +398,23 @@ def test_pick_asks_in_chunks_then_once_among_the_chunk_picks(monkeypatch):
     cands = [(str(n), f"title {n}", "2020") for n in range(1, 7)]
     assert research_mod.pick(None, "u", "q", cands, {}) == ["6", "3"]
     assert asked == [3, 3, 4]
+
+
+def test_run_skips_runs_another_process_finished_and_reverse_starts_from_the_end(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    done_by_other = []
+    real_attempt = research_eval.attempt
+    def attempt(one, events, what, url):
+        if not done_by_other:
+            other = research_eval.trace_path("base", 0, "rs-tx-01")
+            other.parent.mkdir(parents=True, exist_ok=True)
+            other.write_text(json.dumps({"id": "rs-tx-01", "seed": 0, "events": [], "error": None}))
+            done_by_other.append(what)
+        return real_attempt(one, events, what, url)
+    monkeypatch.setattr(research_eval, "attempt", attempt)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, reverse=True)) == 0
+    out = capsys.readouterr().out
+    assert done_by_other == ["rs-tx-02 seed 1"]
+    assert "rs-tx-01 seed 0: done by another process" in out
+    assert json.loads(research_eval.trace_path("base", 0, "rs-tx-01").read_text())["events"] == []
