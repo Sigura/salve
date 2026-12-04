@@ -484,6 +484,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
 | `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
+| `research-dev-hop` (citation hop in the loop) | dev | 0.567 | 0.578 | 0.840 | 16/30 | 214 | vs retry: found 0.50-0.60, fact right 0.56-0.64, ≤ 2 worse, s 270-330; bar fact right ≥ +0.05 with the interval above 0 | found as expected; fact right **+0.056**, interval −0.078 to +0.178, 6 better / 2 worse; quality +0.176 (base judge); s 214. **Under the bar** (interval spans 0): stays opt-in, no held-out row |
 | `research-sjcheck2` (support judge `quote-think`, 85 hand labels) | dev | – | – | – | – | ~180 a sentence | wrong among "no" 13-22% (7-13% strict), 38-42 found; bar ≤ 10% / ≤ 15%, ≥ 38 | 25% (18%), 42/45: just above its range, **fails the bar**; support judge work stops until new labels |
 | `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
 | `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
@@ -501,8 +502,10 @@ Since (2026-12-03 evening): the writer overclaim rule and planner prompt C are o
 per query and the link-count citation hop are out, and the citation hop picked by the doctor passes the dev replay
 (reference kept 21 -> 45/81 runs, +8 questions, none lost), so its full dev row (`research-dev-hop`) runs. None of the
 three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. `quote-think`
-(4th judge) fails too: 25% wrong (18% strict). Open rows (expectation written, run going): `research-dev-hop`,
-`research-dev-read-ds` (deepseek as the reader, dev replay).
+(4th judge) fails too: 25% wrong (18% strict). The citation hop's
+dev row: found 0.322 → 0.567, fact right +0.056 but its interval spans 0: opt-in, no held-out row. Open rows
+(expectation written, run going): `research-dev-read-ds` (deepseek as the reader, dev replay; first pass failed on
+timeouts, rerun after the host reboot).
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -1609,3 +1612,35 @@ strict share at 12-28%; part of that may be label noise. Next, before any other 
 on the same 85 and 40 fresh sentences from another label), with an expectation, so that an agreement rule (the post hoc
 lead: all judges "no") can be checked on sentences it was not chosen on. Who labels is the owner's choice. Nothing is
 rescored: `base` stays the scoring judge, quality keeps its caveat.
+
+## Research loop: the citation hop in the loop, full dev row, result (`research-dev-hop`, 2026-12-04 09:05)
+
+Run as written in the expectation (GPU 2, traces 2026-12-03 21:48 to 2026-12-04 03:15, scored with the base judge
+03:15-09:05, slowed by the reader replay's calls on the same server), 90 runs, 0 errors.
+
+| | `research-dev-retry` | `research-dev-hop` | expected |
+|---|---|---|---|
+| found | 0.322 | **0.567** (51/90; 22 runs newly found, 0 lost) | 0.50-0.60 |
+| fact right | 0.522 | **0.578** (+0.056; seeds 0.567 / 0.600 / 0.567) | 0.56-0.64 |
+| paired fact right, 30 questions | | +0.056, 95% interval **−0.078 to +0.178**; 6 better, 2 worse | interval above 0, ≤ 2 worse |
+| quality (base support judge) | 0.664 | 0.840 (+0.176, interval +0.089 to +0.277; 22 better, 6 worse) | reported, not decided on |
+| solved in all seeds | 14/30 | 16/30 | |
+| seconds a run | 240 | 214 | 270-330 |
+| hop | | on all 90 runs; 171 papers added (2 a run would be 180); link fetch failed on 1 run | failures ≤ 5 runs |
+
+Fact right by whether the reference is among the notes: found 0.804 (51 runs), not found 0.282 (39). On the 22 newly
+found runs: 18 right, against 12 on the same runs in `research-dev-retry`; the gain is where the expectation put it
+(~0.38 → 0.7-0.8 there: 0.55 → 0.82). The runs still not found are the harder ones (0.282, against 0.377 for all
+not-found runs before).
+
+Found, fact right and the hop failures are inside their ranges; the run was faster than expected (214 s, faster than
+`research-dev-retry`'s 240 s from an earlier day; Europe PMC's pace varies, so the hop's own cost is the ~45 s of its
+`hop` step, not the difference). **Under the bar:** the paired interval spans 0 (−0.078 to +0.178) on 30 questions,
+so as written the hop stays an opt-in switch (`HOP=1`) and no held-out row is run on this result. The quality gain
+(+0.176, interval above 0) is measured by the base support judge, 42% of whose "no"s were wrong on the hand labels,
+so it does not decide anything either.
+
+What would decide it: the interval is wide because 30 dev questions with 3 seeds give few paired differences, and
+the gain sits on the questions the hop newly finds. A held-out row (60 questions) would narrow the interval by
+about a factor of 1.4 (√2), but the rule is that a row goes to held out only after it passes on dev; changing that is
+the owner's call. Otherwise the gap left is in the 39 runs where the reference is still not among the notes.
