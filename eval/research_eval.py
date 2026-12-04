@@ -289,13 +289,14 @@ def score(args) -> int:
     if args.reasons:
         return score_reasons(chat, args.label, scores, args.workers)
     path = facts_path if args.fact_only else scores
-    done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
-    if args.fact_only:
-        done |= {(r["id"], r["seed"]) for r in read_jsonl(scores)}
-    facts = {(r["id"], r["seed"]): r for r in read_jsonl(facts_path)}
+    done = {(r["id"], r["seed"]): r for r in (read_jsonl(scores) if args.fact_only else []) + read_jsonl(path, repair=True)}
+    # A row scored on a failed trace is stale once a replay has redone that trace: score it again (the report takes
+    # the last row per id and seed) and do not reuse its fact verdict.
+    facts = {(r["id"], r["seed"]): r for r in read_jsonl(facts_path) if r["error"] is None}
     by_id = {it["id"]: it for it in load()}
     traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
-    todo = [t for t in traces if (t["id"], t["seed"]) not in done]
+    todo = [t for t in traces if (t["id"], t["seed"]) not in done
+            or (done[(t["id"], t["seed"])]["error"] is not None and t["error"] is None)]
     print(f"{len(todo)} traces to score for {args.label}" + (" (fact only)" if args.fact_only else
           f" ({sum((t['id'], t['seed']) in facts for t in todo)} with a fact verdict already)"), flush=True)
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
