@@ -1657,10 +1657,10 @@ current writer and rules):
 - `research-retry`, the current loop without the hop (the base; `research-cited` is older, has no retry, gate or
   rules, so it cannot isolate the hop): `devbox serve research-retry --llm local -- env SERVE_DEV=CUDA2 PORT=8098
   LABEL=research-retry GATE=1 BASE=research-cited scripts/research_eval.sh` (GPU 2, now).
-- `research-hop`: `devbox serve research-hop --llm local -- env SERVE_DEV=CUDA3 PORT=8099 LABEL=research-hop GATE=1
-  HOP=1 BASE=research-retry scripts/research_eval.sh` (GPU 3, once `research-readds` has ended; the deepseek
-  planner + reader dev row queued there waits behind it). The two rows run some hours apart; Europe PMC's drift
-  between them is part of the noise.
+- `research-hop`: `devbox serve research-hop --llm local -- env SERVE_DEV=CUDA1 PORT=8099 LABEL=research-hop GATE=1
+  HOP=1 BASE=research-retry scripts/research_eval.sh` (GPU 1, the owner freed it at 13:58, instead of waiting for
+  GPU 3; a 3090 Ti, so its seconds a run do not compare with `research-retry`'s 4090). The two rows start ~4 h
+  apart; Europe PMC's drift between them is part of the noise.
 
 Expected:
 - `research-retry`: found 0.27-0.33 (`research-cited` 0.267, retry added +0.033 on dev); fact right 0.44-0.52
