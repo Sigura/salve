@@ -101,7 +101,8 @@ on the chat page. Real conversations never go to disk; eval runs store their who
    checks, the standing rules.
 
 7. Queued (owner, 2026-12-03): deepseek-v4.1-flash as the reader, dev replay (`research-dev-read-ds` against
-   `research-dev-write`); if it passes, deepseek as planner and reader in a full dev row.
+   `research-dev-write`); if it passes, deepseek as planner and reader in a full dev row. Done 2026-12-04: fact
+   right −0.011 (interval −0.100 to +0.078): out; the planner + reader row is not run.
 8. Running (owner's go, 2026-12-04): the citation hop on held out, paired with the current loop (`research-retry`,
    `research-hop`); its only held-out look, bar set before the runs.
 9. Queued last (owner, 2026-12-04): the doctor (E) against deepseek-v4.1-flash, dev only (choosing a model is a
