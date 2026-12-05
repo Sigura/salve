@@ -15,7 +15,9 @@
 #      reference found only, no answer, so no scoring), HOP_PICK=1 (instead of the run: the doctor picks papers from
 #      the citation-hop pool of LABEL's stored dev runs, `research_eval.py hop-pick`; run `retrieval` first; no judge),
 #      HOP=1 (the loop with the citation hop: the model picks 2 papers the kept ones cite or are cited by),
-#      REVERSE=1 (the runs in reverse order: a second service on the same LABEL meets the first in the middle).
+#      REVERSE=1 (the runs in reverse order: a second service on the same LABEL meets the first in the middle),
+#      ANSWER_ID (a provider server ID: that model answers instead of the served doctor; no doctor is served, use
+#      with NO_RESEARCH=1 for a model alone).
 set -euo pipefail
 export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
@@ -39,7 +41,7 @@ run() {
     for tool in python curl; do
         command -v "$tool" >/dev/null || { echo "missing $tool on PATH" >&2; return 1; }
     done
-    [[ -f $MODEL ]] || { echo "no model $MODEL" >&2; return 1; }
+    [[ -n ${ANSWER_ID:-} || -f $MODEL ]] || { echo "no model $MODEL" >&2; return 1; }
     [[ -f eval/data/research.jsonl ]] || { echo "no eval/data/research.jsonl" >&2; return 1; }
     [[ $JUDGE == now || $JUDGE == later || $JUDGE == only ]] || { echo "JUDGE must be now, later or only" >&2; return 1; }
     [[ -z ${RULES:-} || -d $RULES ]] || { echo "no rules folder $RULES" >&2; return 1; }
@@ -73,26 +75,34 @@ run_traces() {
     curl -sS -m 60 -o /dev/null "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=aspirin&format=json&pageSize=1" \
         || { echo "Europe PMC unreachable from this container" >&2; return 1; }
 
-    local log=work/serve-$LABEL.log
-    echo "== serve $MODEL on ${SERVE_DEV:-CUDA1} :$PORT -> $log"
-    echo "--- $(date -Is) serve $MODEL on ${SERVE_DEV:-CUDA1}" >> "$log"
-    scripts/serve.sh "$MODEL" "$PORT" >> "$log" 2>&1 &
-    local spid=$!
-    trap 'kill $spid 2>/dev/null; wait $spid 2>/dev/null || true; trap - RETURN' RETURN
-    for _ in $(seq 1 120); do
-        curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break
-        kill -0 $spid 2>/dev/null || { echo "llama-server died:"; tail -20 "$log"; return 1; }
-        sleep 5
-    done
-    curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 10 min"; tail -20 "$log"; return 1; }
+    local url="http://127.0.0.1:$PORT/v1" key=""
+    if [[ -n ${ANSWER_ID:-} ]]; then
+        url=$(server_var "$ANSWER_ID" URL)
+        [[ -n $url ]] || { echo "no server URL for ANSWER_ID=$ANSWER_ID (not started with --llm?)" >&2; return 1; }
+        key=$(server_var "$ANSWER_ID" KEY)
+        echo "== answers from $ANSWER_ID ($url), no doctor served"
+    else
+        local log=work/serve-$LABEL.log
+        echo "== serve $MODEL on ${SERVE_DEV:-CUDA1} :$PORT -> $log"
+        echo "--- $(date -Is) serve $MODEL on ${SERVE_DEV:-CUDA1}" >> "$log"
+        scripts/serve.sh "$MODEL" "$PORT" >> "$log" 2>&1 &
+        local spid=$!
+        trap 'kill $spid 2>/dev/null; wait $spid 2>/dev/null || true; trap - RETURN' RETURN
+        for _ in $(seq 1 120); do
+            curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && break
+            kill -0 $spid 2>/dev/null || { echo "llama-server died:"; tail -20 "$log"; return 1; }
+            sleep 5
+        done
+        curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 10 min"; tail -20 "$log"; return 1; }
+    fi
 
     if [[ ${HOP_PICK:-0} == 1 ]]; then
         echo "== hop-pick $LABEL"
-        python -I eval/research_eval.py hop-pick --label "$LABEL" --url "http://127.0.0.1:$PORT/v1"
+        python -I eval/research_eval.py hop-pick --label "$LABEL" --url "$url"
         return
     fi
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
-    python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
+    python -I eval/research_eval.py run --label "$LABEL" --url "$url" ${key:+--key-file "$key"} --seeds "$SEEDS" --split "$SPLIT" \
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
         ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} ${PLAN_PROMPT:+--plan-prompt "$PLAN_PROMPT"} \
         $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) $([[ ${HOP:-0} == 1 ]] && echo --hop) \
