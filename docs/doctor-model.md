@@ -1820,3 +1820,27 @@ only, temperature 0, 8 tokens; `eval/results/deepseek-v4.1-flash.knowledge.json`
   is still the measure for that; this result makes a large deepseek lead there less likely.
 - Time: 38.8 s a question on average, nearly all queueing behind the hop scoring on the shared server (~2 min a
   question while it ran, seconds after); 09:20-12:40.
+
+## Research loop: the doctor against deepseek, each alone on the dev research questions (expected, written 2026-12-05 13:40 before the run)
+
+Section 5 (b) of PR #12 (owner, 2026-12-04). MedQA said the doctor does not trail deepseek on letter-only knowledge
+(78.0% vs 82.3%); this measures free-text answers to the research questions, the task the loop serves.
+
+- Doctor alone: `research-none-dev` (stored, dev, 3 seeds): fact right 0.433.
+- deepseek alone: `research-none-ds-dev`, same request as the doctor's (the bot's system prompt, the ladder off, no
+  search), answered by deepseek-v4.1-flash's server: `devbox serve research-none-ds --llm local -- env
+  LABEL=research-none-ds-dev SPLIT=dev NO_RESEARCH=1 ANSWER_ID=deepseek-v4.1-flash BASE=research-none-dev
+  scripts/research_eval.sh` (no GPU of its own; after `research-sjcheck3` frees the judge's server).
+- Judge 1: deepseek (the usual fact judge); it judges its own answers here, so it may favour them.
+- Judge 2: stock Qwen3.8-27B (thinking off), fact right only, on copies of both rows (`<label>@q38`, seed folders
+  linked), so the deepseek scores stay as they are.
+
+Expected:
+- deepseek alone 0.40-0.55 by judge 1 (larger general model, no medical tuning; MedQA had it 4 points under the
+  doctor); paired against the doctor within ±0.10, interval touching 0.
+- Judge 2 puts deepseek 0.00-0.08 lower relative to the doctor than judge 1 does (self-preference); judge 2's fact
+  right agrees with judge 1's on 80-90% of the 180 answers.
+- Reading set now: deepseek ahead by ≥ 0.10 with the interval above 0 under **both** judges would say the doctor's
+  own knowledge limits the answers (and a stronger writer is worth a row); otherwise retrieval stays the lever, as
+  the hop result says.
+- Time: 90 answers on the shared server, ~1-2 min each while nothing else runs: ~1.5-3 h; judge 2 ~1 h on GPU 1.
