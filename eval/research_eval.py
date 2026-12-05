@@ -44,7 +44,6 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
 import argparse
 import json
 import math
-import os
 import re
 import sys
 import time
@@ -846,11 +845,9 @@ def main() -> int:
     ap.add_argument("--judge-model")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
-    # REVERSE=1 in the environment too: scripts/research_eval.sh cannot be edited while services run it (bash reads it
-    # lazily), and the second process of a split row is started through it.
-    ap.add_argument("--reverse", action="store_true", default=os.environ.get("REVERSE") == "1",
+    ap.add_argument("--reverse", action="store_true",
                     help="run: the runs to do in reverse order, so a second process on the same label meets the first in "
-                         "the middle (each skips runs the other has finished); also REVERSE=1")
+                         "the middle (each skips runs the other has finished)")
     ap.add_argument("--base", help="report: the label to compare with, paired per question")
     ap.add_argument("--gate", action="store_true", help="run, replay: the loop with its gate (salve.research.check)")
     ap.add_argument("--no-research", action="store_true",
