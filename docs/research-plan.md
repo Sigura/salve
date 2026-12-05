@@ -3,7 +3,7 @@
 Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
 as its own commit with its numbers in `docs/doctor-model.md`.
 
-Status (2026-12-03, 21:50): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
+Status (2026-12-05, 13:35): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
 and #10 (merged); the citation hop and the support-judge check in #12 (open). Results, each against its written
 expectation in `docs/doctor-model.md` (overall table: its section "scores against expectations"):
 - Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
@@ -28,8 +28,11 @@ expectation in `docs/doctor-model.md` (overall table: its section "scores agains
   interval +0.039 to +0.267); without it the doctor alone was ahead (0.517 vs 0.461). Ending opt-in is the owner's call.
   On dev the loop's fact right is 0.83 on runs where the search keeps the reference and 0.38 where it does not (the
   doctor alone: 0.43), so retrieval is the main limit.
-- Next: the hop's dev row, then its held-out row against `research-cited`; the fourth judge, then new labels if it
-  fails.
+- Doctor vs deepseek (dev only): MedQA letter-only deepseek 78.0% vs the doctor 82.3% (−4.3, interval −9.7 to
+  +0.7): the doctor does not trail on knowledge.
+- Next: the four support judges on 40 new labels (none passed on the 85), then the decision on the 125; each model
+  alone on the dev research questions (5 b, `ANSWER_ID`), two judges; the reviewer (step 5, unblocked by the stop
+  criterion), scored against the hand labels.
 
 ## Hosts
 
@@ -106,13 +109,14 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 7. Queued (owner, 2026-12-03): deepseek-v4.1-flash as the reader, dev replay (`research-dev-read-ds` against
    `research-dev-write`); if it passes, deepseek as planner and reader in a full dev row. Done 2026-12-04: fact
    right −0.011 (interval −0.100 to +0.078): out; the planner + reader row is not run.
-8. Running (owner's go, 2026-12-04): the citation hop on held out, paired with the current loop (`research-retry`,
-   `research-hop`); its only held-out look, bar set before the runs.
+8. Done (owner's go, 2026-12-04): the citation hop on held out, paired with the current loop (`research-retry`,
+   `research-hop`); its only held-out look, bar set before the runs. 2026-12-05: passes (+0.206), on by default.
 9. Queued last (owner, 2026-12-04): the doctor (E) against deepseek-v4.1-flash, dev only (choosing a model is a
    decision): (a) MedQA 300 letter-only knowledge, `eval/run_eval.py knowledge` on deepseek's server, no judge;
    (b) each model alone without search on the 30 dev research questions, 3 seeds, fact right against the reference
    answers (doctor alone 0.433), cross-checked by stock Qwen3.8 as a second judge since deepseek judges its own
-   answers; needs an `ANSWER_ID` switch in `scripts/research_eval.sh`. Expectations before each.
+   answers; `ANSWER_ID` switch in `scripts/research_eval.sh`. Expectations before each. (a) done 2026-12-05:
+   deepseek 78.0% vs 82.3%; (b) expectation committed, queued.
 
 Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
 Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.
