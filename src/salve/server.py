@@ -57,7 +57,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
     pipe = pipeline or Pipeline()
     lib = library
     res = research or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens,
-                                 wait_loaded=pipe.wait_loaded)
+                                 wait_loaded=pipe.wait_loaded, hop=True)
     page = PAGE.read_text().replace("/*EXAMPLES*/[]", json.dumps(EXAMPLES).replace("<", "\\u003c"))
 
     @app.middleware("http")
