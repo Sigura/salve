@@ -43,7 +43,7 @@ def args(**kw):
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None)
     return Namespace(**{**base, **kw})
 
 
@@ -246,6 +246,21 @@ def test_review_replay_scores_flags_against_the_judge(monkeypatch, tmp_path, cap
     assert "balanced accuracy" not in out
     flags = json.loads((tmp_path / "base" / "review-medgemma.jsonl").read_text().splitlines()[0])["flags"]
     assert flags == [{"n": 1, "problem": "overstated -> soften", "sentence": "Lactic acidosis on metformin is rare [1]."}]
+
+
+def test_review_replay_scores_flags_against_hand_labels_and_skips_unlabelled_answers(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake, FakeLLM(lambda m, b: "sentence 1: overstated -> soften") as rev:
+        assert research_eval.run(args(url=fake.url, seeds=2, ids="rs-tx-01")) == 0
+        sentence = "Lactic acidosis on metformin is rare [1]."
+        (tmp_path / "base" / "hand.jsonl").write_text(json.dumps(
+            {"id": "rs-tx-01", "seed": 0, "sentence": sentence, "label": "unsupported", "borderline": False}) + "\n")
+        capsys.readouterr()
+        assert research_eval.replay_review(args(reviewer_url=rev.url, reviewer_model="q", labels="hand")) == 0
+        assert len(rev.requests) == 1
+    out = capsys.readouterr().out
+    assert "q on base: 1 cited sentences, 0 without a label in hand" in out
+    assert [json.loads(x)["seed"] for x in (tmp_path / "base" / "review-q.jsonl").read_text().splitlines()] == [0]
 
 
 def test_rerank_keeps_labels_first_then_the_paper_on_the_question_words():

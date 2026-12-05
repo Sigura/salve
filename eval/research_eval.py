@@ -35,7 +35,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
        eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
        eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR]
-       eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL]
+       eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL | --labels STEM]
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py support-check --label NAME --judge-url URL [--judge-key-file F] [--variants base,quote,think]
@@ -454,7 +454,13 @@ def replay_review(args) -> int:
     by_id = {it["id"]: it for it in items(args.split)}
     member = reviewer(args)
     research = Research(httpx.Client(), "", reviewer=member, rules=args.rules)
-    support = Support(args.label, args)
+    if args.labels:
+        hand = {(r["id"], r["seed"], r["sentence"]): r for r in read_jsonl(RESULTS / args.label / f"{args.labels}.jsonl")}
+        def support(t, sentence, ts):
+            r = hand.get((t["id"], t["seed"], sentence))
+            return None if r is None else r["label"] == "supported"
+    else:
+        support = Support(args.label, args)
     path = RESULTS / args.label / f"review-{member.name}.jsonl"
     done = {(r["id"], r["seed"]): r for r in read_jsonl(path, repair=True)}
     counts = {(f, s): 0 for f in (True, False) for s in (True, False, None)}
@@ -464,6 +470,8 @@ def replay_review(args) -> int:
             answer = next((e["answer"] for e in t["events"] if "answer" in e), None)
             notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
             if not answer or not answer["sources"]:
+                continue
+            if args.labels and not any((t["id"], t["seed"]) == k[:2] for k in hand):
                 continue
             body = answer["text"].split("\n\nSources:\n")[0]
             if (t["id"], t["seed"]) not in done:
@@ -476,7 +484,8 @@ def replay_review(args) -> int:
                 counts[(sentence in flagged, support(t, sentence, ts))] += 1
     tp, fn, fp, tn = counts[(True, False)], counts[(False, False)], counts[(True, True)], counts[(False, True)]
     print(f"{member.name} on {args.label}: {sum(counts.values())} cited sentences, "
-          f"{counts[(True, None)] + counts[(False, None)]} without a judge verdict")
+          f"{counts[(True, None)] + counts[(False, None)]} without " + (f"a label in {args.labels}" if args.labels else
+                                                                       "a judge verdict"))
     if tp + fn and fp + tn:
         sens, spec = tp / (tp + fn), tn / (fp + tn)
         print(f"sensitivity {tp}/{tp + fn} = {sens:.2f}, specificity {tn}/{fp + tn} = {spec:.2f}, "
@@ -855,6 +864,8 @@ def main() -> int:
                          "search or sources; only fact right is meaningful")
     ap.add_argument("--rules", type=Path, default=RULES, help="run, replay: the rules folder (default salve/rules)")
     ap.add_argument("--keep", type=int, default=MAX_SOURCES, help=f"run: merged hits kept for the reader (default {MAX_SOURCES})")
+    ap.add_argument("--labels", help="review: the truth is this hand-label file (<label>/<LABELS>.jsonl, label "
+                                     "supported/unsupported per sentence) instead of the judge; only labelled answers")
     ap.add_argument("--fact-only", action="store_true",
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
