@@ -493,6 +493,8 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` hop picked by the doctor (search replay) | dev | – | – | – | – | | picks the reference on 3-6 of the 9 reachable questions; with the loop 30-39/81 runs, 10-13/27 questions, none lost; ≤ 2% bad picks | 6 of 9 (+2 more the cut had dropped); **45/81 runs, 15/27 questions (+8), none lost**; 0 bad picks. **Passes** the dev bar: full dev row next |
 | `research-dev-retry-sj` support check (85 hand labels) | dev | – | – | – | – | | wrong among "no": base 35-45%, quote 15-30%, think 10-25%; bar ≤ 10% (≤ 15% strict) and ≥ 38/45 found | base 42% (28%), 43/45; quote 23% (12%), 37/45; think **26%** (18%), 42/45. **None passes** |
 | `research-dev-read-ds` (replay, deepseek reader) | dev | 0.322 | 0.522 | – | 13/30 | 285 | vs write: fact right 0.53-0.58, ≤ 2 worse, relevant notes ±15%, 0 errors, 1-3 h; bar ≥ +0.05, interval above 0 | −0.011 (interval −0.100 to +0.078), 3 worse; relevant notes +42%; 0 errors on the rerun; ~9 h. **Out**: the doctor keeps the reader role |
+| `research-retry` (base of the hop pair) | held out | 0.267 | 0.461 | 0.702 | 26/60 | 176 | found 0.27-0.33, fact right 0.44-0.52, ~240 s | as expected (found at the bottom); vs none −0.056 (interval −0.161 to +0.056) |
+| `research-hop` (citation hop) | held out | 0.556 | 0.667 | 0.776 | 35/60 | 313 | vs retry: found +0.18 to +0.28, fact right +0.03 to +0.10, ≤ 4 worse; bar interval above 0 | found +0.289; fact right **+0.206** (interval +0.106 to +0.311), 3 worse; s not comparable (two GPUs). **Passes**: on by default. vs none **+0.150** (+0.039 to +0.267): stop criterion met |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -506,7 +508,9 @@ three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26
 (4th judge) fails too: 25% wrong (18% strict). The citation hop's
 dev row: found 0.322 → 0.567, fact right +0.056 but its interval spans 0: opt-in; the owner sent it to held out
 anyway (paired rows `research-retry` / `research-hop`, running, bar set before). deepseek as the reader: fact right
-−0.011 against the doctor's notes: out, the reader is not the gap.
+−0.011 against the doctor's notes: out, the reader is not the gap. On held out (2026-12-05) the hop passes its bar: fact right
+0.461 → 0.667 (+0.206, interval +0.106 to +0.311, 3 questions worse), and the loop with the hop beats the doctor alone
+(+0.150, interval +0.039 to +0.267), the stop criterion.
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -1763,3 +1767,35 @@ Expected: deepseek 80-88%, unparsed ≤ 3; paired against the doctor within ±5 
 doctor is a medical fine-tune of a 27B; deepseek is a far larger general model answering without reasoning). A
 deepseek lead of ≥ 6 points with the interval above 0 would say the doctor's knowledge, not only retrieval, limits
 the answers; section 5 (b) (each model alone on the dev research questions) is the measure that decides that.
+
+## Research loop: the citation hop on held out, paired with the current loop, result (`research-hop` vs `research-retry`, 2026-12-05 12:05)
+
+Against `## Research loop: the citation hop on held out, paired with the current loop (expected ...)`. 60 held-out
+questions, 3 seeds, deepseek-v4.1-flash fact judge.
+
+| row | found | fact right | quality | solved all seeds | s |
+|---|---|---|---|---|---|
+| `research-retry` | 0.267 | 0.461 | 0.702 | 26/60 | 176 |
+| `research-hop` | 0.556 | **0.667** | 0.776 | 35/60 | 313 |
+| `research-none` (doctor alone) | 0 | 0.517 | – | 22/60 | 19 |
+
+- `research-retry` against its expectation: found 0.267 (expected 0.27-0.33, at the bottom), fact right 0.461
+  (0.44-0.52), 176 s (~240).
+- Hop against retry: found **+0.289** (expected +0.18 to +0.28, just above); fact right **+0.206, paired interval
+  +0.106 to +0.311**, 17 questions better, **3 worse** (rs-rk-28, rs-tx-20, rs-tx-23, each by one seed) (expected
+  +0.03 to +0.10, ≤ 4 worse): far above the expected range. Quality +0.074 (interval −0.003 to +0.158; base-judge
+  caveat). 313 s a run, not comparable: the row ran on GPU 1 (3090 Ti) and GPU 2 (`REVERSE=1`) at once, retry on one
+  4090 (expected 210-260 s).
+- Where it comes from: 52 runs newly found (0 lost); on them fact right hop 44 vs retry 16. Hop runs: found 85/100
+  right, not found 35/80 (0.44, the doctor alone's level). By kind (right of 60 runs): diagnosis 38 vs 21, risk 31 vs
+  22, treatment 51 vs 40.
+- **The bar is met** (interval above 0, ≤ 4 worse): by the rule set before the runs the hop is admitted, on by default.
+- Stop criterion: hop against `research-none`: **+0.150, interval +0.039 to +0.267**, 23 better, 7 worse; the loop
+  with the hop beats the doctor alone on held out for the first time (retry against none: −0.056, interval −0.161 to
+  +0.056). Whether `/research` stops being opt-in is the owner's call.
+- Why above the expectation: dev was +0.056 on 30 questions (interval −0.078 to +0.178); held out has fewer
+  questions the doctor knows alone (retry 0.461 vs dev 0.522), so finding the reference matters more. The paper
+  titles the doctor may know (the dev caveat) cannot be separated here.
+- Caveats: the traces ran before the tie-order fix (`3f4e526`); a host network outage (~01:13-01:20) left 2 hop runs
+  with every query failed, moved aside to `research-hop/outage-2026-12-05/` and redone; retry keeps its 1 such run.
+  This is the hop's only held-out look; nothing about the hop is tuned on it.

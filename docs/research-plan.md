@@ -22,7 +22,10 @@ expectation in `docs/doctor-model.md` (overall table: its section "scores agains
 - The support judge (quality): on 85 hand-labelled sentences none of three judges is good enough (wrong among its
   "no": base 42%, quote 23%, think 26%; bar 10%); a fourth (quote with thinking) runs. Quality numbers carry that
   caveat; fact right does not use this judge.
-- Stop criterion not met: on held out the doctor alone (0.517) beats the loop (0.439), so `/research` stays opt-in.
+- Held out (2026-12-05): the hop passes its bar against the current loop (fact right 0.461 -> 0.667, +0.206,
+  interval +0.106 to +0.311, 3 questions worse), so it is admitted, on by default.
+- Stop criterion met with the hop: on held out the loop with the hop beats the doctor alone (0.667 vs 0.517, +0.150,
+  interval +0.039 to +0.267); without it the doctor alone was ahead (0.517 vs 0.461). Ending opt-in is the owner's call.
   On dev the loop's fact right is 0.83 on runs where the search keeps the reference and 0.38 where it does not (the
   doctor alone: 0.43), so retrieval is the main limit.
 - Next: the hop's dev row, then its held-out row against `research-cited`; the fourth judge, then new labels if it
