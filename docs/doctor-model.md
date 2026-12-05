@@ -484,12 +484,29 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-retry` reasons (rejudge) | dev | – | – | – | – | – | 85-110 unsupported of 257; overclaim 35-55%, own knowledge 15-30%, numbers 10-25%, wrong `[n]` 5-15%, judge errors ≤ 10% | 98; overclaim 40%, own 11%, numbers 2%, wrong `[n]` 0, **judge errors 37%** (source cut at 6000 chars, no metadata) |
 | `research-dev-plan-a` / `-plan-b` (search only) | dev | 0.322 / 0.367 | – | – | – | | A 0.30-0.36; B +0.06 to +0.14, runs without the reference 42-52 | A as expected; B +0.044, 61 → 57, 3 questions lost (diagnosis −6, risk +7, treatment +3). **Out** |
 | `research-dev-retry-sj` (support judge rescore) | dev | 0.322 | 0.522 | 0.753 | 14/30 | 240 | unsupported 98 → 65-80, quality +0.05 to +0.10, judge errors ≤ 10% | 75; +0.089; **judge errors 41%** (29% strict): stays in, not good enough to score a writer rule; no row rescored |
+| `research-dev-hop` (citation hop in the loop) | dev | 0.567 | 0.578 | 0.840 | 16/30 | 214 | vs retry: found 0.50-0.60, fact right 0.56-0.64, ≤ 2 worse, s 270-330; bar fact right ≥ +0.05 with the interval above 0 | found as expected; fact right **+0.056**, interval −0.078 to +0.178, 6 better / 2 worse; quality +0.176 (base judge); s 214. **Under the bar** (interval spans 0): stays opt-in, no held-out row |
+| `research-sjcheck2` (support judge `quote-think`, 85 hand labels) | dev | – | – | – | – | ~180 a sentence | wrong among "no" 13-22% (7-13% strict), 38-42 found; bar ≤ 10% / ≤ 15%, ≥ 38 | 25% (18%), 42/45: just above its range, **fails the bar**; support judge work stops until new labels |
 | `research-dev-overclaim` (replay) | dev | 0.322 | 0.533 | – | 12/30 | 9 | vs write: overclaims halve, fact right ±0.02, gate ±0.05 / ±1 | fact right ±0.000, 2 questions worse; gate 1.14 → 1.12, stripped 2 → 1. **Out** before the overclaim count |
+| `research-dev-plan-c` (search only) | dev | 0.400 | – | – | – | | A 0.322 → 0.36-0.43, runs without 51-57, ≤ 1 question lost; full row if ≥ +0.08 and none lost | +0.078; 61 → 54; **2 questions lost** (rs-dx-10, rs-tx-08). **Out**, no full row |
+| `research-dev-retry` more hits (search replay) | dev | – | – | – | – | | pool top 5/10/25/50/100: 34-38 / 35-39 / 35-40 / 37-42 / 40-45 of 81; 25 per query = 5 per query at 8 and 12 kept ±1 | 36 / 36 / 36 / 39 / 42; 21 and 30 (equal); deep pages add 2 questions (< 3). **Out** |
+| `research-dev-retry` citation hop (search replay) | dev | – | – | – | – | | hop reaches 12-22 of the 39 runs no query finds, pool 50-60/81; top 2 added: +6 to +14 runs on 3-6 questions, none lost | 27/39, pool 69/81 (above); top 2 added: +3 runs, **1 question** (rs-dx-01), none lost. **Out** as a cut; the pool stays a lead |
+| `research-dev-retry` hop picked by the doctor (search replay) | dev | – | – | – | – | | picks the reference on 3-6 of the 9 reachable questions; with the loop 30-39/81 runs, 10-13/27 questions, none lost; ≤ 2% bad picks | 6 of 9 (+2 more the cut had dropped); **45/81 runs, 15/27 questions (+8), none lost**; 0 bad picks. **Passes** the dev bar: full dev row next |
+| `research-dev-retry-sj` support check (85 hand labels) | dev | – | – | – | – | | wrong among "no": base 35-45%, quote 15-30%, think 10-25%; bar ≤ 10% (≤ 15% strict) and ≥ 38/45 found | base 42% (28%), 43/45; quote 23% (12%), 37/45; think **26%** (18%), 42/45. **None passes** |
+| `research-dev-read-ds` (replay, deepseek reader) | dev | 0.322 | 0.522 | – | 13/30 | 285 | vs write: fact right 0.53-0.58, ≤ 2 worse, relevant notes ±15%, 0 errors, 1-3 h; bar ≥ +0.05, interval above 0 | −0.011 (interval −0.100 to +0.078), 3 worse; relevant notes +42%; 0 errors on the rerun; ~9 h. **Out**: the doctor keeps the reader role |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
 overall the doctor alone is ahead on held out. Prompt rules have not moved the doctor so far (planner and writer
 numbers both out).
+
+Since (2026-12-03 evening): the writer overclaim rule and planner prompt C are out too; on the search side more hits
+per query and the link-count citation hop are out, and the citation hop picked by the doctor passes the dev replay
+(reference kept 21 -> 45/81 runs, +8 questions, none lost), so its full dev row (`research-dev-hop`) runs. None of the
+three support judges passes on the 85 hand labels (wrong among "no" 42 / 23 / 26%); `quote-think` runs. `quote-think`
+(4th judge) fails too: 25% wrong (18% strict). The citation hop's
+dev row: found 0.322 → 0.567, fact right +0.056 but its interval spans 0: opt-in; the owner sent it to held out
+anyway (paired rows `research-retry` / `research-hop`, running, bar set before). deepseek as the reader: fact right
+−0.011 against the doctor's notes: out, the reader is not the gap.
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -1260,6 +1277,10 @@ Expected:
   unsupported, so this measures how often a "no" is wrong, not how many unsupported sentences a judge misses
   elsewhere.
 
+First judge done (`base`, 2026-12-03 19:05): 74 "no" of 85, 31 wrong by the labels (42%; 28% without the borderline
+ones), 43 of 45 unsupported found: as expected, bar not met. `quote` at 21/85 (19:08): 2 of 14 "no" wrong (14%),
+12 of 15 unsupported found. The result section follows when all three judges are done.
+
 ## Research loop: kind-aware planner prompt, dev search-only check (expected, written 2026-12-03 before the run)
 
 The planner-prompt candidate B (2-4 terms, no outcome or measure words) moved reference found by kind: diagnosis
@@ -1294,3 +1315,451 @@ so the rule is **out** whatever its overclaim count: the count is not needed for
 `salve/rules-candidates/writer-overclaim/` stays as a record. With numbers and overclaim both out, the writer side
 gets no more rules (as the expectation said); the work goes to retrieval (planner C, then the search itself). The
 support-judge check goes on, since every quality number depends on that judge.
+
+## Research loop: kind-aware planner prompt, dev search-only result (`research-dev-plan-c`, 2026-12-03 19:00)
+
+| | A current prompt | B (out) | C kind-aware | expected for C |
+|---|---|---|---|---|
+| reference found | 0.322 (29/90) | 0.367 (33) | **0.400 (36)** | 0.36-0.43 |
+| diagnosis / risk / treatment (of 30) | 15 / 2 / 12 | 9 / 9 / 15 | 15 / 9 / 12 | 12-15 / 7-9 / 13-15 |
+| runs without the reference | 61 | 57 | 54 | 51-57 |
+| questions with it in no seed | 20 | 19 | 18 | 16-19 |
+| questions lost (A 3/3, C 0/3) | – | 3 | **2** (rs-dx-10, rs-tx-08) | ≤ 1 |
+| errors, runs with a failed query | 0, 0 | 0, 0 | 0, 2 | |
+
+A, B and C ran on different hours of the same day (Europe PMC drops connections today; the retries covered all but 2
+runs, which still found results for their other queries).
+
+Found, runs without the reference and questions in no seed are in range; treatment is below (12, not 13-15) and 2
+questions are lost, so by its own condition (≥ +0.08 and no question lost) C does **not** get its full row, and the
+halving bar (61 → ≤ 30) is far off: **out**. The two effects did add for diagnosis and risk: diagnosis is back to
+A's 15, risk keeps B's 9. Gained in all 3 seeds: rs-dx-01, rs-rk-01, rs-rk-10, rs-tx-04 (0 → 3), rs-rk-04 (2 → 3).
+
+Why the two are lost (seed 0 queries):
+- rs-dx-10 ("can an ultrasound of the temple arteries replace the biopsy?"): the planner did not read it as a
+  test-accuracy question, so "diagnostic accuracy" was dropped ("giant cell arteritis temporal artery ultrasound
+  biopsy"); A had it.
+- rs-tx-08 ("I'm 72 with no heart disease ... aspirin"): C dropped "elderly", which A kept; the population was what
+  the question turned on, and the reference is the trial in the elderly.
+
+Both are the model applying a conditional instruction to the wrong question: the planner's wording is near what it
+can do. Gains of +0.04 to +0.08 come with 2-3 lost questions in each candidate. With planner wording now tried three
+times (rule, B, C), the next retrieval step is the search side (more hits per query, or a second ranking pass), not
+another prompt. `salve/rules-candidates/planner-prompt-kind/` stays as a record.
+
+## Research loop: search side, one citation hop for the references no query finds (expected, written 2026-12-03 before the replay)
+
+The search replay on `research-dev` (section "search pool and cut, dev replay") found the reference paper in no
+query's top 100 on 39/81 dev paper runs, and showed where it is found at all, it is at rank 0-3 (pages of 25 add
+nothing, 100 add 6 runs at ranks no cut keeps; the word rerank lost 6 questions). So the two search-side changes
+named in the handoff cannot reach these 39 runs: more hits per query adds at most the 6 runs of ranks 25-99, and a
+second ranking pass only reorders hits that are already fetched. Their ceiling is known without a run; neither is
+replayed.
+
+What can reach them is a source the queries do not return. Candidate: one citation hop from what the search already
+keeps. The loop's sources are mostly highly cited reviews and trials (the citation-sorted twins), and the reference
+of a dev question is usually a landmark trial, cohort or accuracy study such reviews cite. For each run, take its 8
+kept paper hits; for each, its reference list (Europe PMC `/{source}/{id}/references`, up to 100) and the papers
+citing it (`/{source}/{id}/citations`, top 25, citation count); count per candidate paper how many of the kept hits
+link to it; rank by that count, ties by citation count. Same host (`www.ebi.ac.uk`), no model, no judge.
+
+Replay: a `retrieval` variant on the stored queries of `research-dev-retry` (the loop as it is), dev paper runs only,
+the links cached next to `retrieval.jsonl`. Measured, against the loop (8 kept):
+1. ceiling: the reference anywhere in the hop's pool, on the 39 runs it is in no query's top 100, and overall;
+2. cut: the top 2 of the hop added to the 8 kept (10 sources, +25% reader calls), reference kept per run and question.
+
+Expected:
+- ceiling: the reference in the hop's pool on 12-22 of the 39 runs (mostly via reference lists; citations add 0-3);
+  overall pool 50-60/81 (now 42/81 in the top 100).
+- cut (top 2 added): reference kept on +6 to +14 runs over the loop on 3-6 dev questions, none lost (the 8 kept stay
+  as they are, so a loss can come only from a changed search between days).
+- links fetched: ~8 x 2 calls a run, 90 runs, ~1,400 calls with the cache, under an hour at the retry's pace;
+  reference lists missing for 20-40% of kept hits (Europe PMC has them only where it has the full text or Crossref
+  deposited them).
+- the bar, as for the search changes before: a gain on at least 3 dev questions and none lost; then a full dev row
+  (fact right, the doctor's ~4 h) with the hop in the loop, before any held-out row. If the ceiling is under 8 of
+  the 39, the hop is out and the planner's queries stay the limit.
+- Limits: the reference set was picked from known papers, which favours well-cited ones that a hop reaches more
+  easily than a real question's best source would be; the replay uses the stored queries, so it measures the hop,
+  not a planner that knows about it.
+
+## Research loop: search side, more hits per query, dev replay (expected, written 2026-12-03 before the replay)
+
+The owner asked for "more hits per query" to be measured rather than bounded from the 2026-12-01 replay (on
+`research-dev`, before the Europe PMC retry). Replay: `research_eval.py retrieval --label research-dev-retry` (the
+loop as it is, 90 dev runs; paper runs only), each stored query fetched once with 100 hits in its own sort, smaller
+pages are its top k. Added to the earlier variants: the pool at top 10 and 50, and the cut with 25 hits per query,
+8 or 12 kept.
+
+Expected (81 paper runs on 27 questions, if the retry run's queries match `research-dev`'s in kind):
+- pool, reference in the top k of any query: top 5 34-38, top 10 35-39, top 25 35-40, top 50 37-42, top 100 40-45;
+  the runs with it in no query's top 100 36-41 (was 39).
+- cut: 25 per query with 8 kept the same as the loop ±1 run (the round robin fills 8 slots from ranks 0-1 of the
+  ~10 queries, so ranks 5-24 are never reached); 25 per query with 12 kept the same as 5 per query with 12 kept
+  ±1 (28-33 runs; ranks 0-1 fill 12 slots too).
+- So more hits per query alone gains nothing at any cut the reader can afford; the extra 4-6 runs in the top 100
+  are at ranks 25-99. If the top-50/100 pool gains ≥ 3 questions over the top 5, the next step is a cut that reaches
+  them (a rerank of the deep pages only), with its own expectation; otherwise more hits is out and the citation hop
+  (previous section) is the search-side candidate.
+
+## Research loop: search side, more hits per query, dev replay result (`research-dev-retry`, 2026-12-03 19:30)
+
+`python eval/research_eval.py retrieval --label research-dev-retry` (in the session shell, Europe PMC only),
+`work/retrieval-research-dev-retry.txt`; 278 distinct queries (the same as `research-dev`'s), 81 runs on 27 dev paper
+questions. Against the loop (5 per query, 8 kept: 21/81 runs, 7/27 questions):
+
+| search | runs with the reference | questions | gained | expected |
+|---|---|---|---|---|
+| pool: top 5 of any query | 36/81 | 12/27 | 5 | 34-38 |
+| pool: top 10 | 36/81 | 12/27 | 5 | 35-39 |
+| pool: top 25 | 36/81 | 12/27 | 5 | 35-40 |
+| pool: top 50 | 39/81 | 13/27 | 6 (+ rs-tx-09) | 37-42 |
+| pool: top 100 | 42/81 | 14/27 | 7 (+ rs-rk-08) | 40-45 |
+| 25 per query, 8 kept | 21/81 | 7/27 | 0 | loop ±1 |
+| 25 per query, 12 kept | 30/81 | 10/27 | 3 | = 12 kept ±1 (30) |
+
+Everything is as expected and the same as on `research-dev` (12-01): no run has the reference at ranks 5-24, so pages
+of 10 or 25 add nothing at any cut, and the round robin fills 8 or 12 slots from ranks 0-1 either way. The deep pages
+(ranks 25-99) add 2 questions over the top 5 (rs-tx-09 at 26-50, rs-rk-08 at 51-100), under the bar of 3, so no cut
+that reaches them is worth building: **more hits per query is out**. The reference is in no query's top 100 on 39/81
+runs (13/27 questions), unchanged; the citation hop (expectation above) is the remaining search-side candidate. The
+12-kept cut stays the one dev pass (+3 questions, none lost), still waiting for its held-out row.
+
+## Research loop: search side, one citation hop, dev replay result (`research-dev-retry`, 2026-12-03 19:55)
+
+`python eval/research_eval.py retrieval --label research-dev-retry` again with the hop variant (session shell),
+`work/retrieval-hop-research-dev-retry.txt`; links of the 197 distinct papers the loop keeps on the 81 dev paper runs
+(`links.jsonl`: 22 without a reference list, 97 without citing papers in Europe PMC), no failures after the retries.
+
+| | result | expected |
+|---|---|---|
+| reference in the hop's pool, of the 39 runs no query's top 100 has | **27** (9 of 13 questions) | 12-22 |
+| pool: top 100 of any query or the hop | **69/81** runs, 23/27 questions (top 100 alone 42, 14) | 50-60 |
+| reached via | reference lists 27, citing papers 0 | mostly reference lists |
+| loop + top 2 of the hop (10 kept) | 24/81 runs (+3), 8/27 questions: **+1** (rs-dx-01), none lost | +6 to +14 runs on 3-6 questions |
+| hop pool per run (median) | 361 papers | |
+
+The hop reaches far more than expected: the reference is in a kept paper's reference list on 27 of the 39 runs the
+search cannot reach, so the 8 kept sources do point at it. The cut does not: ranked by how many kept papers cite a
+candidate, the reference is at rank 0 on one question, 5 on one, 24 on one and 134-455 on the other six (each run's 3
+seeds keep the same sources). Most references are cited by one kept paper, among ~360 candidates of which dozens are
+cited by two or more. Top 2 gains 1 question, top 10 would gain 2; the bar is 3: **out as a cut**, by its own rule.
+
+So the sources the loop keeps carry the reference in their bibliographies, but link counts cannot pick it out. A
+candidate that could is ranking the hop's pool against the question (the reference lists carry titles), but the
+word rerank already failed on query hits (6 questions lost), and the planner model judging ~360 titles a question is
+a reader-sized cost. Either needs its own expectation; neither is written yet.
+
+## Research loop: the citation-hop pool picked by the planner model, dev replay (expected, written 2026-12-03 before the replay)
+
+The hop's pool holds the reference on 27 of the 39 runs no query finds (9 of 13 questions), but link counts rank it
+at 0 / 5 / 24 / 134-455 of ~360 (previous section). Candidate, agreed with the owner: the doctor model (the planner's
+model, Reasoning-Medical-27B, temperature 0, the run's seed) reads the question and the hop's titles (with year) and
+picks the papers most likely to state the answer; the top 2 go to the reader after the 8 kept (10 sources, as in the
+hop cut). ~360 titles do not fit one prompt next to the question at 16k context, so it picks in rounds: chunks of
+120 titles in the hop's order, up to 2 picks each, then one call picks 2 among the chunk picks (~4-5 calls a run).
+
+Replay: `research_eval.py hop-pick --label research-dev-retry` on the stored kept sources and `links.jsonl` (titles
+added to it), 81 dev paper runs, the model served on GPU 3 (`HOP_PICK=1 scripts/research_eval.sh`). No new search,
+no judge. Against the loop (21/81 runs, 7/27 questions) and the link-count cut (24/81, 8/27):
+
+Expected:
+- reference picked on 3-6 of the 9 reachable questions (9-18 runs): the references are landmark trials and accuracy
+  studies whose titles name the question's comparison, but each pool has dozens of on-topic titles;
+- with the loop: 30-39/81 runs, 10-13/27 questions; none lost (the 8 kept stay);
+- picks that are not valid numbers or returned no JSON ≤ 2% of calls; ~1 h on GPU 3 (~400 calls of 3-5k tokens).
+- the bar, as for every search change: ≥ 3 dev questions gained, none lost; then a full dev row (fact right) with
+  the hop and the pick in the loop (+1 Europe PMC call per kept paper and ~5 model calls a question), before any
+  held-out row. Under 3: the hop is out and the planner's queries stay the limit.
+- Limits: the reference set favours well-cited papers, which the hop reaches more easily than a real question's best
+  source; 3 seeds see the same kept sources, so seeds differ only through the model's seed at temperature 0.
+
+## Research loop: the citation-hop pool picked by the planner model, dev replay result (`research-hoppick`, 2026-12-03 21:10)
+
+`devbox serve research-hoppick --llm local -- env SERVE_DEV=CUDA2 LABEL=research-dev-retry HOP_PICK=1 SPLIT=dev
+scripts/research_eval.sh` (`research_eval.py hop-pick`; GPU 2, GPU 3 was taken by another flow), 81 dev paper runs,
+`hop_pick.jsonl`; 0 errors or bad picks, 12 s a run (~5 calls), 16 min in all (expected ~1 h). Titles were added by
+re-fetching `links.jsonl`; the retrieval table came out identical to the run before.
+
+| search | runs with the reference | questions | gained | expected |
+|---|---|---|---|---|
+| loop (8 kept) | 21/81 | 7/27 | | |
+| loop + top 2 of the hop by links | 24/81 | 8/27 | 1 | |
+| **loop + the doctor's 2 picks from the hop** | **45/81** | **15/27** | **8**, none lost | 30-39 runs, 10-13 questions |
+| pool: the hop (ceiling) | 57/81 | 19/27 | 12 | |
+
+Gained: rs-dx-01, rs-dx-07, rs-rk-01, rs-rk-07, rs-rk-10, rs-tx-05 (6 of the 9 questions only the hop reaches; top
+of the expected 3-6) and rs-rk-03, rs-tx-04 (in a query's top 100, dropped by the cut). Where the link count ranked
+the reference at 3-292, the doctor puts it first on 5 questions and second on 3. The 3 seeds pick the same papers
+on every question (temperature 0, same sources), so the 45 runs are 15 questions x 3.
+
+Above the expected range, and it **passes the dev bar** (≥ 3 gained, none lost). Caveat, stated in the expectation:
+the references are well-cited papers the doctor may know by title, so a real question's best source may be picked
+less often; the held-out row is the check on that. Next: the hop and the pick in the loop (`salve/research.py`: +1
+Europe PMC call per kept paper, ~5 model calls a question, 10 sources to the reader) and a full dev row (fact right,
+against `research-dev-retry`), with its own expectation, before any held-out row.
+
+## Research loop: the citation hop in the loop, full dev row (expected, written 2026-12-03 before the run)
+
+`Research(hop=True)` (`HOP=1`): after the merge, the reference lists and most cited citing papers of the 8 kept
+papers (Europe PMC), ranked by links, the doctor picks 2 titles in rounds of 120 (`pick`), and the 2 papers are
+fetched (`EXT_ID:<pmid>`) and go to the reader after the 8 (10 sources). Everything else as `research-dev-retry`
+(gate on, the current writer and rules). Run: `devbox serve research-dev-hop --llm local -- env SERVE_DEV=CUDA2 PORT=8098 LABEL=research-dev-hop SPLIT=dev
+GATE=1 HOP=1 BASE=research-dev-retry scripts/research_eval.sh` (started ~21:48), 3 seeds, judge after the traces;
+against `research-dev-retry` (found 0.322, fact right 0.522: 0.828 on the 29 runs where the reference is kept, 0.377
+on the 61 where it is not; 240 s a run).
+
+Expected:
+- found: the replay gives 45/81 paper runs, and the 3 openFDA questions keep theirs (8/9), so 0.50-0.60 (53/90 = 0.59
+  if the planner's queries come back the same; Europe PMC drift and picked papers without abstract cost a few).
+- fact right 0.56-0.64 (+0.04 to +0.12): the ~20-25 newly found runs move from ~0.38 towards 0.7-0.8, less than the
+  0.83 of runs found by a query, since the added papers come last among 10 and the writer may not lean on them.
+- questions worse in fact right (paired, of 30): ≤ 2, from the extra notes crowding the writer.
+- seconds a run 270-330 (+12-35%): ~5 pick calls (~12 s), ~8 link fetches, 2 more reads.
+- hop failures (link or paper fetch failed) on ≤ 5 runs; the planner's output and the 8 kept are unchanged by the hop.
+- quality (base support judge, known to call 42% of its "no"s wrongly) reported, not decided on.
+- the bar: fact right ≥ +0.05 with the paired interval above 0 and no more than 2 questions worse; then a held-out row
+  against `research-cited` (the stop criterion: the loop must beat the doctor alone, 0.517, on held out). Under it:
+  the hop stays an opt-in switch and the gap is in the writer, not the search.
+
+## Research loop: a better support judge, checked on the hand labels, result (`research-sjcheck`, 2026-12-03 21:28)
+
+`devbox serve research-sjcheck --llm local -- env LABEL=research-dev-retry-sj VARIANTS=base,quote,think
+scripts/research_support_check.sh` (17:22-21:28), deepseek-v4.1-flash, 85 labelled sentences (45 unsupported, 40
+supported, 11 borderline), 0 errors.
+
+| judge | "no" | wrong among "no" | without borderline | unsupported found | quotes not in the text | expected wrong |
+|---|---|---|---|---|---|---|
+| `base` | 74 | 31 (42%) | 21 (28%) | 43/45 | – | 35-45% |
+| `quote` | 48 | 11 (23%) | 6 (12%) | 37/45 | 5 | 15-30% |
+| `think` | 57 | 15 (26%) | 10 (18%) | 42/45 | 0 | 10-25% |
+
+`base` and `quote` are in their ranges, `think` just above; **none meets the bar** (≤ 10% wrong, ≤ 15% without the
+borderline ones, ≥ 38 found). `quote` comes closest on the strict share (12%, within the bar) but finds 37, one under,
+and is 23% wrong overall; `think` finds almost everything but says "no" to supported sentences as often as `quote`.
+Thinking took ~1 min a sentence, faster than the 1-3 min expected. `quote` with thinking (the expectation's next
+candidate, since `quote` came within 5 points on the strict share) follows.
+
+Computed after the results, so a lead and not a pass: counting a sentence unsupported only when all three judges say
+"no" gives 39 "no", 4 wrong (10%; 2 strict, 5%), but 35/45 found; `quote` and `think` together 41 "no", 15% (10%),
+35/45. The 4 sentences all three call unsupported against the labels include 2 borderline ones, so part of the
+remaining error may be in the labels. Any agreement rule needs labels it was not chosen on.
+
+Nothing is rescored: `base` stays the scoring judge and quality numbers keep the caveat (42% of its "no"s wrong).
+
+## Research loop: support judge `quote` with thinking, on the hand labels (expected, written 2026-12-03 before the check)
+
+`quote-think` in `SUPPORT_JUDGES`: the `quote` prompt (claims, each with the shortest verbatim passage or "", then
+the verdict) with thinking on as in `think` (temperature 1.0, up to 16000 tokens). Same 85 labels, same check:
+`devbox serve research-sjcheck2 --llm local -- env LABEL=research-dev-retry-sj VARIANTS=quote-think
+scripts/research_support_check.sh`.
+
+Expected:
+- "no" on 45-55; wrong among them 13-22% (12-25% for `quote` and `think` alone; thinking may stop `quote` from
+  dropping claims it cannot quote at once, which is where its wrong "no"s came from); without borderline 7-13%;
+  found 38-42 of 45; quotes not in the text ≤ 5; ~1-1.5 min a sentence, ~1.5-2 h.
+- the bar as before (≤ 10%, ≤ 15% strict, ≥ 38 found). Most likely it is not met on the overall share: all three
+  judges sit at 23-42%, and part of that may be label noise (11 borderline). If it is not met, the support judge
+  work stops here: new labels (a second labeller on the same 85 and 40 fresh sentences) before any other prompt,
+  so that an agreement rule can be checked on sentences it was not chosen on.
+
+## Research loop: deepseek as the reader, dev replay (expected, written 2026-12-03 before the replay)
+
+Owner's idea (Telegram 2026-12-03 22:00): a stronger model reads the papers into findings, the doctor still plans,
+writes and checks. The owner OK'd deepseek-v4.1-flash (local, the judge's server in llm_coder) for the reader role in
+this experiment; the "local med panel models only" rule stands for everything else until a result says otherwise.
+`Research(reader=Member)`, `--reader-url`, replay arm `LABEL@READER_ID` in `scripts/research_replay.sh`.
+
+Replay of the reader (and, after it, the writer and gate as they are) on the stored hits and texts of
+`research-dev-retry` (90 dev runs, 7.8 notes a run, no new searches); base `research-dev-write` (the writer replayed
+on the same stored notes with the same rules and gate: fact right 0.533), so the arms differ only by who wrote the
+notes. Run (after `research-sjcheck2` ends, so the judge is free; GPU 3):
+`devbox serve research-readds --llm local -- env SERVE_DEV=CUDA3 SOURCE=research-dev-retry ROLE=reader GATE=1 FACT_ONLY=1 ARMS="research-dev-write research-dev-read-ds@deepseek-v4.1-flash" scripts/research_replay.sh`
+
+Expected:
+- fact right 0.53-0.58 (±0 to +0.05): the reference paper is among the notes on 29 of 90 runs, and those already
+  score 0.83; on the other 61 a better reading of the wrong papers helps little. Most of any gain comes from notes
+  marked relevant that the doctor skips, or wrong numbers in its notes.
+- notes marked relevant: within ±15% of the doctor's; quotes found verbatim in the text at least as often.
+- questions worse (paired, of 30): ≤ 2.
+- errors: 0 runs failed (the judge's server takes json_schema output; if it does not, the first runs fail and the
+  replay stops there: a setup fault, not a result).
+- time: the replay takes 1-3 h (720 note calls on a shared GPU 0), and slows the judge meanwhile.
+- caveat: deepseek is also the fact judge. Fact right (the answer against the reference answer) is the less exposed
+  score, and the answer text is still the doctor's, but a gain under +0.05 is not distinguishable from that bias.
+- the bar: fact right ≥ +0.05 with the paired interval above 0 and ≤ 2 questions worse. Then (queued, expectation
+  first) a full dev row with deepseek reading the hop-found papers too, and a second check of the gain with the
+  hand labels or another judge. Under it: the reader is not the gap; the doctor keeps the role.
+- second idea, queued behind this: the doctor writes the request and deepseek also plans the searches (planner +
+  reader), full dev row; only after this replay, since search is where the loop loses most (21 of 81 paper runs keep
+  the reference without the hop).
+
+## Research loop: support judge `quote` with thinking, on the hand labels, result (`research-sjcheck2`, 2026-12-04 01:58)
+
+`devbox serve research-sjcheck2 --llm local -- env LABEL=research-dev-retry-sj VARIANTS=quote-think
+scripts/research_support_check.sh` (2026-12-03 21:47 to 2026-12-04 01:58), deepseek-v4.1-flash, the same 85 labels, 0 errors.
+
+| judge | "no" | wrong among "no" | without borderline | unsupported found | quotes not in the text | expected |
+|---|---|---|---|---|---|---|
+| `quote-think` | 56 | 14 (25%) | 10 (18%) | 42/45 | 5 | "no" 45-55, 13-22% (7-13%), 38-42 found, quotes ≤ 5 |
+
+Just above its range on both shares and on "no" (56); found and quotes inside. **Fails the bar** (≤ 10%, ≤ 15%
+strict). Thinking did not stop the wrong "no"s: it finds what `think` finds (42) and is as often wrong (25% vs 26%),
+so the `quote` prompt's gain on the strict share (12%) came with its lower recall, not from quoting. Time: ~3 min a
+sentence, 4.2 h, against ~1-1.5 min and 1.5-2 h expected (`think` took ~1 min; why this one is slower is not checked).
+
+As the expectation said: the support-judge prompt work stops here. Four judges sit at 23-42% wrong among "no" with the
+strict share at 12-28%; part of that may be label noise. Next, before any other prompt: new labels (a second labeller
+on the same 85 and 40 fresh sentences from another label), with an expectation, so that an agreement rule (the post hoc
+lead: all judges "no") can be checked on sentences it was not chosen on. Who labels is the owner's choice. Nothing is
+rescored: `base` stays the scoring judge, quality keeps its caveat.
+
+## Research loop: the citation hop in the loop, full dev row, result (`research-dev-hop`, 2026-12-04 09:05)
+
+Run as written in the expectation (GPU 2, traces 2026-12-03 21:48 to 2026-12-04 03:15, scored with the base judge
+03:15-09:05, slowed by the reader replay's calls on the same server), 90 runs, 0 errors.
+
+| | `research-dev-retry` | `research-dev-hop` | expected |
+|---|---|---|---|
+| found | 0.322 | **0.567** (51/90; 22 runs newly found, 0 lost) | 0.50-0.60 |
+| fact right | 0.522 | **0.578** (+0.056; seeds 0.567 / 0.600 / 0.567) | 0.56-0.64 |
+| paired fact right, 30 questions | | +0.056, 95% interval **−0.078 to +0.178**; 6 better, 2 worse | interval above 0, ≤ 2 worse |
+| quality (base support judge) | 0.664 | 0.840 (+0.176, interval +0.089 to +0.277; 22 better, 6 worse) | reported, not decided on |
+| solved in all seeds | 14/30 | 16/30 | |
+| seconds a run | 240 | 214 | 270-330 |
+| hop | | on all 90 runs; 171 papers added (2 a run would be 180); link fetch failed on 1 run | failures ≤ 5 runs |
+
+Fact right by whether the reference is among the notes: found 0.804 (51 runs), not found 0.282 (39). On the 22 newly
+found runs: 18 right, against 12 on the same runs in `research-dev-retry`; the gain is where the expectation put it
+(~0.38 → 0.7-0.8 there: 0.55 → 0.82). The runs still not found are the harder ones (0.282, against 0.377 for all
+not-found runs before).
+
+Found, fact right and the hop failures are inside their ranges; the run was faster than expected (214 s, faster than
+`research-dev-retry`'s 240 s from an earlier day; Europe PMC's pace varies, so the hop's own cost is the ~45 s of its
+`hop` step, not the difference). **Under the bar:** the paired interval spans 0 (−0.078 to +0.178) on 30 questions,
+so as written the hop stays an opt-in switch (`HOP=1`) and no held-out row is run on this result. The quality gain
+(+0.176, interval above 0) is measured by the base support judge, 42% of whose "no"s were wrong on the hand labels,
+so it does not decide anything either.
+
+What would decide it: the interval is wide because 30 dev questions with 3 seeds give few paired differences, and
+the gain sits on the questions the hop newly finds. A held-out row (60 questions) would narrow the interval by
+about a factor of 1.4 (√2), but the rule is that a row goes to held out only after it passes on dev; changing that is
+the owner's call. Otherwise the gap left is in the 39 runs where the reference is still not among the notes.
+
+## Research loop: the citation hop on held out, paired with the current loop (expected, written 2026-12-04 before the runs)
+
+The owner's call (2026-12-04 10:30): the hop goes to held out although its dev row was under the bar (fact right
++0.056, interval −0.078 to +0.178 on 30 questions), because 30 dev questions cannot settle a gain of that size.
+This is the hop's only held-out look: whatever the result, nothing about the hop (pool, pick prompt, number added)
+is changed on it, and no other held-out row of the hop follows.
+
+Two held-out rows, 60 questions, 3 seeds, judge after the traces, everything else as the dev rows (gate on, the
+current writer and rules):
+- `research-retry`, the current loop without the hop (the base; `research-cited` is older, has no retry, gate or
+  rules, so it cannot isolate the hop): `devbox serve research-retry --llm local -- env SERVE_DEV=CUDA2 PORT=8098
+  LABEL=research-retry GATE=1 BASE=research-cited scripts/research_eval.sh` (GPU 2, now).
+- `research-hop`: `devbox serve research-hop --llm local -- env SERVE_DEV=CUDA1 PORT=8099 LABEL=research-hop GATE=1
+  HOP=1 BASE=research-retry scripts/research_eval.sh` (GPU 1, the owner freed it at 13:58, instead of waiting for
+  GPU 3; a 3090 Ti, so its seconds a run do not compare with `research-retry`'s 4090). The two rows start ~4 h
+  apart; Europe PMC's drift between them is part of the noise.
+
+Expected:
+- `research-retry`: found 0.27-0.33 (`research-cited` 0.267, retry added +0.033 on dev); fact right 0.44-0.52
+  (`research-cited` 0.439; retry, gate and rules added +0.056 on dev against `research-dev`); ~240 s a run.
+- `research-hop` against it: found +0.18 to +0.28 (dev +0.245; dev questions where the doctor may know the
+  reference by title may not carry over); fact right +0.03 to +0.10 (dev +0.056); questions worse ≤ 4 of 60;
+  ~210-260 s a run; hop failures ≤ 10 runs.
+- Each row: 180 runs at ~240 s, ~12 h of traces, then 3-6 h of scoring on the judge's server.
+- The bar (set now): the hop is admitted (on by default) only if the paired fact-right interval over the 60
+  questions is above 0 and ≤ 4 questions are worse. Otherwise it stays opt-in. Both rows are also reported against
+  `research-none` (0.517, the doctor alone), the stop criterion; quality (base support judge) is reported, not
+  decided on.
+
+## Research loop: deepseek as the reader, dev replay, result (`research-dev-read-ds`, 2026-12-04 16:30)
+
+Run as written in the expectation, on GPU 3, in two passes. The first pass ran 2026-12-04 01:59-07:15: 13 runs were
+fine and 77 failed on the 60 s reader timeout. The rerun of those 77 (09:55-16:00) had a 900 s timeout and 0
+ReadTimeouts or other errors. Fact-only scoring of the rerun ended at 16:30. Base: `research-dev-write`, the doctor's
+own notes with the same writer, rules and gate.
+
+| | `research-dev-write` (doctor reads) | `research-dev-read-ds` (deepseek reads) | expected |
+|---|---|---|---|
+| fact right | 0.533 (0.533 / 0.533 / 0.533) | **0.522** (0.567 / 0.500 / 0.500) | 0.53-0.58 |
+| paired fact right, 30 questions | | −0.011, 95% interval **−0.100 to +0.078**; 3 better, 3 worse | ≥ +0.05, interval above 0, ≤ 2 worse |
+| solved in all seeds | 14/30 | 13/30 | |
+| notes marked relevant (of 705) | 272 (39%) | 387 (55%), **+42%** | within ±15% |
+| errors | | 0 on the rerun | 0 |
+| seconds a run | 9 (writer only) | 285 (reading ~35-40 s a note on the judge's server) | 1-3 h for the replay |
+
+Fact right is just under its range, with as many questions better as worse: **out**. The doctor keeps the reader
+role. The deepseek planner + reader dev row queued behind this replay is not run, since its premise was a reader gain.
+deepseek marks 42% more notes relevant, well outside the ±15% expected. The writer gets the same papers either way, so
+marking more of them relevant does not change the answers. This fits the expectation's reasoning: on the 61 runs
+without the reference, a better reading of the wrong papers gives little. Verbatim quotes were not counted, because
+the result does not depend on them.
+
+The expectation's time line was wrong. The replay took ~9 h of reading over the two passes, not 1-3 h. The rate was
+the judge server's own pace with other clients on it: ~285 s a run, ~35-40 s a note. That pace was already visible in
+the judge's calls per 30 min before the run. The 60 s reader timeout failed every call once dev-hop's scoring shared
+the server. That is fixed (`Member.timeout` 900 s), and failed traces' cached scores are rescored (`score`, with a test).
+The judge caveat (deepseek judges the facts) does not matter here: the arms do not differ.
+
+## Research loop: new support labels, by the agent (expected, written 2026-12-05 02:00 before labelling)
+
+Owner's choice (2026-12-05): the agent (Claude, this session) labels. The 85 labels of
+`research-dev-retry-sj/support_labels.jsonl` were also the agent's reading (an earlier session), so this is not an
+independent second labeller: the relabel measures how stable the agent's labels are, not human agreement.
+
+1. **Relabel of the 85**, blind: sentence and cited texts from the trace only, without the old label, its note or any
+   judge verdict. Same scale: supported / unsupported, borderline flag.
+2. **40 fresh sentences** from `research-dev-hop` (dev; its base-judge verdicts in `scores.jsonl`: 493 cited
+   sentences, 88 "no"), none of the 85: 20 the base judge called unsupported and 20 it called supported, spread over
+   the three kinds, drawn with a fixed seed; labelled blind to the verdict. Into
+   `research-dev-hop/support_labels.jsonl` (same fields), so `support-check --label research-dev-hop` runs on them.
+3. Then `support-check` with `base,quote,think,quote-think` on the 40 (judge time ~3-4 h, after the held-out hop
+   scoring).
+
+Expected:
+- relabel: the same supported/unsupported label on 76-81 of the 85 (89-95%); most changes among the 11 borderline.
+  Fewer than 72 (85%) means the labels are too unstable to hold a judge to a 10% bar.
+- fresh 40: of the 20 base "no", 7-11 labelled supported (base was wrong on 42% of its "no"s); of the 20 base "yes",
+  0-3 labelled unsupported; 3-6 borderline.
+- judges on the 40 (20 "no" are too few to pass a bar alone): read together with the 85 (125 sentences). `quote-think`
+  wrong among its "no" 15-30%, as on the 85. A judge passes only at ≤ 10% wrong (≤ 15% without borderline) on the
+  125 and finds ≥ 85% of the unsupported; most likely none does, and quality stays a caveated number.
+
+## Research loop: new support labels, by the agent, result (2026-12-05 02:10; the judges on the 40 pending)
+
+Labelled blind by five agent passes of 25 (sentence and cited texts only, shuffled across both sets). Files (local):
+`research-dev-retry-sj/support_labels_relabel.jsonl` (the 85), `research-dev-hop/support_labels.jsonl` (the 40, with
+`base_supported` kept for the comparison only).
+
+- **Relabel of the 85: same label on 73 (86%)** (expected 76-81, 89-95%): below the range, just above the 72 floor.
+  10 of the 12 changes are borderline on one side; on the 38 both passes call clear, 36 agree. The relabel is milder:
+  10 unsupported → supported, 2 the other way (45 → 37 unsupported), and it marks 40 borderline against 13. The
+  changes are mostly "other" (6) and overclaim (2): a review called "systematic", background figures from a paper's
+  introduction, a fragment sentence.
+- **Fresh 40:** of the 20 base "no", **12 labelled supported** (expected 7-11: base wrong on 60% here); of the 20 base
+  "yes", 2 unsupported (expected 0-3). Borderline 14 (expected 3-6): the second pass flags borderline about 3x as
+  often as the first, so "strict" shares are not comparable across the two label sets.
+- The four judges' stored verdicts on the 85, read against the relabel (post hoc, not a decision): wrong among "no"
+  base 53%, quote 31%, think 37%, quote-think 36% (old labels 42 / 23 / 26 / 25%); strict 34 / 19 / 16 / 20%. The
+  ranking holds (quote least wrong); every judge is further from the bar, not closer.
+
+Reading: one labeller's supported/unsupported line moves on ~1 in 7 sentences, nearly all borderline ones. A 10%
+"wrong among no" bar is close to that label noise on the borderline sentences, but the judges' errors are 2-5x that,
+so the judge, not the labels, is the main problem. `research-sjcheck3` (queued after the hop rescore) runs the four
+judges on the 40; the judge decision is written with it, on the 125.
+
+## Research loop: the doctor against deepseek, MedQA letter-only (expected, written 2026-12-05 09:05 before the run)
+
+Section 5 (a) of PR #12 (owner, 2026-12-04): how much the doctor's own knowledge trails the judge's model.
+`eval/run_eval.py knowledge` (MedQA 300, seed 0 subset, letter only, 8 tokens, temperature 0, thinking off) on
+deepseek-v4.1-flash's server, label `deepseek-v4.1-flash`; the doctor's row is the Q5_K_M imatrix one above:
+**82.3% (77.6-86.2)**. No judge (exact letter). Runs beside `research-hop`'s scoring on the same server: 300 short
+calls, a few minutes of the judge's time.
+
+Expected: deepseek 80-88%, unparsed ≤ 3; paired against the doctor within ±5 points, with the interval touching 0 (the
+doctor is a medical fine-tune of a 27B; deepseek is a far larger general model answering without reasoning). A
+deepseek lead of ≥ 6 points with the interval above 0 would say the doctor's knowledge, not only retrieval, limits
+the answers; section 5 (b) (each model alone on the dev research questions) is the measure that decides that.

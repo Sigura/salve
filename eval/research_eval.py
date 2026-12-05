@@ -26,6 +26,8 @@ gate    replays the gate (salve.research.check) over a label's stored answers, w
 support-check  each support judge (SUPPORT_JUDGES) on a label's hand-labelled cited sentences
         (support_labels.jsonl): its "no" verdicts and the share the labels call supported. Into
         support_check-<judge>.jsonl.
+hop-pick  the model picks papers from each dev run's citation-hop pool (hop.jsonl, links.jsonl from `retrieval`),
+        into hop_pick.jsonl; the reference kept per run and question against the loop and the link-count cut.
 
 Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
 
@@ -37,10 +39,12 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py support-check --label NAME --judge-url URL [--judge-key-file F] [--variants base,quote,think]
+       eval/research_eval.py hop-pick --label NAME [--url URL]
 """
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -59,8 +63,8 @@ from stats import bootstrap  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
 from salve.consilium import Member  # noqa: E402
-from salve.research import (GATE_TURNS, MAX_SOURCES, PER_QUERY, RULES, Research, check, merge, query_string,  # noqa: E402
-                            search, sentences)
+from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, PER_QUERY, RULES, Research, check, hop, links,  # noqa: E402
+                            merge, pick, query_string, search, sentences)
 
 RESULTS = HERE / "results" / "research"
 ITEM_TRIES = 3  # a run question is tried again after a dropped connection, once the doctor answers again
@@ -95,6 +99,7 @@ SUPPORT_JUDGES = {
     "base": (SUPPORT_PROMPT, {}),
     "quote": (SUPPORT_QUOTE_PROMPT, {"max_tokens": 2000}),
     "think": (SUPPORT_PROMPT, {"max_tokens": 16000, "temperature": 1.0, "chat_template_kwargs": {"thinking": True}}),
+    "quote-think": (SUPPORT_QUOTE_PROMPT, {"max_tokens": 16000, "temperature": 1.0, "chat_template_kwargs": {"thinking": True}}),
 }
 
 
@@ -122,9 +127,15 @@ def run(args) -> int:
         p = trace_path(args.label, seed, qid)
         return p.exists() and json.loads(p.read_text())["error"] is None
     todo = [(seed, it) for seed in range(args.seeds) for it in items(args.split, args.ids) if not done(seed, it["id"])]
+    if args.reverse:
+        todo.reverse()
     print(f"{len(todo)} runs to do for {args.label}")
     sampling = settings.sampling
     for n, (seed, it) in enumerate(todo, 1):
+        # Another process may share the label (one from each end, --reverse): it may have done this run since the start.
+        if done(seed, it["id"]):
+            print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: done by another process", flush=True)
+            continue
         t0 = time.monotonic()
         events: list[dict] = []
         def one(events: list[dict], seed=seed, it=it) -> None:
@@ -135,7 +146,7 @@ def run(args) -> int:
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args), keep=args.keep,
+                                    reviewer=reviewer(args), reader=reader(args), keep=args.keep, hop=args.hop,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
@@ -285,13 +296,14 @@ def score(args) -> int:
     if args.reasons:
         return score_reasons(chat, args.label, scores, args.workers)
     path = facts_path if args.fact_only else scores
-    done = {(r["id"], r["seed"]) for r in read_jsonl(path, repair=True)}
-    if args.fact_only:
-        done |= {(r["id"], r["seed"]) for r in read_jsonl(scores)}
-    facts = {(r["id"], r["seed"]): r for r in read_jsonl(facts_path)}
+    done = {(r["id"], r["seed"]): r for r in (read_jsonl(scores) if args.fact_only else []) + read_jsonl(path, repair=True)}
+    # A row scored on a failed trace is stale once a replay has redone that trace: score it again (the report takes
+    # the last row per id and seed) and do not reuse its fact verdict.
+    facts = {(r["id"], r["seed"]): r for r in read_jsonl(facts_path) if r["error"] is None}
     by_id = {it["id"]: it for it in load()}
     traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
-    todo = [t for t in traces if (t["id"], t["seed"]) not in done]
+    todo = [t for t in traces if (t["id"], t["seed"]) not in done
+            or (done[(t["id"], t["seed"])]["error"] is not None and t["error"] is None)]
     print(f"{len(todo)} traces to score for {args.label}" + (" (fact only)" if args.fact_only else
           f" ({sum((t['id'], t['seed']) in facts for t in todo)} with a fact verdict already)"), flush=True)
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
@@ -363,17 +375,24 @@ def support_check(args) -> int:
                 append_jsonl(f, rec)
                 print(f"   {variant} {rec['id']} seed {rec['seed']}: "
                       + (rec["error"] if "error" in rec else "yes" if rec["supported"] else "no"), flush=True)
-        label = {(r["id"], r["seed"], r["sentence"]): r for r in labels}
-        recs = [r for r in read_jsonl(path) if (r["id"], r["seed"], r["sentence"]) in label]
-        ok = [r for r in recs if "error" not in r]
-        no = [r for r in ok if not r["supported"]]
-        wrong = [r for r in no if label[(r["id"], r["seed"], r["sentence"])]["label"] == "supported"]
-        strict = [r for r in wrong if not label[(r["id"], r["seed"], r["sentence"])]["borderline"]]
-        unsup = sum(r["label"] == "unsupported" for r in labels)
-        print(f"| {variant} | {len(ok)}/{len(labels)} | {len(recs) - len(ok)} | {len(no)} | {len(wrong)} "
-              f"({len(wrong) / max(1, len(no)):.0%}) | {len(strict)} ({len(strict) / max(1, len(no)):.0%}) | "
-              f"{len(no) - len(wrong)}/{unsup} | {sum(r['quotes_missing'] for r in ok)} |", flush=True)
+        print(support_check_row(args.label, variant), flush=True)
     return 0
+
+
+def support_check_row(label_name: str, variant: str) -> str:
+    """One judge's row of the support-check table, from its support_check-<variant>.jsonl so far."""
+    labels = read_jsonl(RESULTS / label_name / "support_labels.jsonl")
+    label = {(r["id"], r["seed"], r["sentence"]): r for r in labels}
+    recs = [r for r in read_jsonl(RESULTS / label_name / f"support_check-{variant}.jsonl")
+            if (r["id"], r["seed"], r["sentence"]) in label]
+    ok = [r for r in recs if "error" not in r]
+    no = [r for r in ok if not r["supported"]]
+    wrong = [r for r in no if label[(r["id"], r["seed"], r["sentence"])]["label"] == "supported"]
+    strict = [r for r in wrong if not label[(r["id"], r["seed"], r["sentence"])]["borderline"]]
+    unsup = sum(r["label"] == "unsupported" for r in labels)
+    return (f"| {variant} | {len(ok)}/{len(labels)} | {len(recs) - len(ok)} | {len(no)} | {len(wrong)} "
+            f"({len(wrong) / max(1, len(no)):.0%}) | {len(strict)} ({len(strict) / max(1, len(no)):.0%}) | "
+            f"{len(no) - len(wrong)}/{unsup} | {sum(r['quotes_missing'] for r in ok)} |")
 
 
 def replay(args) -> int:
@@ -398,7 +417,7 @@ def replay(args) -> int:
         draft = drafts.get((t["id"], t["seed"]))
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                             wait_loaded=pipe.wait_loaded, seed=t["seed"], gate=args.gate, rules=args.rules,
-                            reviewer=reviewer(args), draft=(lambda q, d=draft: d) if draft else None)
+                            reviewer=reviewer(args), reader=reader(args), draft=(lambda q, d=draft: d) if draft else None)
         notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
         skipped = {e["skipped"]["source"]: e["skipped"]["read"] for e in t["events"] if "skipped" in e}
         hits = [{**h, "text": notes[h["id"]].get("text", "") if h["id"] in notes else "",
@@ -411,7 +430,7 @@ def replay(args) -> int:
                                            stored=notes if args.role == "writer" else None))
         error = attempt(one, events, f"{t['id']} seed {t['seed']}", settings.model_url)
         rec = {"id": t["id"], "seed": t["seed"], "label": args.label, "url": args.url, "replay_of": args.source,
-               "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
+               **({"reader": args.reader_model or args.reader_url} if args.reader_url else {}), "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
         print(f"[{n}/{len(todo)}] {t['id']} seed {t['seed']}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
     return 0
@@ -422,6 +441,14 @@ def reviewer(args) -> Member | None:
         return None
     return Member(name=args.reviewer_model or "reviewer", url=args.reviewer_url, model=args.reviewer_model,
                   key_file=args.reviewer_key_file)
+
+
+def reader(args) -> Member | None:
+    if not args.reader_url:
+        return None
+    # The reader's server may be the judge's, shared with scoring: wait as long as the judge client does.
+    return Member(name=args.reader_model or "reader", url=args.reader_url, model=args.reader_model,
+                  key_file=args.reader_key_file, timeout=900)
 
 
 def replay_review(args) -> int:
@@ -602,6 +629,59 @@ def rerank(question: str, terms: list[str], labels: list[dict], results: list[li
     return (labels + ranked)[:MAX_SOURCES]
 
 
+def hop_pick(args) -> int:
+    """The model (--url) picks HOP_ADD papers from each dev paper run's citation-hop pool (hop.jsonl and the titles in
+    links.jsonl, both written by `retrieval`), into hop_pick.jsonl; prints the reference kept per run and question
+    for the loop, the link-count cut and the model's pick."""
+    by_id = {it["id"]: it for it in items("dev")}
+    runs = read_jsonl(RESULTS / args.label / "hop.jsonl")
+    if not runs:
+        raise SystemExit(f"no {RESULTS / args.label / 'hop.jsonl'}: run `retrieval --label {args.label}` first")
+    titles = {}
+    for r in read_jsonl(RESULTS / args.label / "links.jsonl"):
+        titles.update(r.get("titles") or {})
+    path = RESULTS / args.label / "hop_pick.jsonl"
+    done = {(r["id"], r["seed"]): r for r in read_jsonl(path, repair=True) if "error" not in r}
+    client = httpx.Client(timeout=600)
+    with path.open("a") as f:
+        for r in runs:
+            if (r["id"], r["seed"]) in done:
+                continue
+            cands = [(p, *titles.get(p, ["", ""])) for p in r["hop"]]
+            cands = [c for c in cands if c[1]]
+            t0 = time.monotonic()
+            try:
+                rec = {"id": r["id"], "seed": r["seed"], "candidates": len(cands),
+                       "picks": pick(client, args.url, by_id[r["id"]]["question"], cands, {"seed": r["seed"]})}
+            except (ValueError, RuntimeError, KeyError, httpx.HTTPError) as e:
+                rec = {"id": r["id"], "seed": r["seed"], "error": f"{type(e).__name__}: {e}"[:300]}
+            rec["seconds"] = round(time.monotonic() - t0, 1)
+            append_jsonl(f, rec)
+            if "error" not in rec:
+                done[(r["id"], r["seed"])] = rec
+            print(f"   {r['id']} seed {r['seed']}: {rec.get('error') or rec['picks']} ({rec['seconds']} s)", flush=True)
+    found: dict[str, dict[str, int]] = {}
+    for r in runs:
+        pmid = by_id[r["id"]]["reference"]["pmid"]
+        picks = done.get((r["id"], r["seed"]), {}).get("picks", [])
+        for name, hit in {"loop (8 kept)": r["loop_found"],
+                          f"loop + top {HOP_ADD} of the hop by links": r["loop_found"] or pmid in r["hop"][:HOP_ADD],
+                          f"loop + the model's {HOP_ADD} picks from the hop": r["loop_found"] or pmid in picks,
+                          "pool: the hop (ceiling)": r["loop_found"] or pmid in r["hop"]}.items():
+            per_q = found.setdefault(name, {})
+            per_q[r["id"]] = per_q.get(r["id"], 0) + hit
+    base = found["loop (8 kept)"]
+    errors = sum(1 for r in runs if (r["id"], r["seed"]) not in done)
+    print(f"\n{args.label}: {len(runs)} dev paper runs, {errors} without picks\n")
+    print("| search | runs with the reference | questions | gained | lost |\n|---|---|---|---|---|")
+    for name, per_q in found.items():
+        gained = sorted(q for q in per_q if per_q[q] > base[q])
+        lost = sorted(q for q in per_q if per_q[q] < base[q])
+        print(f"| {name} | {sum(per_q.values())}/{len(runs)} | {sum(v > 0 for v in per_q.values())}/{len(per_q)} | "
+              f"{len(gained)} {' '.join(gained)} | {len(lost)} {' '.join(lost)} |")
+    return 0
+
+
 def retrieval(args) -> int:
     """Replays the search on a label's stored planner queries (dev only, Europe PMC, no model): the reference
     paper in the kept sources per variant of the pool and the cut."""
@@ -646,7 +726,24 @@ def retrieval(args) -> int:
             if n % 50 == 0:
                 print(f"fetched {n}/{len(todo)}", flush=True)
 
+    def loop_kept(t: dict) -> list[dict]:
+        stored = next(e["hits"] for e in t["events"] if "hits" in e)
+        labels = [{**h, "abstract": h["title"]} for h in stored if h.get("source") == "openfda"]
+        return (labels + merge([cache[(variant(q, "loop")["query"], q.get("sort"))][:PER_QUERY]
+                                for q in plans[(t["id"], t["seed"])]]))[:MAX_SOURCES]
+    links_path = RESULTS / args.label / "links.jsonl"
+    links_of = {r["pmid"]: r for r in read_jsonl(links_path, repair=True)}
+    todo = sorted({h["pmid"] for t in traces for h in loop_kept(t) if h.get("pmid")} - set(links_of))
+    print(f"{len(todo)} kept papers to link", flush=True)
+    with links_path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
+        for n, rec in enumerate(pool.map(lambda p: links(web, p), todo), 1):
+            links_of[rec["pmid"]] = rec
+            append_jsonl(f, rec)
+            if n % 50 == 0:
+                print(f"linked {n}/{len(todo)}", flush=True)
+
     found: dict[str, dict[str, int]] = {}
+    runs = []
     for t in traces:
         pmid, question = by_id[t["id"]]["reference"]["pmid"], by_id[t["id"]]["question"]
         stored = next(e["hits"] for e in t["events"] if "hits" in e)
@@ -661,11 +758,19 @@ def retrieval(args) -> int:
                 "citation-sorted twins first, 8 kept": (labels + merge(
                     [r for q, r in zip(qs, results("loop")) if q.get("sort")] +
                     [r for q, r in zip(qs, results("loop")) if not q.get("sort")]))[:MAX_SOURCES],
-                "12 kept": (labels + merge(results("loop"), limit=12))[:12]}
-        anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, POOL, FETCH)}
+                "12 kept": (labels + merge(results("loop"), limit=12))[:12],
+                "25 per query, 8 kept": (labels + merge(results("loop", POOL)))[:MAX_SOURCES],
+                "25 per query, 12 kept": (labels + merge(results("loop", POOL), limit=12))[:12]}
+        linked = hop(kept["loop (5 per query, 8 kept)"], links_of)
+        runs.append({"id": t["id"], "seed": t["seed"], "loop_found": any(h.get("pmid") == pmid for h in kept["loop (5 per query, 8 kept)"]),
+                     "hop": linked})
+        kept[f"loop + top {HOP_ADD} of the citation hop"] = kept["loop (5 per query, 8 kept)"] + [{"pmid": p} for p in linked[:HOP_ADD]]
+        anywhere = {f"pool: top {k} of any query": [h for r in results("loop", k) for h in r] for k in (PER_QUERY, 10, POOL, 50, FETCH)}
+        anywhere["pool: top 100 of any query or the citation hop"] = anywhere[f"pool: top {FETCH} of any query"] + [{"pmid": p} for p in linked]
         for name, hits in {**anywhere, **kept}.items():
             per_q = found.setdefault(name, {})
             per_q[t["id"]] = per_q.get(t["id"], 0) + any(h.get("pmid") == pmid for h in hits)
+    write_atomic(RESULTS / args.label / "hop.jsonl", "".join(json.dumps(r) + "\n" for r in runs))
     base = found["loop (5 per query, 8 kept)"]
     print(f"\n{args.label}: {len(traces)} runs on {len(base)} dev paper questions\n")
     print("| search | runs with the reference | questions | gained | lost |\n|---|---|---|---|---|")
@@ -730,7 +835,7 @@ def report(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval",
-                                        "support-check"])
+                                        "support-check", "hop-pick"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -741,6 +846,11 @@ def main() -> int:
     ap.add_argument("--judge-model")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
+    # REVERSE=1 in the environment too: scripts/research_eval.sh cannot be edited while services run it (bash reads it
+    # lazily), and the second process of a split row is started through it.
+    ap.add_argument("--reverse", action="store_true", default=os.environ.get("REVERSE") == "1",
+                    help="run: the runs to do in reverse order, so a second process on the same label meets the first in "
+                         "the middle (each skips runs the other has finished); also REVERSE=1")
     ap.add_argument("--base", help="report: the label to compare with, paired per question")
     ap.add_argument("--gate", action="store_true", help="run, replay: the loop with its gate (salve.research.check)")
     ap.add_argument("--no-research", action="store_true",
@@ -752,6 +862,8 @@ def main() -> int:
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
     ap.add_argument("--plan-prompt", type=Path, help="run: a file whose text replaces the planner's prompt (a candidate)")
+    ap.add_argument("--hop", action="store_true",
+                    help="run: the citation hop after the merge (papers the kept ones cite or are cited by, picked by the model)")
     ap.add_argument("--search-only", action="store_true",
                     help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
                          "reference found without an answer")
@@ -765,6 +877,9 @@ def main() -> int:
     ap.add_argument("--reviewer-url", help="run, replay, review: the reviewer model's server (another model than --url)")
     ap.add_argument("--reviewer-model", help="its model name (also the name in review-<name>.jsonl)")
     ap.add_argument("--reviewer-key-file")
+    ap.add_argument("--reader-url", help="run, replay: another model's server that writes the notes (the reader role)")
+    ap.add_argument("--reader-model", help="its model name")
+    ap.add_argument("--reader-key-file")
     ap.add_argument("--source", help="replay: the label whose stored traces are replayed")
     ap.add_argument("--variants", default="base,quote,think",
                     help=f"support-check: support judges to check, of {', '.join(SUPPORT_JUDGES)}")
@@ -776,7 +891,8 @@ def main() -> int:
     if args.command == "replay" and not (args.role and args.source):
         ap.error("replay needs --role and --source")
     return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
-            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check}[args.command](args)
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
+            "hop-pick": hop_pick}[args.command](args)
 
 
 if __name__ == "__main__":

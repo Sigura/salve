@@ -3,8 +3,8 @@
 # scores each arm with the judge, prints the report of each arm against the first, then idles:
 #   devbox serve research-replay --llm local -- env SERVE_DEV=CUDA3 SOURCE=research-dev-retry GATE=1 \
 #       ARMS="research-dev-write research-dev-draft:research-none-dev" scripts/research_replay.sh
-# Env: SOURCE (the label replayed), ARMS (space-separated LABEL or LABEL:DRAFT_FROM, a --no-research label whose
-#      answers are the drafts), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
+# Env: SOURCE (the label replayed), ARMS (space-separated LABEL[:DRAFT_FROM][@READER_ID]: DRAFT_FROM a --no-research
+#      label whose answers are the drafts, READER_ID a provider server ID whose model writes the notes), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
 #      PORT (8097), SERVE_RESTARTS (3, as in research_eval.sh), JUDGE_ID (deepseek-v4.1-flash),
 #      JUDGE=later (replays only; score later with JUDGE=only),
 #      FACT_ONLY=1 (score and report fact right only: one judge call per answer),
@@ -42,15 +42,23 @@ replays() {
         sleep 5
     done
     curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 10 min"; tail -20 "$log"; return 1; }
-    local arm label draft
+    local arm label draft rid
     for arm in $ARMS; do
-        label=${arm%%:*}
+        rid=""
+        [[ $arm == *@* ]] && rid=${arm#*@}
+        arm=${arm%%@*}
+        label=${arm%%[:@]*}
         draft=""
         [[ $arm == *:* ]] && draft=${arm#*:}
-        echo "== replay $ROLE of $SOURCE -> $label${draft:+ (drafts from $draft)}"
+        local reader=() rkey
+        if [[ -n $rid ]]; then
+            rkey=$(server_var "$rid" KEY)
+            reader=(--reader-url "$(server_var "$rid" URL)" ${rkey:+--reader-key-file "$rkey"})
+        fi
+        echo "== replay $ROLE of $SOURCE -> $label${draft:+ (drafts from $draft)}${rid:+ (reader $rid)}"
         python -I eval/research_eval.py replay --role "$ROLE" --source "$SOURCE" --label "$label" --split "$SPLIT" \
             --url "http://127.0.0.1:$PORT/v1" $([[ ${GATE:-0} == 1 ]] && echo --gate) ${RULES:+--rules "$RULES"} \
-            ${draft:+--draft-from "$draft"} || return 1
+            ${draft:+--draft-from "$draft"} "${reader[@]}" || return 1
     done
 }
 
@@ -62,8 +70,15 @@ run() {
     [[ -f $MODEL ]] || { echo "no model $MODEL" >&2; return 1; }
     [[ -d eval/results/research/$SOURCE ]] || { echo "no traces of $SOURCE" >&2; return 1; }
     [[ -z ${RULES:-} || -d $RULES ]] || { echo "no rules folder $RULES" >&2; return 1; }
-    local arm
+    local arm rid rurl
     for arm in $ARMS; do
+        if [[ $arm == *@* ]]; then
+            rid=${arm#*@}
+            rurl=$(server_var "$rid" URL)
+            [[ -n $rurl ]] || { echo "no server URL for reader $rid (not started with --llm?)" >&2; return 1; }
+            curl -sS -m 120 "${rurl%/v1}/health" >/dev/null || { echo "reader $rid does not answer /health" >&2; return 1; }
+        fi
+        arm=${arm%%@*}
         [[ $arm != *:* || -d eval/results/research/${arm#*:} ]] || { echo "no drafts label ${arm#*:}" >&2; return 1; }
     done
     local judge_url="" judge_key=""
@@ -77,15 +92,15 @@ run() {
     [[ $JUDGE == later ]] && { echo "== replays done; score with JUDGE=only"; return 0; }
     local first=""
     for arm in $ARMS; do
-        echo "== score ${arm%%:*} with $JUDGE_ID"
-        python -I eval/research_eval.py score --label "${arm%%:*}" --judge-url "$judge_url" \
+        echo "== score ${arm%%[:@]*} with $JUDGE_ID"
+        python -I eval/research_eval.py score --label "${arm%%[:@]*}" --judge-url "$judge_url" \
             ${judge_key:+--judge-key-file "$judge_key"} $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) \
             $([[ ${REASONS:-0} == 1 ]] && echo --reasons) || return 1
         [[ ${REASONS:-0} == 1 ]] && continue
-        echo "== report ${arm%%:*}"
-        python -I eval/research_eval.py report --label "${arm%%:*}" --split "$SPLIT" ${first:+--base "$first"} \
+        echo "== report ${arm%%[:@]*}"
+        python -I eval/research_eval.py report --label "${arm%%[:@]*}" --split "$SPLIT" ${first:+--base "$first"} \
             $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) || return 1
-        first=${first:-${arm%%:*}}
+        first=${first:-${arm%%[:@]*}}
     done
 }
 

@@ -12,7 +12,9 @@
 #      NO_RESEARCH=1 (the control row: the doctor's plain chat answer, no search), RULES (a rules folder instead of
 #      salve/rules, e.g. a candidate under salve/rules-candidates), KEEP (merged hits kept for the reader, 8),
 #      PLAN_PROMPT (a file whose text replaces the planner's prompt), SEARCH_ONLY=1 (each run stops after the search:
-#      reference found only, no answer, so no scoring).
+#      reference found only, no answer, so no scoring), HOP_PICK=1 (instead of the run: the doctor picks papers from
+#      the citation-hop pool of LABEL's stored dev runs, `research_eval.py hop-pick`; run `retrieval` first; no judge),
+#      HOP=1 (the loop with the citation hop: the model picks 2 papers the kept ones cite or are cited by).
 set -euo pipefail
 export SERVE_RESTARTS=${SERVE_RESTARTS:-3}
 cd "$(dirname "$0")/.."
@@ -41,7 +43,7 @@ run() {
     [[ $JUDGE == now || $JUDGE == later || $JUDGE == only ]] || { echo "JUDGE must be now, later or only" >&2; return 1; }
     [[ -z ${RULES:-} || -d $RULES ]] || { echo "no rules folder $RULES" >&2; return 1; }
     [[ -z ${PLAN_PROMPT:-} || -f $PLAN_PROMPT ]] || { echo "no planner prompt file $PLAN_PROMPT" >&2; return 1; }
-    [[ ${SEARCH_ONLY:-0} != 1 ]] || JUDGE=later
+    [[ ${SEARCH_ONLY:-0} != 1 && ${HOP_PICK:-0} != 1 ]] || JUDGE=later
     local judge_url="" judge_key=""
     if [[ $JUDGE != later ]]; then
         judge_url=$(server_var "$JUDGE_ID" URL)
@@ -59,7 +61,7 @@ run() {
         reviewer=(--reviewer-url "$rurl" --reviewer-model "$REVIEWER_ID" ${rkey:+--reviewer-key-file "$rkey"})
     fi
     if [[ $JUDGE != only ]]; then run_traces || return 1; fi
-    [[ $JUDGE == later ]] && { echo "== traces done; score with JUDGE=only"; return 0; }
+    [[ $JUDGE == later ]] && { [[ ${HOP_PICK:-0} == 1 ]] || echo "== traces done; score with JUDGE=only"; return 0; }
     echo "== score with $JUDGE_ID"
     python -I eval/research_eval.py score --label "$LABEL" --judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"}
     echo "== report"
@@ -83,11 +85,16 @@ run_traces() {
     done
     curl -sf -m 2 "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 10 min"; tail -20 "$log"; return 1; }
 
+    if [[ ${HOP_PICK:-0} == 1 ]]; then
+        echo "== hop-pick $LABEL"
+        python -I eval/research_eval.py hop-pick --label "$LABEL" --url "http://127.0.0.1:$PORT/v1"
+        return
+    fi
     echo "== run $LABEL ($SPLIT, $SEEDS seeds)"
     python -I eval/research_eval.py run --label "$LABEL" --url "http://127.0.0.1:$PORT/v1" --seeds "$SEEDS" --split "$SPLIT" \
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
         ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} ${PLAN_PROMPT:+--plan-prompt "$PLAN_PROMPT"} \
-        $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) \
+        $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) $([[ ${HOP:-0} == 1 ]] && echo --hop) \
         "${reviewer[@]}" || return 1
 }
 
