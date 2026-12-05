@@ -496,6 +496,8 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-retry` (base of the hop pair) | held out | 0.267 | 0.461 | 0.702 | 26/60 | 176 | found 0.27-0.33, fact right 0.44-0.52, ~240 s | as expected (found at the bottom); vs none −0.056 (interval −0.161 to +0.056) |
 | `research-hop` (citation hop) | held out | 0.556 | 0.667 | 0.776 | 35/60 | 313 | vs retry: found +0.18 to +0.28, fact right +0.03 to +0.10, ≤ 4 worse; bar interval above 0 | found +0.289; fact right **+0.206** (interval +0.106 to +0.311), 3 worse; s not comparable (two GPUs). **Passes**: on by default. vs none **+0.150** (+0.039 to +0.267): stop criterion met |
 | `deepseek-v4.1-flash` MedQA letter-only (vs the doctor) | MedQA 300 | – | 78.0% (doctor 82.3%) | – | – | 39 | deepseek 80-88%, within ±5 of the doctor, interval touching 0; unparsed ≤ 3 | **below its range**; −4.3 points (interval −9.7 to +0.7), 27 vs 40 discordant; 0 unparsed. The doctor does not trail on knowledge |
+| `research-sjcheck3` (four support judges, 125 hand labels) | dev | – | – | – | – | | `quote-think` wrong among "no" 15-30%; most likely no judge ≤ 10% (≤ 15% strict) with ≥ 85% found | `quote-think` **42%**, above; base 53%, quote 35%, think 40% (balanced accuracy 0.65 / 0.80 / 0.78 / 0.75). **None passes**; `base` stays, quality keeps its caveat |
+| `research-review` (reviewer Qwen3.8, 125 hand labels) | dev | – | – | – | – | | balanced accuracy 0.55-0.68 (sensitivity 0.35-0.60, specificity 0.75-0.92); bar ≥ 0.55 | **0.500** (0.06 / 0.94): 17 flags in 85 answers. **Under the bar**: no dev row (`research-dev-review` not run), step 5 stays off |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1876,3 +1878,69 @@ doctor on GPU 3, dev, 3 seeds, paired against `research-dev-hop` (fact right 0.5
   20-40% of answers.
 - Bar for a held-out row (the owner's call then): quality interval above 0 and fact right not below −0.03.
 - Time: 90 runs at ~260-300 s ≈ 7 h, then full scoring on deepseek ~3 h (hop answers ~2 min a trace).
+
+## Research loop: four support judges on the 125 hand labels, result (`research-sjcheck3`, 2026-12-05 15:42)
+
+Against `## Research loop: new support labels, by the agent (expected ...)`. `devbox serve research-sjcheck3 --llm local
+-- scripts/wait_for_log.sh .devbox/logs/salve-serve-research-hop-score.log env LABEL=research-dev-hop
+VARIANTS=base,quote,think,quote-think scripts/research_support_check.sh` (11:55-15:42, ~3.8 h; expected ~3-4 h),
+deepseek-v4.1-flash, the 40 fresh labels; 1 error (`quote-think`, one sentence).
+
+On the 40 fresh (`research-dev-hop/support_labels.jsonl`, 10 unsupported, 14 borderline):
+
+| judge | "no" | wrong among "no" | without borderline | unsupported found | quotes not in the text |
+|---|---|---|---|---|---|
+| `base` | 20 | 11 (55%) | 6 (30%) | 9/10 | 0 |
+| `quote` | 15 | 7 (47%) | 4 (27%) | 8/10 | 7 |
+| `think` | 16 | 8 (50%) | 4 (25%) | 8/10 | 0 |
+| `quote-think` | 16 | 10 (62%) | 6 (38%) | 6/10 | 1 |
+
+Pooled on the 125 (the 85 as relabelled + the 40; 47 unsupported, 78 supported):
+
+| judge | "no" | wrong among "no" (bar ≤ 10%) | without borderline (≤ 15%) | unsupported found (≥ 85%) | balanced accuracy |
+|---|---|---|---|---|---|
+| `base` | 94 | 50 (53%) | 31 (33%) | 44/47 (94%) | 0.65 |
+| `quote` | 63 | 22 (35%) | 13 (21%) | 41/47 (87%) | 0.80 |
+| `think` | 73 | 29 (40%) | 13 (18%) | 44/47 (94%) | 0.78 |
+| `quote-think` | 72 | 30 (42%) | 17 (24%) | 42/47 (89%) | 0.75 |
+
+With the first labels of the 85 instead (55 unsupported): wrong among "no" 45 / 29 / 32 / 33%, balanced accuracy
+0.67 / 0.78 / 0.79 / 0.76: same order, none closer to the bar.
+
+- Against the expectation: `quote-think` wrong among "no" on the 125 **42%** (expected 15-30%; 33% with the first
+  labels): above the range. On the 40 alone every judge is wrong on about half its "no"s, which the relabel already
+  showed (base wrong on 12 of its 20 "no"s there). **No judge passes** (≤ 10%, ≤ 15% strict, ≥ 85% found), as
+  expected; quality stays a caveated number.
+- Ranking holds on both label versions: `quote` least wrong and highest balanced accuracy (0.80), `base` worst
+  (0.65). Thinking adds nothing over `quote` (`quote-think` 0.75, ~3x slower).
+- `quote`'s 7 quotes not in the text (6 sentences): 5 are "..." elisions joining two verbatim passages, 2 are near
+  paraphrases (`rs-tx-07` seed 0, `rs-dx-10` seed 2); every one of the 6 verdicts matches its label. As on the 85:
+  not made-up quotes.
+- Decision: the support-judge prompt work stays stopped; `base` stays the scoring judge (rescoring the stored rows
+  is not done). A lead, not a pass: `quote` is less wrong than `base` by 18 points on the 125 at 7 points lower
+  recall; switching the quality judge to it would rescore every row and needs its own expectation (owner's call).
+
+## Research loop: the reviewer against the hand labels, result (`research-review`, 2026-12-05 15:26)
+
+Against `## Research loop: the reviewer against the hand labels (expected ...)`. `review --labels` with Qwen3.8-27B
+(thinking off, llm_coder's `qwen38`) on the 85 answers that hold a labelled sentence (57 `research-dev-retry-sj`
+with `support_labels_relabel`, 28 `research-dev-hop` with `support_labels`); the run that counts started 15:14:55
+after five starts failed at once on a 401 (key file), and ended 15:26 (~11 min; expected 1-1.5 h). 0 errors.
+
+| set | sensitivity | specificity | balanced accuracy |
+|---|---|---|---|
+| `research-dev-retry-sj` (85 labels) | 2/37 = 0.05 | 46/48 = 0.96 | 0.51 |
+| `research-dev-hop` (40 labels) | 1/10 = 0.10 | 27/30 = 0.90 | 0.50 |
+| pooled (125) | 3/47 = 0.06 | 73/78 = 0.94 | **0.500** |
+| pooled, without borderline (71) | 0/18 = 0.00 | 48/53 = 0.91 | 0.45 |
+
+- Against the expectation: balanced accuracy **0.500** (expected 0.55-0.68): **below the range and under the 0.55
+  bar**. Sensitivity 0.06 (expected 0.35-0.60), specificity 0.94 (0.75-0.92, just above); without borderline 0.45
+  (within ±0.08: no, −0.05 but at chance); the two sets within 0.10 of each other (0.51 / 0.50): yes.
+- Why: the reviewer hardly flags. 17 flags in 14 of the 85 answers; 15 of them name a cited sentence verbatim, 2 name
+  none (not a matching artefact: none of the 2 is within 0.8 of a cited sentence), and 8 land on labelled sentences,
+  3 of them unsupported. At this rate it is a near no-op, at chance on what it does flag.
+- By the rule set before: **no end-to-end row**. `scripts/research_after_review.sh` (`research-dev-review`, started
+  15:23) read the pooled 0.500 and ended "under the bar: no row"; the expectation `## Research loop: the reviewer in
+  the loop, dev row (expected ...)` is not run. The reviewer prompt is not tuned on these labels; step 5 stays off
+  (`REVIEWER_ID` opt-in).

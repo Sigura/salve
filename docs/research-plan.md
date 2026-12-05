@@ -3,7 +3,7 @@
 Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
 as its own commit with its numbers in `docs/doctor-model.md`.
 
-Status (2026-12-05, 13:35): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
+Status (2026-12-05, 19:40): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
 and #10 (merged); the citation hop and the support-judge check in #12 (open). Results, each against its written
 expectation in `docs/doctor-model.md` (overall table: its section "scores against expectations"):
 - Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
@@ -30,9 +30,11 @@ expectation in `docs/doctor-model.md` (overall table: its section "scores agains
   doctor alone: 0.43), so retrieval is the main limit.
 - Doctor vs deepseek (dev only): MedQA letter-only deepseek 78.0% vs the doctor 82.3% (−4.3, interval −9.7 to
   +0.7): the doctor does not trail on knowledge.
-- Next: the four support judges on 40 new labels (none passed on the 85), then the decision on the 125; each model
-  alone on the dev research questions (5 b, `ANSWER_ID`), two judges; the reviewer (step 5, unblocked by the stop
-  criterion), scored against the hand labels.
+- Support judge on 125 hand labels (2026-12-05): none of the four passes (wrong among "no" 35-53%; `quote` best,
+  balanced accuracy 0.80); `base` stays, quality keeps its caveat.
+- The reviewer (step 5, Qwen3.8) against the 125 labels: balanced accuracy 0.500 (flags 17 sentences in 85 answers),
+  under the 0.55 bar: no dev row, stays off.
+- Next: each model alone on the dev research questions (5 b, `ANSWER_ID`), two judges (running).
 
 ## Hosts
 
