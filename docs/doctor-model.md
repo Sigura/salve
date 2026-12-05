@@ -1863,3 +1863,16 @@ unsupported (47 of 125; 18 of 71 without borderline). Only answers with a labell
 - Bar for the end-to-end rows (unchanged): balanced accuracy ≥ 0.55. Under it, no row; the reviewer prompt is not
   tuned on these labels (they are the only truth left for it).
 - Time: 85 reviews at ~30-60 s on Qwen3.8 (shared with judge 2 at `--parallel 1`): ~1-1.5 h.
+
+## Research loop: the reviewer in the loop, dev row (expected, written 2026-12-05 15:25 before the run)
+
+Runs only if the replay above reaches balanced accuracy ≥ 0.55 pooled over the 125 labels
+(`scripts/research_after_review.sh` checks it after `research-review` ends, then starts the row by itself):
+`research-dev-review` = `research-dev-hop`'s loop (gate, hop) plus the Qwen3.8 reviewer (`REVIEWER_ID=qwen3.8-27b`),
+doctor on GPU 3, dev, 3 seeds, paired against `research-dev-hop` (fact right 0.578, 214 s a run).
+
+- Expected (from the reviewer's first expectation): quality +0.02 to +0.06, fact right within ±0.03, ≤ 3 questions
+  worse; seconds +20 to +40% (one review call, a flag judgement and a rewrite in a minority of answers); valid flags in
+  20-40% of answers.
+- Bar for a held-out row (the owner's call then): quality interval above 0 and fact right not below −0.03.
+- Time: 90 runs at ~260-300 s ≈ 7 h, then full scoring on deepseek ~3 h (hop answers ~2 min a trace).
