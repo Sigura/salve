@@ -1750,3 +1750,16 @@ Reading: one labeller's supported/unsupported line moves on ~1 in 7 sentences, n
 "wrong among no" bar is close to that label noise on the borderline sentences, but the judges' errors are 2-5x that,
 so the judge, not the labels, is the main problem. `research-sjcheck3` (queued after the hop rescore) runs the four
 judges on the 40; the judge decision is written with it, on the 125.
+
+## Research loop: the doctor against deepseek, MedQA letter-only (expected, written 2026-12-05 09:05 before the run)
+
+Section 5 (a) of PR #12 (owner, 2026-12-04): how much the doctor's own knowledge trails the judge's model.
+`eval/run_eval.py knowledge` (MedQA 300, seed 0 subset, letter only, 8 tokens, temperature 0, thinking off) on
+deepseek-v4.1-flash's server, label `deepseek-v4.1-flash`; the doctor's row is the Q5_K_M imatrix one above:
+**82.3% (77.6-86.2)**. No judge (exact letter). Runs beside `research-hop`'s scoring on the same server: 300 short
+calls, a few minutes of the judge's time.
+
+Expected: deepseek 80-88%, unparsed ≤ 3; paired against the doctor within ±5 points, with the interval touching 0 (the
+doctor is a medical fine-tune of a 27B; deepseek is a far larger general model answering without reasoning). A
+deepseek lead of ≥ 6 points with the interval above 0 would say the doctor's knowledge, not only retrieval, limits
+the answers; section 5 (b) (each model alone on the dev research questions) is the measure that decides that.
