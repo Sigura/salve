@@ -1,0 +1,2430 @@
+{
+ "task": "knowledge",
+ "label": "deepseek-v4.1-flash",
+ "served_model": "deepseek-v4.1-flash",
+ "url": "http://llm-local:8080/v1",
+ "note": "",
+ "sampling": {
+  "temperature": 0.7,
+  "top_p": 0.8,
+  "top_k": 20,
+  "min_p": 0
+ },
+ "system_prompt": true,
+ "max_tokens": 1500,
+ "judge": null,
+ "started": "2026-12-05 09:20:53",
+ "wall_seconds": 11641.49886894226,
+ "summary": {
+  "n": 300,
+  "acc": 0.78,
+  "acc_ci": [
+   0.7297464012422271,
+   0.8231732779590409
+  ],
+  "unparsed": 0,
+  "seconds_per_item": 38.80328108262426
+ },
+ "items": [
+  {
+   "id": "medqa-0000",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 128.9033024229575
+  },
+  {
+   "id": "medqa-0002",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 116.11492429184727
+  },
+  {
+   "id": "medqa-0003",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 123.54145345208235
+  },
+  {
+   "id": "medqa-0004",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 151.39275887794793
+  },
+  {
+   "id": "medqa-0006",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 88.16150074382313
+  },
+  {
+   "id": "medqa-0018",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 120.48166901501827
+  },
+  {
+   "id": "medqa-0025",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 89.53124344698153
+  },
+  {
+   "id": "medqa-0027",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 121.79539933498017
+  },
+  {
+   "id": "medqa-0028",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 98.78815601114184
+  },
+  {
+   "id": "medqa-0029",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 150.71291618514806
+  },
+  {
+   "id": "medqa-0030",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 117.67498673219234
+  },
+  {
+   "id": "medqa-0033",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 155.58203818788752
+  },
+  {
+   "id": "medqa-0038",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 65.36742802010849
+  },
+  {
+   "id": "medqa-0044",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 120.05359910498373
+  },
+  {
+   "id": "medqa-0046",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 91.70678447093815
+  },
+  {
+   "id": "medqa-0054",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 95.09806827409193
+  },
+  {
+   "id": "medqa-0064",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 119.01466070697643
+  },
+  {
+   "id": "medqa-0067",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 122.6264686549548
+  },
+  {
+   "id": "medqa-0073",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 122.06505659385584
+  },
+  {
+   "id": "medqa-0074",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 121.57732827099971
+  },
+  {
+   "id": "medqa-0079",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 123.97308554686606
+  },
+  {
+   "id": "medqa-0080",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 117.2450536119286
+  },
+  {
+   "id": "medqa-0082",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 124.59247385011986
+  },
+  {
+   "id": "medqa-0083",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 116.2481832690537
+  },
+  {
+   "id": "medqa-0084",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 123.97521472303197
+  },
+  {
+   "id": "medqa-0086",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 86.40852472814731
+  },
+  {
+   "id": "medqa-0092",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 120.28960935515352
+  },
+  {
+   "id": "medqa-0093",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 117.68114327802323
+  },
+  {
+   "id": "medqa-0095",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 61.95118963299319
+  },
+  {
+   "id": "medqa-0098",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 86.23417866416276
+  },
+  {
+   "id": "medqa-0102",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 91.02868180000223
+  },
+  {
+   "id": "medqa-0118",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 91.39995093597099
+  },
+  {
+   "id": "medqa-0125",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 91.97101221093908
+  },
+  {
+   "id": "medqa-0127",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 91.92476221802644
+  },
+  {
+   "id": "medqa-0128",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 101.18397510400973
+  },
+  {
+   "id": "medqa-0130",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 121.84674227796495
+  },
+  {
+   "id": "medqa-0141",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 149.6721859429963
+  },
+  {
+   "id": "medqa-0143",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 90.90611102990806
+  },
+  {
+   "id": "medqa-0145",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 117.44540539989248
+  },
+  {
+   "id": "medqa-0147",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 68.22904598107561
+  },
+  {
+   "id": "medqa-0151",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 92.76596357789822
+  },
+  {
+   "id": "medqa-0161",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 92.93547894107178
+  },
+  {
+   "id": "medqa-0164",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 115.04359076381661
+  },
+  {
+   "id": "medqa-0165",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 115.06494068098255
+  },
+  {
+   "id": "medqa-0166",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 91.71106818388216
+  },
+  {
+   "id": "medqa-0168",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 88.863727907883
+  },
+  {
+   "id": "medqa-0170",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 56.80234946496785
+  },
+  {
+   "id": "medqa-0183",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 86.83473114203662
+  },
+  {
+   "id": "medqa-0186",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 121.1101506059058
+  },
+  {
+   "id": "medqa-0187",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 121.33719199500047
+  },
+  {
+   "id": "medqa-0191",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 89.6132544761058
+  },
+  {
+   "id": "medqa-0194",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 120.32655026693828
+  },
+  {
+   "id": "medqa-0200",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 88.29948509391397
+  },
+  {
+   "id": "medqa-0202",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 89.06999575090595
+  },
+  {
+   "id": "medqa-0205",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 118.01954806596041
+  },
+  {
+   "id": "medqa-0206",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 85.31004736991599
+  },
+  {
+   "id": "medqa-0207",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 117.08591047488153
+  },
+  {
+   "id": "medqa-0223",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 92.83598586404696
+  },
+  {
+   "id": "medqa-0235",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 118.17811116296798
+  },
+  {
+   "id": "medqa-0236",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 124.43772049783729
+  },
+  {
+   "id": "medqa-0237",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 118.60150845604949
+  },
+  {
+   "id": "medqa-0239",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 119.95363380410708
+  },
+  {
+   "id": "medqa-0240",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 95.62208066508174
+  },
+  {
+   "id": "medqa-0243",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 60.846310154069215
+  },
+  {
+   "id": "medqa-0245",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 146.91700526396744
+  },
+  {
+   "id": "medqa-0253",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 91.95313526387326
+  },
+  {
+   "id": "medqa-0254",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 87.33859415305778
+  },
+  {
+   "id": "medqa-0255",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 60.540819159010425
+  },
+  {
+   "id": "medqa-0265",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 124.08064703014679
+  },
+  {
+   "id": "medqa-0266",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 124.69685275410302
+  },
+  {
+   "id": "medqa-0267",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 118.93701396789402
+  },
+  {
+   "id": "medqa-0271",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 44.56039570691064
+  },
+  {
+   "id": "medqa-0273",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.940138878999278
+  },
+  {
+   "id": "medqa-0276",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 6.275100574828684
+  },
+  {
+   "id": "medqa-0283",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 6.134751921053976
+  },
+  {
+   "id": "medqa-0285",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.839190169004723
+  },
+  {
+   "id": "medqa-0286",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 4.896477129077539
+  },
+  {
+   "id": "medqa-0291",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.615246608154848
+  },
+  {
+   "id": "medqa-0299",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.934373122872785
+  },
+  {
+   "id": "medqa-0300",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 5.238254184136167
+  },
+  {
+   "id": "medqa-0306",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 6.145873709116131
+  },
+  {
+   "id": "medqa-0309",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 6.698404047172517
+  },
+  {
+   "id": "medqa-0314",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 5.238541818922386
+  },
+  {
+   "id": "medqa-0316",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.516355745028704
+  },
+  {
+   "id": "medqa-0322",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 40.80979944393039
+  },
+  {
+   "id": "medqa-0324",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 34.54269404197112
+  },
+  {
+   "id": "medqa-0327",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.424843786051497
+  },
+  {
+   "id": "medqa-0331",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.730759789003059
+  },
+  {
+   "id": "medqa-0335",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.822952846996486
+  },
+  {
+   "id": "medqa-0339",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.518337940098718
+  },
+  {
+   "id": "medqa-0346",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.140122261131182
+  },
+  {
+   "id": "medqa-0349",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 6.236404734896496
+  },
+  {
+   "id": "medqa-0358",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.408396831015125
+  },
+  {
+   "id": "medqa-0365",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.274308793013915
+  },
+  {
+   "id": "medqa-0367",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 35.327922106022015
+  },
+  {
+   "id": "medqa-0369",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 4.628003485966474
+  },
+  {
+   "id": "medqa-0373",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.364528032019734
+  },
+  {
+   "id": "medqa-0376",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 5.966446505859494
+  },
+  {
+   "id": "medqa-0378",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 35.03279243595898
+  },
+  {
+   "id": "medqa-0382",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.050723036983982
+  },
+  {
+   "id": "medqa-0385",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 41.11627083597705
+  },
+  {
+   "id": "medqa-0386",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.7201191920321435
+  },
+  {
+   "id": "medqa-0387",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.532533950172365
+  },
+  {
+   "id": "medqa-0389",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.081117286114022
+  },
+  {
+   "id": "medqa-0390",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.962206309195608
+  },
+  {
+   "id": "medqa-0391",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.840439345920458
+  },
+  {
+   "id": "medqa-0393",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.366358478087932
+  },
+  {
+   "id": "medqa-0398",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.613276346120983
+  },
+  {
+   "id": "medqa-0406",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.064586821012199
+  },
+  {
+   "id": "medqa-0408",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 34.691787710180506
+  },
+  {
+   "id": "medqa-0416",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.536914897151291
+  },
+  {
+   "id": "medqa-0418",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.777084762929007
+  },
+  {
+   "id": "medqa-0421",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.082549011800438
+  },
+  {
+   "id": "medqa-0425",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.553950151894242
+  },
+  {
+   "id": "medqa-0431",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.662886322941631
+  },
+  {
+   "id": "medqa-0437",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.6738179421518
+  },
+  {
+   "id": "medqa-0440",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.536027775844559
+  },
+  {
+   "id": "medqa-0447",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.454280610894784
+  },
+  {
+   "id": "medqa-0448",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 34.945369153050706
+  },
+  {
+   "id": "medqa-0451",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.135391824878752
+  },
+  {
+   "id": "medqa-0452",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.4312349101528525
+  },
+  {
+   "id": "medqa-0454",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 5.045163800939918
+  },
+  {
+   "id": "medqa-0456",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.171155581017956
+  },
+  {
+   "id": "medqa-0482",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.821109693963081
+  },
+  {
+   "id": "medqa-0488",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 39.55350406700745
+  },
+  {
+   "id": "medqa-0490",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.23138165101409
+  },
+  {
+   "id": "medqa-0491",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.867548462934792
+  },
+  {
+   "id": "medqa-0495",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.142536290921271
+  },
+  {
+   "id": "medqa-0497",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.293849406996742
+  },
+  {
+   "id": "medqa-0499",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.590945478063077
+  },
+  {
+   "id": "medqa-0513",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.667693489929661
+  },
+  {
+   "id": "medqa-0525",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.948793858056888
+  },
+  {
+   "id": "medqa-0530",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.38500268291682
+  },
+  {
+   "id": "medqa-0531",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 35.646785309072584
+  },
+  {
+   "id": "medqa-0532",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.946538804098964
+  },
+  {
+   "id": "medqa-0533",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.985254947096109
+  },
+  {
+   "id": "medqa-0552",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 35.72694984008558
+  },
+  {
+   "id": "medqa-0555",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 6.124765223124996
+  },
+  {
+   "id": "medqa-0562",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.915192667860538
+  },
+  {
+   "id": "medqa-0563",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.277263591997325
+  },
+  {
+   "id": "medqa-0564",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.236987825017422
+  },
+  {
+   "id": "medqa-0570",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.390356369083747
+  },
+  {
+   "id": "medqa-0573",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.014726820867509
+  },
+  {
+   "id": "medqa-0575",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 5.09027872979641
+  },
+  {
+   "id": "medqa-0577",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 43.15749507909641
+  },
+  {
+   "id": "medqa-0589",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.385876536136493
+  },
+  {
+   "id": "medqa-0592",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.894594004144892
+  },
+  {
+   "id": "medqa-0594",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.667270907200873
+  },
+  {
+   "id": "medqa-0596",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.407058650860563
+  },
+  {
+   "id": "medqa-0600",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.375728226033971
+  },
+  {
+   "id": "medqa-0616",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 4.847920318134129
+  },
+  {
+   "id": "medqa-0617",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.8516828920692205
+  },
+  {
+   "id": "medqa-0619",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 4.956065288046375
+  },
+  {
+   "id": "medqa-0621",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.3942930528428406
+  },
+  {
+   "id": "medqa-0630",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.518338277004659
+  },
+  {
+   "id": "medqa-0635",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.6534154480323195
+  },
+  {
+   "id": "medqa-0637",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.9682825319468975
+  },
+  {
+   "id": "medqa-0639",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 6.061250180006027
+  },
+  {
+   "id": "medqa-0644",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 4.900544004980475
+  },
+  {
+   "id": "medqa-0647",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.0386284859851
+  },
+  {
+   "id": "medqa-0649",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.257004602113739
+  },
+  {
+   "id": "medqa-0655",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.055406206054613
+  },
+  {
+   "id": "medqa-0664",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.192852915031835
+  },
+  {
+   "id": "medqa-0666",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.547708336031064
+  },
+  {
+   "id": "medqa-0667",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 12.02295581693761
+  },
+  {
+   "id": "medqa-0676",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 5.110528158023953
+  },
+  {
+   "id": "medqa-0681",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 6.150749495951459
+  },
+  {
+   "id": "medqa-0682",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 35.596113204956055
+  },
+  {
+   "id": "medqa-0684",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.16501950006932
+  },
+  {
+   "id": "medqa-0686",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.148162352852523
+  },
+  {
+   "id": "medqa-0687",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.293114249128848
+  },
+  {
+   "id": "medqa-0691",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.439939019968733
+  },
+  {
+   "id": "medqa-0692",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.177681696834043
+  },
+  {
+   "id": "medqa-0701",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.037629149155691
+  },
+  {
+   "id": "medqa-0710",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.389216068899259
+  },
+  {
+   "id": "medqa-0717",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 35.78790116799064
+  },
+  {
+   "id": "medqa-0721",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.59777395403944
+  },
+  {
+   "id": "medqa-0724",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 6.173992274096236
+  },
+  {
+   "id": "medqa-0731",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.1646955700125545
+  },
+  {
+   "id": "medqa-0733",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.681582065066323
+  },
+  {
+   "id": "medqa-0734",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 5.461930376011878
+  },
+  {
+   "id": "medqa-0735",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.9291433619800955
+  },
+  {
+   "id": "medqa-0739",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.74102767999284
+  },
+  {
+   "id": "medqa-0751",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 4.828458255156875
+  },
+  {
+   "id": "medqa-0752",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.441802820190787
+  },
+  {
+   "id": "medqa-0758",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 35.17523449403234
+  },
+  {
+   "id": "medqa-0761",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 40.42435179906897
+  },
+  {
+   "id": "medqa-0762",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 5.278821682091802
+  },
+  {
+   "id": "medqa-0769",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.634965718956664
+  },
+  {
+   "id": "medqa-0775",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 4.721063157077879
+  },
+  {
+   "id": "medqa-0788",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.58681874605827
+  },
+  {
+   "id": "medqa-0794",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.307354161981493
+  },
+  {
+   "id": "medqa-0795",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 4.805414916947484
+  },
+  {
+   "id": "medqa-0801",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 4.600514807971194
+  },
+  {
+   "id": "medqa-0808",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 6.245972419856116
+  },
+  {
+   "id": "medqa-0812",
+   "answer": "D",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.627674667863175
+  },
+  {
+   "id": "medqa-0816",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.902721240883693
+  },
+  {
+   "id": "medqa-0822",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 34.87224383186549
+  },
+  {
+   "id": "medqa-0823",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.05823985603638
+  },
+  {
+   "id": "medqa-0825",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.798058944987133
+  },
+  {
+   "id": "medqa-0829",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 41.69960044301115
+  },
+  {
+   "id": "medqa-0839",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.892090942943469
+  },
+  {
+   "id": "medqa-0848",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.58078218693845
+  },
+  {
+   "id": "medqa-0850",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.072844090173021
+  },
+  {
+   "id": "medqa-0855",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.537806300912052
+  },
+  {
+   "id": "medqa-0856",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 4.785039277980104
+  },
+  {
+   "id": "medqa-0858",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 4.645959391957149
+  },
+  {
+   "id": "medqa-0861",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.147348166909069
+  },
+  {
+   "id": "medqa-0871",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.66445865505375
+  },
+  {
+   "id": "medqa-0872",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 4.899554340168834
+  },
+  {
+   "id": "medqa-0889",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.424193724989891
+  },
+  {
+   "id": "medqa-0891",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 5.74391495808959
+  },
+  {
+   "id": "medqa-0893",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 4.952619013143703
+  },
+  {
+   "id": "medqa-0905",
+   "answer": "A",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 35.09348813211545
+  },
+  {
+   "id": "medqa-0906",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 5.421148487832397
+  },
+  {
+   "id": "medqa-0911",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.186413825023919
+  },
+  {
+   "id": "medqa-0912",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.180763805983588
+  },
+  {
+   "id": "medqa-0914",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.011393307009712
+  },
+  {
+   "id": "medqa-0917",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.652435529045761
+  },
+  {
+   "id": "medqa-0922",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 42.329133223043755
+  },
+  {
+   "id": "medqa-0927",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.6959741620812565
+  },
+  {
+   "id": "medqa-0937",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 34.3562701928895
+  },
+  {
+   "id": "medqa-0939",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.034016269957647
+  },
+  {
+   "id": "medqa-0956",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.484728191047907
+  },
+  {
+   "id": "medqa-0963",
+   "answer": "D",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 4.723035946022719
+  },
+  {
+   "id": "medqa-0965",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.362779515096918
+  },
+  {
+   "id": "medqa-0966",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.450349473860115
+  },
+  {
+   "id": "medqa-0974",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.995918660890311
+  },
+  {
+   "id": "medqa-0975",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.526005814084783
+  },
+  {
+   "id": "medqa-0976",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.48176651308313
+  },
+  {
+   "id": "medqa-0979",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.502017582999542
+  },
+  {
+   "id": "medqa-0981",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 6.131347265793011
+  },
+  {
+   "id": "medqa-0986",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 4.9319925820454955
+  },
+  {
+   "id": "medqa-0995",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 5.496431523934007
+  },
+  {
+   "id": "medqa-0996",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 4.507460211170837
+  },
+  {
+   "id": "medqa-0997",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.265705425059423
+  },
+  {
+   "id": "medqa-1002",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 4.60629971884191
+  },
+  {
+   "id": "medqa-1008",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 34.67376365303062
+  },
+  {
+   "id": "medqa-1010",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.885221906937659
+  },
+  {
+   "id": "medqa-1012",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.31863033794798
+  },
+  {
+   "id": "medqa-1031",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 4.899838795885444
+  },
+  {
+   "id": "medqa-1033",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.206518875202164
+  },
+  {
+   "id": "medqa-1040",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.693934052949771
+  },
+  {
+   "id": "medqa-1041",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 4.848148869117722
+  },
+  {
+   "id": "medqa-1047",
+   "answer": "B",
+   "pred": "C",
+   "raw": "C",
+   "correct": false,
+   "seconds": 34.17609314690344
+  },
+  {
+   "id": "medqa-1066",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 5.0608091480098665
+  },
+  {
+   "id": "medqa-1067",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 4.746539381798357
+  },
+  {
+   "id": "medqa-1068",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 5.11324776802212
+  },
+  {
+   "id": "medqa-1071",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 63.563703584019095
+  },
+  {
+   "id": "medqa-1074",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 45.93304962106049
+  },
+  {
+   "id": "medqa-1080",
+   "answer": "C",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 42.41499164002016
+  },
+  {
+   "id": "medqa-1082",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 46.163960051955655
+  },
+  {
+   "id": "medqa-1084",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 42.18245942215435
+  },
+  {
+   "id": "medqa-1090",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 46.61720034107566
+  },
+  {
+   "id": "medqa-1094",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 43.178372495109215
+  },
+  {
+   "id": "medqa-1101",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 42.05386533215642
+  },
+  {
+   "id": "medqa-1106",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 44.894710113992915
+  },
+  {
+   "id": "medqa-1107",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 46.14259194280021
+  },
+  {
+   "id": "medqa-1112",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 41.50485953805037
+  },
+  {
+   "id": "medqa-1114",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 46.5453356129583
+  },
+  {
+   "id": "medqa-1120",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 45.62130070198327
+  },
+  {
+   "id": "medqa-1121",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 16.6312266420573
+  },
+  {
+   "id": "medqa-1123",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 40.925181007012725
+  },
+  {
+   "id": "medqa-1128",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 48.63288027490489
+  },
+  {
+   "id": "medqa-1131",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 40.74450219399296
+  },
+  {
+   "id": "medqa-1143",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 45.885630164062604
+  },
+  {
+   "id": "medqa-1146",
+   "answer": "C",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 44.13887981302105
+  },
+  {
+   "id": "medqa-1148",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 47.74507541698404
+  },
+  {
+   "id": "medqa-1149",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 41.884435067884624
+  },
+  {
+   "id": "medqa-1162",
+   "answer": "D",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 45.583121737930924
+  },
+  {
+   "id": "medqa-1163",
+   "answer": "B",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 41.66862513218075
+  },
+  {
+   "id": "medqa-1165",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 75.0845858741086
+  },
+  {
+   "id": "medqa-1166",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 42.34715998102911
+  },
+  {
+   "id": "medqa-1175",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 43.821764221880585
+  },
+  {
+   "id": "medqa-1178",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 80.95797343901359
+  },
+  {
+   "id": "medqa-1179",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 46.11067142477259
+  },
+  {
+   "id": "medqa-1187",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 40.73633889807388
+  },
+  {
+   "id": "medqa-1194",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 43.73974579595961
+  },
+  {
+   "id": "medqa-1202",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 42.56252709496766
+  },
+  {
+   "id": "medqa-1203",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 45.0133862500079
+  },
+  {
+   "id": "medqa-1207",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 41.30239587998949
+  },
+  {
+   "id": "medqa-1208",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 46.072352478979155
+  },
+  {
+   "id": "medqa-1217",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 41.315075365127996
+  },
+  {
+   "id": "medqa-1221",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 15.738433938939124
+  },
+  {
+   "id": "medqa-1222",
+   "answer": "C",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 44.56468270602636
+  },
+  {
+   "id": "medqa-1232",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 45.44660400785506
+  },
+  {
+   "id": "medqa-1233",
+   "answer": "A",
+   "pred": "B",
+   "raw": "B",
+   "correct": false,
+   "seconds": 45.21674881107174
+  },
+  {
+   "id": "medqa-1235",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.474704691907391
+  },
+  {
+   "id": "medqa-1236",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 35.57863182784058
+  },
+  {
+   "id": "medqa-1240",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 5.059637561207637
+  },
+  {
+   "id": "medqa-1241",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 5.7555071141105145
+  },
+  {
+   "id": "medqa-1244",
+   "answer": "A",
+   "pred": "D",
+   "raw": "D",
+   "correct": false,
+   "seconds": 40.574617170961574
+  },
+  {
+   "id": "medqa-1245",
+   "answer": "B",
+   "pred": "A",
+   "raw": "A",
+   "correct": false,
+   "seconds": 94.32229244499467
+  },
+  {
+   "id": "medqa-1249",
+   "answer": "D",
+   "pred": "D",
+   "raw": "D",
+   "correct": true,
+   "seconds": 46.771196556976065
+  },
+  {
+   "id": "medqa-1251",
+   "answer": "A",
+   "pred": "A",
+   "raw": "A",
+   "correct": true,
+   "seconds": 64.63110038405284
+  },
+  {
+   "id": "medqa-1253",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 93.34584753308445
+  },
+  {
+   "id": "medqa-1254",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 52.04726685094647
+  },
+  {
+   "id": "medqa-1266",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 49.277542053954676
+  },
+  {
+   "id": "medqa-1270",
+   "answer": "B",
+   "pred": "B",
+   "raw": "B",
+   "correct": true,
+   "seconds": 52.493440630147234
+  },
+  {
+   "id": "medqa-1271",
+   "answer": "C",
+   "pred": "C",
+   "raw": "C",
+   "correct": true,
+   "seconds": 64.66621730616316
+  }
+ ]
+}
