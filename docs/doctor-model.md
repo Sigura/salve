@@ -1844,3 +1844,22 @@ Expected:
   own knowledge limits the answers (and a stronger writer is worth a row); otherwise retrieval stays the lever, as
   the hop result says.
 - Time: 90 answers on the shared server, ~1-2 min each while nothing else runs: ~1.5-3 h; judge 2 ~1 h on GPU 1.
+
+## Research loop: the reviewer against the hand labels (expected, written 2026-12-05 14:00 before the replay)
+
+Step 5, replay only (see `## Research loop: the reviewer (expected, written before the replay and the rows)` for the
+reviewer's prompt and the rows). The truth changes: the support judges fail the bar on the hand labels, so the
+reviewer's flags are scored against the 125 labels by the agent (the blind relabel of the 85 on
+`research-dev-retry-sj`, `support_labels_relabel.jsonl`, and the 40 fresh on `research-dev-hop`), positive =
+unsupported (47 of 125; 18 of 71 without borderline). Only answers with a labelled sentence are reviewed (57 + 28).
+`review --labels <file stem>` (new): truth from that file in the label's folder, unlabelled sentences skipped.
+
+- Reviewer: stock Qwen3.8-27B (thinking off; llm_coder's `qwen38`, GPU 1), the panel model other than the doctor.
+- Anchor, not a bar (computed now on the stored verdicts): the judges score balanced accuracy 0.65 (base), 0.80
+  (quote), 0.78 (think) on the 125; they read one sentence at a time, the reviewer reads the whole answer and flags at
+  most 10 lines.
+- Expected: balanced accuracy **0.55-0.68** on the 125 (sensitivity 0.35-0.60, specificity 0.75-0.92), within ±0.08
+  without borderline; the two label sets within 0.10 of each other.
+- Bar for the end-to-end rows (unchanged): balanced accuracy ≥ 0.55. Under it, no row; the reviewer prompt is not
+  tuned on these labels (they are the only truth left for it).
+- Time: 85 reviews at ~30-60 s on Qwen3.8 (shared with judge 2 at `--parallel 1`): ~1-1.5 h.
