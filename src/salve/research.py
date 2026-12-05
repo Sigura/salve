@@ -323,7 +323,7 @@ def hop(kept: list[dict], links_of: dict[str, dict]) -> list[str]:
         ln = links_of.get(h.get("pmid"))
         if not ln:
             continue
-        for p in set(ln["refs"]) | {c for c, _ in ln["cites"]}:
+        for p in dict.fromkeys([*ln["refs"], *(c for c, _ in ln["cites"])]):
             if p not in have:
                 count[p] = count.get(p, 0) + 1
         cited.update({c: n for c, n in ln["cites"]})
