@@ -495,6 +495,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-read-ds` (replay, deepseek reader) | dev | 0.322 | 0.522 | – | 13/30 | 285 | vs write: fact right 0.53-0.58, ≤ 2 worse, relevant notes ±15%, 0 errors, 1-3 h; bar ≥ +0.05, interval above 0 | −0.011 (interval −0.100 to +0.078), 3 worse; relevant notes +42%; 0 errors on the rerun; ~9 h. **Out**: the doctor keeps the reader role |
 | `research-retry` (base of the hop pair) | held out | 0.267 | 0.461 | 0.702 | 26/60 | 176 | found 0.27-0.33, fact right 0.44-0.52, ~240 s | as expected (found at the bottom); vs none −0.056 (interval −0.161 to +0.056) |
 | `research-hop` (citation hop) | held out | 0.556 | 0.667 | 0.776 | 35/60 | 313 | vs retry: found +0.18 to +0.28, fact right +0.03 to +0.10, ≤ 4 worse; bar interval above 0 | found +0.289; fact right **+0.206** (interval +0.106 to +0.311), 3 worse; s not comparable (two GPUs). **Passes**: on by default. vs none **+0.150** (+0.039 to +0.267): stop criterion met |
+| `deepseek-v4.1-flash` MedQA letter-only (vs the doctor) | MedQA 300 | – | 78.0% (doctor 82.3%) | – | – | 39 | deepseek 80-88%, within ±5 of the doctor, interval touching 0; unparsed ≤ 3 | **below its range**; −4.3 points (interval −9.7 to +0.7), 27 vs 40 discordant; 0 unparsed. The doctor does not trail on knowledge |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1799,3 +1800,23 @@ questions, 3 seeds, deepseek-v4.1-flash fact judge.
 - Caveats: the traces ran before the tie-order fix (`3f4e526`); a host network outage (~01:13-01:20) left 2 hop runs
   with every query failed, moved aside to `research-hop/outage-2026-12-05/` and redone; retry keeps its 1 such run.
   This is the hop's only held-out look; nothing about the hop is tuned on it.
+
+## Research loop: the doctor against deepseek, MedQA letter-only, result (`deepseek-v4.1-flash`, 2026-12-05 12:40)
+
+Against `## Research loop: the doctor against deepseek, MedQA letter-only (expected ...)`. Same 300 questions, letter
+only, temperature 0, 8 tokens; `eval/results/deepseek-v4.1-flash.knowledge.json` vs the doctor's
+`reasonmed-q5_k_m-imat.knowledge.json`.
+
+| model | right | 95% interval | unparsed |
+|---|---|---|---|
+| doctor (Q5_K_M imatrix) | 82.3% | 77.6-86.2 | 0 |
+| deepseek-v4.1-flash | **78.0%** | 73.0-82.3 | 0 |
+
+- deepseek against its expectation: 78.0% (expected 80-88%): **below the range**; unparsed 0 (≤ 3).
+- Paired: deepseek − doctor **−4.3 points, bootstrap interval −9.7 to +0.7**; both right 207, only deepseek 27, only
+  the doctor 40. Within ±5 with the interval touching 0, as expected, but on the doctor's side.
+- Reading: on letter-only knowledge the doctor does not trail the judge's model; no sign that the doctor's own
+  knowledge is what limits the research answers. 5 (b) (each model alone on the dev research questions, free text)
+  is still the measure for that; this result makes a large deepseek lead there less likely.
+- Time: 38.8 s a question on average, nearly all queueing behind the hop scoring on the shared server (~2 min a
+  question while it ran, seconds after); 09:20-12:40.
