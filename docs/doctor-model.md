@@ -2043,11 +2043,11 @@ before the app uses it; the app's default stays the doctor until that row is rec
 
 A control for arm C of the deepseek-writer replays: C mixes two changes (deepseek, and the draft mode). D is the
 draft mode alone: `research-dev-hop-draft`, the doctor revises its own stored answer alone (`research-none-dev`,
-0.433) with `research-dev-hop`'s notes, gate on. It runs in parallel with B and C on GPU 2, as a job (no judge then;
+0.433) with `research-dev-hop`'s notes, gate on. It runs in parallel with B and C on GPU 3 (nvidia-smi index; GPU 2 was in use), as a job (no judge then;
 scored after B and C with `JUDGE=only`, so it does not slow deepseek's shared server):
-`devbox job --gpus device=2 -- env SERVE_DEV=CUDA0 PORT=8098 SOURCE=research-dev-hop ROLE=writer GATE=1 JUDGE=later
+`devbox job --gpus device=3 -- env SERVE_DEV=CUDA0 PORT=8098 SOURCE=research-dev-hop ROLE=writer GATE=1 JUDGE=later
 ARMS="research-dev-hop-write research-dev-hop-draft:research-none-dev" scripts/research_replay.sh` (A's traces exist
-and are skipped; GPU 2 is the job's only card, hence CUDA0).
+and are skipped; the job sees one card, hence CUDA0).
 
 Expected (judge 1): D vs A fact right −0.03 to +0.05, interval touching 0, as on the retry notes (`research-dev-draft`
 +0.022 vs write). Reading: C − D is deepseek's own part of C's gain; if C passes and D is within 0.03 of C, the draft
