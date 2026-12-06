@@ -2103,3 +2103,5 @@ llm_coder's bench (23:27-23:39) skipped every config: GPUs 0 and 3 were held by 
 salve's and not llm_coder's services; the judge, Qwen3.8 and the app were back at 23:40. Before the scoring starts,
 GPU 0 holds the judge (~13 GB) and the app's doctor (~20 GB on wake, sleeps after 10 idle min): a chat to the app
 while the judge scores can OOM one of them (as on 2026-12-04 20:55); moving the app to GPU 2 is suggested to the owner.
+**Owner, 23:58: quality scoring postponed, llm_coder's bench goes first.** `research-quality` stopped at 00:00 before
+it scored anything; it restarts later with the same command (above, without the `/health` wait if the judge is up).
