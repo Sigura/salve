@@ -2099,3 +2099,7 @@ held-out look anyway.
 **Owner, 2026-12-06 23:45: quality first, the held-out question after.** `research-quality` (judge 1, full, on A, B, C;
 fact verdicts reused) is queued since 23:33 behind DeepSeek's `/health` and starts when the judge is back after
 llm_coder's bench (~05:00); ~16-18 h. Quality expectation as above: B within ±0.05 of A, C 0.00-0.08 lower.
+llm_coder's bench (23:27-23:39) skipped every config: GPUs 0 and 3 were held by host pids 502665 and 502314, not
+salve's and not llm_coder's services; the judge, Qwen3.8 and the app were back at 23:40. Before the scoring starts,
+GPU 0 holds the judge (~13 GB) and the app's doctor (~20 GB on wake, sleeps after 10 idle min): a chat to the app
+while the judge scores can OOM one of them (as on 2026-12-04 20:55); moving the app to GPU 2 is suggested to the owner.
