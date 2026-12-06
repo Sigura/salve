@@ -2095,3 +2095,7 @@ writer helps; the dev set (30 questions) is too small to show it with both inter
 and no app change follow from these rows by themselves; the owner decides whether quality is scored (~16-18 h for
 A + B + C on DeepSeek after llm_coder's bench) and whether B, the cleaner and simpler arm (no draft pass), gets a
 held-out look anyway.
+
+**Owner, 2026-12-06 23:45: quality first, the held-out question after.** `research-quality` (judge 1, full, on A, B, C;
+fact verdicts reused) is queued since 23:33 behind DeepSeek's `/health` and starts when the judge is back after
+llm_coder's bench (~05:00); ~16-18 h. Quality expectation as above: B within ±0.05 of A, C 0.00-0.08 lower.
