@@ -2038,3 +2038,18 @@ Bar (set now): an arm becomes a config candidate if fact right ≥ +0.05 over A 
 **both** judges and quality not more than 0.05 below A. Then one held-out row of that arm (`research-hop` as the base)
 before the app uses it; the app's default stays the doctor until that row is recorded. Writer seconds are reported
 (deepseek took 198 s an answer alone against the doctor's 26 s).
+
+## Research loop: the doctor revising its own answer with the hop notes, dev replay (expected, written 2026-12-06 12:00 before the replay)
+
+A control for arm C of the deepseek-writer replays: C mixes two changes (deepseek, and the draft mode). D is the
+draft mode alone: `research-dev-hop-draft`, the doctor revises its own stored answer alone (`research-none-dev`,
+0.433) with `research-dev-hop`'s notes, gate on. It runs in parallel with B and C on GPU 2, as a job (no judge then;
+scored after B and C with `JUDGE=only`, so it does not slow deepseek's shared server):
+`devbox job --gpus device=2 -- env SERVE_DEV=CUDA0 PORT=8098 SOURCE=research-dev-hop ROLE=writer GATE=1 JUDGE=later
+ARMS="research-dev-hop-write research-dev-hop-draft:research-none-dev" scripts/research_replay.sh` (A's traces exist
+and are skipped; GPU 2 is the job's only card, hence CUDA0).
+
+Expected (judge 1): D vs A fact right −0.03 to +0.05, interval touching 0, as on the retry notes (`research-dev-draft`
++0.022 vs write). Reading: C − D is deepseek's own part of C's gain; if C passes and D is within 0.03 of C, the draft
+mode, not deepseek, carries it, and the doctor-only setting is the candidate (no shared server, ~15 s a write).
+Time: ~30-45 min of replays.
