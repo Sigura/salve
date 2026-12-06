@@ -246,8 +246,12 @@ def cited_sentences(trace: dict, meta: bool = False) -> list[tuple[str, list[str
 
 
 def judge(chat: Chat, system: str, user: str, **params) -> dict:
-    d = chat.complete([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                      **{"max_tokens": 300, "temperature": 0, **params})
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    d = chat.complete(messages, **{"max_tokens": 300, "temperature": 0, **params})
+    # A wordy judge (Qwen3.8) can run its "why" past 300 tokens, cutting the JSON; at temperature 0 it does so on
+    # every retry, so ask once more with room for it.
+    if d.get("finish_reason") == "length" and "max_tokens" not in params:
+        d = chat.complete(messages, **{"max_tokens": 1500, "temperature": 0, **params})
     out = parse_json_object(d["content"])
     if out.get("verdict") not in ("yes", "no"):
         raise ValueError(f"judge verdict not yes/no: {d['content'][:200]!r}")

@@ -103,6 +103,18 @@ def test_support_judge_gets_the_whole_source_text_and_the_hit_metadata():
     assert research_eval.cited_sentences(trace) == [("One [1].", [long])]
 
 
+def test_judge_asks_again_with_more_tokens_when_its_reply_is_cut():
+    sent = []
+    class Chat:
+        def complete(self, messages, **kw):
+            sent.append(kw["max_tokens"])
+            if kw["max_tokens"] == 300:
+                return {"content": '{"verdict": "no", "why": "The answer states that', "finish_reason": "length"}
+            return {"content": '{"verdict": "no", "why": "long"}', "finish_reason": "stop"}
+    assert research_eval.judge(Chat(), "s", "u") == {"verdict": "no", "why": "long"}
+    assert sent == [300, 1500]
+
+
 def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
     setup(monkeypatch, tmp_path)
     p = tmp_path / "base" / "seed0" / "rs-tx-01.json"
