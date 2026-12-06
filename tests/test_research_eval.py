@@ -115,6 +115,21 @@ def test_judge_asks_again_with_more_tokens_when_its_reply_is_cut():
     assert sent == [300, 1500]
 
 
+def test_judge_takes_the_leading_verdict_from_a_reply_broken_after_it():
+    class Chat:
+        def complete(self, messages, **kw):
+            return {"content": '{"verdict": "no", "why": "it says "two" criteria"}', "finish_reason": "stop"}
+    assert research_eval.judge(Chat(), "s", "u")["verdict"] == "no"
+    class Bad:
+        def complete(self, messages, **kw):
+            return {"content": '{"why": "x" "verdict": "no"}', "finish_reason": "stop"}
+    try:
+        research_eval.judge(Bad(), "s", "u")
+        raise AssertionError("no error")
+    except ValueError:
+        pass
+
+
 def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
     setup(monkeypatch, tmp_path)
     p = tmp_path / "base" / "seed0" / "rs-tx-01.json"

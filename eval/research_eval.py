@@ -70,6 +70,7 @@ ITEM_TRIES = 3  # a run question is tried again after a dropped connection, once
 DOCTOR_WAIT = 900  # seconds to wait for the doctor's /health after a dropped connection before stopping the run
 CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+VERDICT_HEAD_RE = re.compile(r'\s*(?:```(?:json)?\s*)?\{\s*"verdict"\s*:\s*"(yes|no)"')
 
 FACT_PROMPT = """You check one answer to a medical question against the fact it must carry.
 Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
@@ -252,7 +253,14 @@ def judge(chat: Chat, system: str, user: str, **params) -> dict:
     # every retry, so ask once more with room for it.
     if d.get("finish_reason") == "length" and "max_tokens" not in params:
         d = chat.complete(messages, **{"max_tokens": 1500, "temperature": 0, **params})
-    out = parse_json_object(d["content"])
+    try:
+        out = parse_json_object(d["content"])
+    except ValueError:
+        # The verdict comes first; a reply broken after it (an unescaped quote in a long "why") still gives it.
+        m = VERDICT_HEAD_RE.match(d["content"])
+        if not m:
+            raise
+        out = {"verdict": m[1], "why": d["content"][:500]}
     if out.get("verdict") not in ("yes", "no"):
         raise ValueError(f"judge verdict not yes/no: {d['content'][:200]!r}")
     return out
