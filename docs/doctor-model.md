@@ -499,6 +499,10 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-sjcheck3` (four support judges, 125 hand labels) | dev | – | – | – | – | | `quote-think` wrong among "no" 15-30%; most likely no judge ≤ 10% (≤ 15% strict) with ≥ 85% found | `quote-think` **42%**, above; base 53%, quote 35%, think 40% (balanced accuracy 0.65 / 0.80 / 0.78 / 0.75). **None passes**; `base` stays, quality keeps its caveat |
 | `research-review` (reviewer Qwen3.8, 125 hand labels) | dev | – | – | – | – | | balanced accuracy 0.55-0.68 (sensitivity 0.35-0.60, specificity 0.75-0.92); bar ≥ 0.55 | **0.500** (0.06 / 0.94): 17 flags in 85 answers. **Under the bar**: no dev row (`research-dev-review` not run), step 5 stays off |
 | `research-none-ds-dev` (deepseek alone vs the doctor alone) | dev | 0 | 0.622 (j1) / 0.422 (j2) | – | 13/30 | 198 | 0.40-0.55 (j1), paired within ±0.10; judge 2 0.00-0.08 lower relative; agreement 80-90% | **above**: +0.189 (+0.067 to +0.322) j1, +0.122 (+0.011 to +0.233) j2; 0.067 lower; 81%. **deepseek ahead under both judges**: the doctor's knowledge limits answers; a stronger-writer row next |
+| `research-dev-hop-write` (writer replay A, the doctor) | dev | 0.567 | 0.567 (j1) / 0.433 (j2) | – | 16/30 | 15 | 0.54-0.62 (j1) | **in** range; quality not scored (fact only) |
+| `research-dev-hop-write-ds` (writer replay B, deepseek writes) | dev | 0.567 | 0.656 (j1) / 0.500 (j2) | – | 17/30 | 234 | vs A +0.00 to +0.08, interval touching 0; j2 same sign, 0.00-0.08 smaller; bar ≥ +0.05, interval above 0 under both, quality ≤ 0.05 below | **+0.089** (+0.011 to +0.189) j1, 1 worse; **+0.067** (+0.000 to +0.167) j2, 0 worse: just above; **under the bar** (j2 interval touches 0, quality open) |
+| `research-dev-hop-draft-ds` (writer replay C, deepseek revises its own answer) | dev | 0.567 | 0.700 (j1) / 0.611 (j2) | – | 14/30 | 231 | vs A +0.05 to +0.15, interval above 0; quality 0.00-0.08 lower; same bar | **+0.133** (−0.000 to +0.278) j1, 5 worse; **+0.178** (+0.022 to +0.333) j2: in range; **under the bar** (j1 interval touches 0, quality open) |
+| `research-dev-hop-draft` (control D, the doctor revises its own answer) | dev | 0.567 | 0.533 (j1) / 0.400 (j2) | – | 13/30 | 42 | vs A −0.03 to +0.05 (j1) | **−0.033** under both judges: lower edge; the draft mode adds nothing, C's gain is deepseek's |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -2053,3 +2057,41 @@ Expected (judge 1): D vs A fact right −0.03 to +0.05, interval touching 0, as 
 +0.022 vs write). Reading: C − D is deepseek's own part of C's gain; if C passes and D is within 0.03 of C, the draft
 mode, not deepseek, carries it, and the doctor-only setting is the candidate (no shared server, ~15 s a write).
 Time: ~30-45 min of replays.
+
+## Research loop: deepseek as the writer and the doctor revising its own answer, result (A/B/C/D, 2026-12-06 23:22)
+
+Replays (expectations in the two sections above): A and D on GPU 3, B and C on deepseek's shared server
+(`research-writer` 11:18-17:40 for B, C 13:21-19:05 split over `research-writer` and `research-writer-c`, which redid
+some of the same runs; stopping `research-writer-c` at 18:30 lost nothing). 0 errors in 360 traces (expected ≤ 2).
+Full judge-1 scoring (fact, quality, support) ran at ~10 answers an hour (~17 judge calls an answer): 360 answers
+would take ~35 h, so on the owner's go it was stopped after 6 answers of A and rerun **fact only** (`JUDGE=only
+FACT_ONLY=1`, one call an answer, 19:47-23:15). **Quality is not scored yet**; its fact verdicts are kept in each
+label's `facts.jsonl` and reused when quality is scored. Judge 2 (Qwen3.8, fact only) on A, B, C, D.
+
+| arm | judge 1 fact right | vs A (judge 1) | judge 2 fact right | vs A (judge 2) | s an answer |
+|---|---|---|---|---|---|
+| A `research-dev-hop-write` (doctor writes) | **0.567** | – | 0.433 | – | 15 |
+| B `research-dev-hop-write-ds` (deepseek writes) | 0.656 | **+0.089** (+0.011 to +0.189), 5 better / 1 worse | 0.500 | **+0.067** (+0.000 to +0.167), 3 / 0 | 234 |
+| C `research-dev-hop-draft-ds` (deepseek revises its own answer) | 0.700 | **+0.133** (−0.000 to +0.278), 10 / 5 | 0.611 | **+0.178** (+0.022 to +0.333), 10 / 4 | 231 (+198 for the draft) |
+| D `research-dev-hop-draft` (doctor revises its own answer) | 0.533 | **−0.033** (−0.144 to +0.067), 5 / 5 | 0.400 | **−0.033** (−0.167 to +0.111), 4 / 8 | 42 (+26) |
+
+Against the expectations:
+- A 0.567: **in** 0.54-0.62 (a resample of `research-dev-hop`'s 0.578).
+- B vs A +0.089: **just above** +0.00 to +0.08; the interval is above 0 under judge 1 (expected touching 0) and touches
+  0 under judge 2 (+0.000). B is the cleanest arm: 1 question worse under judge 1, none under judge 2.
+- C vs A +0.133: **in** +0.05 to +0.15, but the judge-1 interval touches 0 (expected above 0): C has more questions
+  worse (5 under judge 1). C over deepseek alone (0.622): +0.078, in the expected 0.00-0.08.
+- Judge 2: same sign for B and C, as expected; gaps 0.022 smaller for B (expected 0.00-0.08 smaller) but 0.045
+  **larger** for C.
+- D vs A −0.033 under both judges: at the lower edge of −0.03 to +0.05. The draft mode alone adds nothing for the
+  doctor, so C's gain is deepseek's, not the draft mode's (C − D = +0.167 under judge 1).
+- Time: B ~6.5 h, C ~6 h on the shared server (expected 2-4 h each); deepseek writes in ~230 s an answer against the
+  doctor's 15 s.
+
+**Verdict: neither B nor C clears the bar as set** (≥ +0.05 with the interval above 0 under both judges, quality ≤
+0.05 below A): each has one interval whose lower end is 0 (B under judge 2, C under judge 1), and quality is open.
+Both beat A by ≥ +0.067 under both judges, and the doctor revising its own answer (D) does not, so a stronger
+writer helps; the dev set (30 questions) is too small to show it with both intervals above 0. No held-out row
+and no app change follow from these rows by themselves; the owner decides whether quality is scored (~16-18 h for
+A + B + C on DeepSeek after llm_coder's bench) and whether B, the cleaner and simpler arm (no draft pass), gets a
+held-out look anyway.

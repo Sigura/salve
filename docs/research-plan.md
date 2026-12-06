@@ -37,7 +37,10 @@ expectation in `docs/doctor-model.md` (overall table: its section "scores agains
 - Each model alone on the dev research questions (5 b), two judges: deepseek alone 0.622 vs the doctor alone 0.433
   (judge 1, +0.189, interval +0.067 to +0.322) and 0.422 vs 0.300 (judge 2, +0.122, +0.011 to +0.233): deepseek ahead
   under both, so the doctor's own knowledge limits the free-text answers (MedQA letter-only said otherwise).
-- Next: a stronger writer, deepseek writing from the loop's stored notes (dev replay, both judges), expectation first.
+- deepseek as the writer (dev replays on `research-dev-hop`'s notes, fact right only so far, 2026-12-06): against the
+  doctor writing (0.567), deepseek writing +0.089 / +0.067 (judge 1 / 2), deepseek revising its own answer +0.133 /
+  +0.178, the doctor revising its own −0.033 / −0.033; B and C each have one interval touching 0: under the bar,
+  quality not scored. Next (owner): quality on A/B/C (~16-18 h on DeepSeek), and whether B gets a held-out look.
   Owner: `/research` opt-in or not; the quality judge `base` → `quote`.
 
 ## Hosts
@@ -123,7 +126,7 @@ on the chat page. Real conversations never go to disk; eval runs store their who
    answers (doctor alone 0.433), cross-checked by stock Qwen3.8 as a second judge since deepseek judges its own
    answers; `ANSWER_ID` switch in `scripts/research_eval.sh`. Expectations before each. (a) done 2026-12-05:
    deepseek 78.0% vs 82.3%; (b) expectation committed, queued.
-10. Queued (owner, 2026-12-06): deepseek-v4.1-flash as the writer, dev writer replays on `research-dev-hop`'s notes
+10. Done on fact right (2026-12-06 23:22, under the bar; quality open): deepseek-v4.1-flash as the writer, dev writer replays on `research-dev-hop`'s notes
    (the doctor, deepseek, deepseek revising its own answer alone), both judges; a passing arm gets one held-out row
    before it becomes the app's writer setting.
 
