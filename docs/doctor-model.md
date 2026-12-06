@@ -1944,3 +1944,33 @@ after five starts failed at once on a 401 (key file), and ended 15:26 (~11 min; 
   15:23) read the pooled 0.500 and ended "under the bar: no row"; the expectation `## Research loop: the reviewer in
   the loop, dev row (expected ...)` is not run. The reviewer prompt is not tuned on these labels; step 5 stays off
   (`REVIEWER_ID` opt-in).
+
+## Research loop: the doctor against deepseek, each alone on the dev research questions, run notes (2026-12-06 09:00, scoring not finished)
+
+Against `## Research loop: the doctor against deepseek, each alone ... (expected ...)`. Not the result: the numbers
+below are partial, the result section follows when both judges have scored all 90 answers.
+
+How it ran:
+- `research-none-ds` (deepseek answers): the queued start at 2026-12-05 15:42 ran `env LABEL=... NO_RESEARCH=1` without
+  the rest of the command (the line was cut when it was given) and did nothing; the owner restarted it at 19:17. 90
+  answers 19:17-~02:30 at **227 s** each (expected 1-2 min; the server was shared), 4 failed on `ReadTimeout`
+  (900 s); judge 1 scoring then stopped on a timeout at 73/90 and the service still printed a report on the partial
+  scores (fact right 0.579, +0.161 vs the doctor): not used. Restarted 08:27: the 4 answers redone, scoring resumed.
+- `research-q38` (judge 2, Qwen3.8): the doctor's copy scored (90/90); on deepseek's copy one fact verdict ran past
+  `max_tokens` 300 and lost its closing brace, the same way on every try at temperature 0, so the service failed and
+  restarted **383 times** (03:22-08:21) until stopped. Fix `7aa1f92`: a reply cut at the limit is asked again with
+  1500 tokens (test; 108 pass). Restarted after `research-none-ds` ends (80/90 of deepseek's copy scored).
+
+Partial (08:59), fact right:
+
+| answers | judge 1 (deepseek) | judge 2 (Qwen3.8) |
+|---|---|---|
+| doctor alone (`research-none-dev`) | 0.433 (90) | 0.300 (90) |
+| deepseek alone (`research-none-ds-dev`) | 0.580 (88) | 0.450 (80) |
+
+- Judge agreement so far: 76/90 (84%) on the doctor's answers, 62/76 (82%) on deepseek's (expected 80-90%). Judge 2
+  is stricter on both alike: 13 answers right only by judge 1, 1 right only by judge 2, for each model; no sign yet
+  that judge 1 favours deepseek's answers (expected 0.00-0.08).
+- deepseek is above its expected range under judge 1 (0.40-0.55) and ~0.15 ahead of the doctor under both judges;
+  whether that meets the reading set before (≥ 0.10 with the interval above 0 under **both** judges) waits for the
+  paired reports. The 4 redone answers and the 10 of judge 2 still to score can move it by a few hundredths.
