@@ -138,6 +138,18 @@ def test_another_reader_model_writes_the_notes_and_the_doctor_the_rest():
     assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
 
 
+def test_another_writer_model_writes_the_answer_and_the_doctor_the_rest():
+    def names(log):
+        return lambda m, b: log.append(((b.get("response_format") or {}).get("json_schema", {}).get("name"), b["model"])) or doctor(m, b)
+    doc, other = [], []
+    with FakeLLM(names(doc)) as fake, FakeLLM(names(other)) as wr:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2,
+                            writer=research.Member("ds", wr.url, model="ds")).run(QUESTION))
+    assert other == [(None, "ds")]
+    assert ("queries", "default") in doc and ("note", "default") in doc and None not in [n for n, _ in doc]
+    assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
 def test_draft_first_writer_revises_the_doctors_answer():
     draft = "Metformin rarely causes lactic acidosis."
     with FakeLLM(doctor) as fake:

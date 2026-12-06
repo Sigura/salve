@@ -2001,3 +2001,40 @@ no search, the bot's system prompt; all 90 answers of each row scored by both ju
   `research-dev-hop`'s answers.
 - Caveats: deepseek's answers took 198 s (shared server) against the doctor's 26 s; 30 questions; judge 2 is one
   model, at temperature 0, with a fact prompt written for judge 1.
+
+## Research loop: deepseek as the writer, dev replay (expected, written 2026-12-06 10:50 before the replay)
+
+Next step of `research-none-ds-dev` (owner's go, 2026-12-06): deepseek alone was ahead of the doctor alone under both
+judges, so the doctor's own knowledge limits the answers. The loop's roles can now be split: `Research(writer=...)`,
+`--writer-url` in the eval, and in `scripts/research_replay.sh` an arm's `@ID` takes ROLE (the writer here). The
+writer member writes, judges the reviewer's flags and rewrites after the gate; the doctor plans, searches and reads.
+
+The writer prompt allows the notes only ("from nothing else"), so a writer swap can only write the same notes
+better; deepseek's knowledge reaches the answer only through the draft mode (the draft is revised with the notes,
+uncited sentences stay as the model's own knowledge). So three arms, writer replays on `research-dev-hop`'s stored
+notes (dev, 3 seeds, gate on, current rules):
+- A `research-dev-hop-write`: the doctor writes (the base; a resample of `research-dev-hop`, fact right 0.578,
+  quality 0.840).
+- B `research-dev-hop-write-ds`: deepseek writes from the notes.
+- C `research-dev-hop-draft-ds`: deepseek revises its own stored answer alone (`research-none-ds-dev`, same id and
+  seed, 0.622 by judge 1) with the notes.
+
+Run (the doctor on GPU 3 for arm A; deepseek's server for B and C; judge 1 scores all three after the replays):
+`devbox serve research-writer --llm local -- env SERVE_DEV=CUDA3 SOURCE=research-dev-hop ROLE=writer GATE=1
+ARMS="research-dev-hop-write research-dev-hop-write-ds@deepseek-v4.1-flash
+research-dev-hop-draft-ds:research-none-ds-dev@deepseek-v4.1-flash" scripts/research_replay.sh`.
+Judge 2 (Qwen3.8, fact right only) afterwards on B and C against A with `scripts/research_judge2.sh`.
+
+Expected (judge 1 unless said):
+- A: fact right 0.54-0.62, quality 0.80-0.88 (the writer resampled at temperature 0.3 on the same notes).
+- B vs A: fact right +0.00 to +0.08, interval touching 0; quality within ±0.05. Most of the gain on the 51 runs
+  where the reference is in the notes is capped (the doctor is already ~0.83 there).
+- C vs A: fact right +0.05 to +0.15, interval above 0; above deepseek alone (0.622) by 0.00-0.08; quality 0.00-0.08
+  lower than A (more cited sentences carried over from the draft).
+- Judge 2: the same sign for B and C, gaps 0.00-0.08 smaller than judge 1's (judge 1 is deepseek).
+- Errors ≤ 2 of 270 after retries. Time: A ~1-1.5 h; B and C ~2-4 h each on the shared server; scoring ~3-5 h.
+
+Bar (set now): an arm becomes a config candidate if fact right ≥ +0.05 over A with the interval above 0 under
+**both** judges and quality not more than 0.05 below A. Then one held-out row of that arm (`research-hop` as the base)
+before the app uses it; the app's default stays the doctor until that row is recorded. Writer seconds are reported
+(deepseek took 198 s an answer alone against the doctor's 26 s).

@@ -35,6 +35,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
        eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
        eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR]
+           [--reader-url U | --writer-url U]
        eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL | --labels STEM]
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
@@ -146,7 +147,7 @@ def run(args) -> int:
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args), reader=reader(args), keep=args.keep, hop=args.hop,
+                                    reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
@@ -428,7 +429,8 @@ def replay(args) -> int:
         draft = drafts.get((t["id"], t["seed"]))
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                             wait_loaded=pipe.wait_loaded, seed=t["seed"], gate=args.gate, rules=args.rules,
-                            reviewer=reviewer(args), reader=reader(args), draft=(lambda q, d=draft: d) if draft else None)
+                            reviewer=reviewer(args), reader=reader(args), writer=writer(args),
+                            draft=(lambda q, d=draft: d) if draft else None)
         notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
         skipped = {e["skipped"]["source"]: e["skipped"]["read"] for e in t["events"] if "skipped" in e}
         hits = [{**h, "text": notes[h["id"]].get("text", "") if h["id"] in notes else "",
@@ -441,7 +443,8 @@ def replay(args) -> int:
                                            stored=notes if args.role == "writer" else None))
         error = attempt(one, events, f"{t['id']} seed {t['seed']}", settings.model_url)
         rec = {"id": t["id"], "seed": t["seed"], "label": args.label, "url": args.url, "replay_of": args.source,
-               **({"reader": args.reader_model or args.reader_url} if args.reader_url else {}), "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
+               **({"reader": args.reader_model or args.reader_url} if args.reader_url else {}),
+               **({"writer": args.writer_model or args.writer_url} if args.writer_url else {}), "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
         print(f"[{n}/{len(todo)}] {t['id']} seed {t['seed']}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
     return 0
@@ -460,6 +463,13 @@ def reader(args) -> Member | None:
     # The reader's server may be the judge's, shared with scoring: wait as long as the judge client does.
     return Member(name=args.reader_model or "reader", url=args.reader_url, model=args.reader_model,
                   key_file=args.reader_key_file, timeout=900)
+
+
+def writer(args) -> Member | None:
+    if not args.writer_url:
+        return None
+    return Member(name=args.writer_model or "writer", url=args.writer_url, model=args.writer_model,
+                  key_file=args.writer_key_file, timeout=900)
 
 
 def replay_review(args) -> int:
@@ -900,6 +910,9 @@ def main() -> int:
     ap.add_argument("--reader-url", help="run, replay: another model's server that writes the notes (the reader role)")
     ap.add_argument("--reader-model", help="its model name")
     ap.add_argument("--reader-key-file")
+    ap.add_argument("--writer-url", help="run, replay: another model's server that writes the answer (the writer role)")
+    ap.add_argument("--writer-model", help="its model name")
+    ap.add_argument("--writer-key-file")
     ap.add_argument("--source", help="replay: the label whose stored traces are replayed")
     ap.add_argument("--variants", default="base,quote,think",
                     help=f"support-check: support judges to check, of {', '.join(SUPPORT_JUDGES)}")

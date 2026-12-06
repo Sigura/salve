@@ -4,7 +4,7 @@
 #   devbox serve research-replay --llm local -- env SERVE_DEV=CUDA3 SOURCE=research-dev-retry GATE=1 \
 #       ARMS="research-dev-write research-dev-draft:research-none-dev" scripts/research_replay.sh
 # Env: SOURCE (the label replayed), ARMS (space-separated LABEL[:DRAFT_FROM][@READER_ID]: DRAFT_FROM a --no-research
-#      label whose answers are the drafts, READER_ID a provider server ID whose model writes the notes), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
+#      label whose answers are the drafts, READER_ID a provider server ID whose model takes ROLE: writes the notes, or with ROLE=writer the answers), ROLE (writer), SPLIT (dev), GATE=1, RULES (a rules folder), MODEL, SERVE_DEV (CUDA1),
 #      PORT (8097), SERVE_RESTARTS (3, as in research_eval.sh), JUDGE_ID (deepseek-v4.1-flash),
 #      JUDGE=later (replays only; score later with JUDGE=only),
 #      FACT_ONLY=1 (score and report fact right only: one judge call per answer),
@@ -53,9 +53,9 @@ replays() {
         local reader=() rkey
         if [[ -n $rid ]]; then
             rkey=$(server_var "$rid" KEY)
-            reader=(--reader-url "$(server_var "$rid" URL)" ${rkey:+--reader-key-file "$rkey"})
+            reader=(--"$ROLE"-url "$(server_var "$rid" URL)" ${rkey:+--"$ROLE"-key-file "$rkey"})
         fi
-        echo "== replay $ROLE of $SOURCE -> $label${draft:+ (drafts from $draft)}${rid:+ (reader $rid)}"
+        echo "== replay $ROLE of $SOURCE -> $label${draft:+ (drafts from $draft)}${rid:+ ($ROLE $rid)}"
         python -I eval/research_eval.py replay --role "$ROLE" --source "$SOURCE" --label "$label" --split "$SPLIT" \
             --url "http://127.0.0.1:$PORT/v1" $([[ ${GATE:-0} == 1 ]] && echo --gate) ${RULES:+--rules "$RULES"} \
             ${draft:+--draft-from "$draft"} "${reader[@]}" || return 1
@@ -75,8 +75,8 @@ run() {
         if [[ $arm == *@* ]]; then
             rid=${arm#*@}
             rurl=$(server_var "$rid" URL)
-            [[ -n $rurl ]] || { echo "no server URL for reader $rid (not started with --llm?)" >&2; return 1; }
-            curl -sS -m 120 "${rurl%/v1}/health" >/dev/null || { echo "reader $rid does not answer /health" >&2; return 1; }
+            [[ -n $rurl ]] || { echo "no server URL for $ROLE $rid (not started with --llm?)" >&2; return 1; }
+            curl -sS -m 120 "${rurl%/v1}/health" >/dev/null || { echo "$ROLE $rid does not answer /health" >&2; return 1; }
         fi
         arm=${arm%%@*}
         [[ $arm != *:* || -d eval/results/research/${arm#*:} ]] || { echo "no drafts label ${arm#*:}" >&2; return 1; }

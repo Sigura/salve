@@ -42,6 +42,7 @@ def args(**kw):
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
+                writer_url=None, writer_model=None, writer_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, draft=False,
                 draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None)
     return Namespace(**{**base, **kw})

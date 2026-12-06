@@ -374,7 +374,7 @@ class Research:
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
                  draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
-                 reader: Member | None = None):
+                 reader: Member | None = None, writer: Member | None = None):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
@@ -383,7 +383,8 @@ class Research:
         writer revises that answer with the notes instead of writing from the notes alone. `plan_prompt`: the planner's
         prompt (a candidate in a replay). `hop`: after the merge, up to HOP_ADD papers the kept ones cite or are cited
         by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
-        (the doctor still plans, writes and checks)."""
+        (the doctor still plans, writes and checks). `writer`: another model that writes the answer, judges the
+        reviewer's flags and rewrites."""
         self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
@@ -393,6 +394,8 @@ class Research:
         self.reviewer_client = reviewer.client() if reviewer else None
         self.reader = reader
         self.reader_client = reader.client() if reader else None
+        self.writer = writer
+        self.writer_client = writer.client() if writer else None
         self.gate = gate
         self.rules_dir = rules
         self.client = client
@@ -408,8 +411,13 @@ class Research:
         text = path.read_text().strip() if path.exists() else ""
         return f"\n\nRules:\n{text}" if text else ""
 
+    def via(self, member: Member | None) -> tuple[httpx.Client, str]:
+        if member is None:
+            return self.client, self.url
+        return (self.writer_client if member is self.writer else self.reader_client), member.url
+
     def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int, member: Member | None = None) -> dict:
-        client, url = (self.reader_client, member.url) if member else (self.client, self.url)
+        client, url = self.via(member)
         d = ddx.call(client, url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
                      max_tokens=max_tokens, temperature=0, **self.seed, **({"model": member.model} if member and member.model else {}),
                      response_format={"type": "json_schema", "json_schema": {"name": name, "schema": schema}})
@@ -479,7 +487,7 @@ class Research:
         if flags:
             lines = "\n".join(f'{f["n"]}. "{f["sentence"]}": {f["problem"]}' for f in flags)
             verdicts = self._json(FLAG_PROMPT, f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}\n\n"
-                                  f"Answer:\n{text}\n\nFlags:\n{lines}", "flags", FLAG_SCHEMA, 300)
+                                  f"Answer:\n{text}\n\nFlags:\n{lines}", "flags", FLAG_SCHEMA, 300, self.writer)
             ok = {v["n"] for v in verdicts.get("flags", []) if v.get("valid")}
             valid = [f for f in flags if f["n"] in ok]
         yield {"review": {"flags": flags, "valid": [f["n"] for f in valid]}}
@@ -504,7 +512,9 @@ class Research:
                           "the note a claim comes from, say so when a source is a preprint, and "
                           + ("drop the number from a claim no note supports" if self.drafted else
                              "leave out a claim no note supports") + ". Keep everything else."}]
-        d = ddx.call(self.client, self.url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed)
+        client, url = self.via(self.writer)
+        d = ddx.call(client, url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed,
+                     **({"model": self.writer.model} if self.writer and self.writer.model else {}))
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
     def records(self, sources: list[dict]) -> tuple[dict[str, str], list[str]]:

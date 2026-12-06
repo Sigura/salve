@@ -123,6 +123,9 @@ on the chat page. Real conversations never go to disk; eval runs store their who
    answers (doctor alone 0.433), cross-checked by stock Qwen3.8 as a second judge since deepseek judges its own
    answers; `ANSWER_ID` switch in `scripts/research_eval.sh`. Expectations before each. (a) done 2026-12-05:
    deepseek 78.0% vs 82.3%; (b) expectation committed, queued.
+10. Queued (owner, 2026-12-06): deepseek-v4.1-flash as the writer, dev writer replays on `research-dev-hop`'s notes
+   (the doctor, deepseek, deepseek revising its own answer alone), both judges; a passing arm gets one held-out row
+   before it becomes the app's writer setting.
 
 Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
 Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.
