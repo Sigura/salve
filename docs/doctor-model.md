@@ -498,6 +498,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `deepseek-v4.1-flash` MedQA letter-only (vs the doctor) | MedQA 300 | – | 78.0% (doctor 82.3%) | – | – | 39 | deepseek 80-88%, within ±5 of the doctor, interval touching 0; unparsed ≤ 3 | **below its range**; −4.3 points (interval −9.7 to +0.7), 27 vs 40 discordant; 0 unparsed. The doctor does not trail on knowledge |
 | `research-sjcheck3` (four support judges, 125 hand labels) | dev | – | – | – | – | | `quote-think` wrong among "no" 15-30%; most likely no judge ≤ 10% (≤ 15% strict) with ≥ 85% found | `quote-think` **42%**, above; base 53%, quote 35%, think 40% (balanced accuracy 0.65 / 0.80 / 0.78 / 0.75). **None passes**; `base` stays, quality keeps its caveat |
 | `research-review` (reviewer Qwen3.8, 125 hand labels) | dev | – | – | – | – | | balanced accuracy 0.55-0.68 (sensitivity 0.35-0.60, specificity 0.75-0.92); bar ≥ 0.55 | **0.500** (0.06 / 0.94): 17 flags in 85 answers. **Under the bar**: no dev row (`research-dev-review` not run), step 5 stays off |
+| `research-none-ds-dev` (deepseek alone vs the doctor alone) | dev | 0 | 0.622 (j1) / 0.422 (j2) | – | 13/30 | 198 | 0.40-0.55 (j1), paired within ±0.10; judge 2 0.00-0.08 lower relative; agreement 80-90% | **above**: +0.189 (+0.067 to +0.322) j1, +0.122 (+0.011 to +0.233) j2; 0.067 lower; 81%. **deepseek ahead under both judges**: the doctor's knowledge limits answers; a stronger-writer row next |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -1974,3 +1975,29 @@ Partial (08:59), fact right:
 - deepseek is above its expected range under judge 1 (0.40-0.55) and ~0.15 ahead of the doctor under both judges;
   whether that meets the reading set before (≥ 0.10 with the interval above 0 under **both** judges) waits for the
   paired reports. The 4 redone answers and the 10 of judge 2 still to score can move it by a few hundredths.
+
+## Research loop: the doctor against deepseek, each alone on the dev research questions, result (`research-none-ds-dev`, 2026-12-06 09:54)
+
+Against `## Research loop: the doctor against deepseek, each alone ... (expected ...)`; how it ran is in the run notes
+above (restarts, the 4 redone answers, the two judge-parsing fixes `7aa1f92`, `d7b0dd3`). 30 dev questions, 3 seeds,
+no search, the bot's system prompt; all 90 answers of each row scored by both judges, 0 errors.
+
+| row | judge 1 (deepseek) fact right | judge 2 (Qwen3.8) fact right | solved all seeds (j1 / j2) | s |
+|---|---|---|---|---|
+| doctor alone (`research-none-dev`) | 0.433 | 0.300 | 9 / 6 | 26 |
+| deepseek alone (`research-none-ds-dev`) | **0.622** | **0.422** | 13 / 8 | 198 |
+| deepseek − doctor (paired) | **+0.189** (+0.067 to +0.322), 12 better / 3 worse | **+0.122** (+0.011 to +0.233), 10 better / 2 worse | | |
+
+- deepseek against its expectation: 0.622 by judge 1 (expected 0.40-0.55): **above the range**; paired +0.189 with
+  the interval above 0 (expected within ±0.10, touching 0): **not as expected**.
+- Self-preference: judge 2 puts deepseek 0.067 lower relative to the doctor than judge 1 does (+0.122 vs +0.189;
+  expected 0.00-0.08): inside. Judges agree on 146/180 (81%; expected 80-90%): doctor 84%, deepseek 78%. Judge 2 is
+  stricter on both (right only by judge 1: 13 doctor, 19 deepseek; only by judge 2: 1 each); 1 judge-2 verdict came
+  from the leading-verdict fallback.
+- **The reading set before is met**: deepseek ahead by ≥ 0.10 with the interval above 0 under both judges. On
+  free-text answers to the research questions the doctor's own knowledge limits the answers, not only retrieval,
+  unlike MedQA letter-only (deepseek 4.3 points under the doctor). So a stronger writer is worth a row (expectation
+  first): deepseek as the writer on the loop's stored notes (replay, dev, both judges), paired against
+  `research-dev-hop`'s answers.
+- Caveats: deepseek's answers took 198 s (shared server) against the doctor's 26 s; 30 questions; judge 2 is one
+  model, at temperature 0, with a fact prompt written for judge 1.

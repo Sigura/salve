@@ -3,7 +3,7 @@
 Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
 as its own commit with its numbers in `docs/doctor-model.md`.
 
-Status (2026-12-06, 09:00): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
+Status (2026-12-06, 10:00): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
 and #10 (merged); the citation hop and the support-judge check in #12 (open). Results, each against its written
 expectation in `docs/doctor-model.md` (overall table: its section "scores against expectations"):
 - Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
@@ -34,10 +34,11 @@ expectation in `docs/doctor-model.md` (overall table: its section "scores agains
   balanced accuracy 0.80); `base` stays, quality keeps its caveat.
 - The reviewer (step 5, Qwen3.8) against the 125 labels: balanced accuracy 0.500 (flags 17 sentences in 85 answers),
   under the 0.55 bar: no dev row, stays off.
-- Each model alone on the dev research questions (5 b, `ANSWER_ID`), two judges: scoring not finished (partial 2026-12-06
-  09:00: deepseek 0.580 vs the doctor 0.433 by judge 1, 0.450 vs 0.300 by judge 2; the judges agree on 82-84%).
-- Next: the 5 b result against its expectation; then what it implies (a stronger writer row if deepseek leads under both
-  judges).
+- Each model alone on the dev research questions (5 b), two judges: deepseek alone 0.622 vs the doctor alone 0.433
+  (judge 1, +0.189, interval +0.067 to +0.322) and 0.422 vs 0.300 (judge 2, +0.122, +0.011 to +0.233): deepseek ahead
+  under both, so the doctor's own knowledge limits the free-text answers (MedQA letter-only said otherwise).
+- Next: a stronger writer, deepseek writing from the loop's stored notes (dev replay, both judges), expectation first.
+  Owner: `/research` opt-in or not; the quality judge `base` → `quote`.
 
 ## Hosts
 
