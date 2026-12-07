@@ -2137,3 +2137,40 @@ Next:
 1. Held-out check of B against A (fact right and quality, both judges), after llm_coder's window.
 2. One-card writers of salve's own as a fallback before the doctor (owner, 2026-12-07 18:53): B's replay with
    Qwen3.8-27B UD-Q4_K_M and Baichuan-M2-32B as the writer.
+
+## Research loop: deepseek as the writer, held-out check of B against A (expected, written 2026-12-07 21:45 before the replay)
+
+B (deepseek writes from the notes) has been the app's research writer since 18:38 (owner, 2026-12-07 18:25), so this
+row is a check on a live setting: does it hold on the 60 held-out questions? It is the held-out look the dev bar
+asked for. Writer replays on `research-hop`'s stored notes (held out, 60 questions × 3 seeds, gate on, current rules),
+as on dev:
+- A `research-hop-write`: the doctor writes (the base; a resample of `research-hop`, fact right 0.667, quality 0.776).
+- B `research-hop-write-ds`: deepseek writes.
+
+Run once the judge answers (the script checks deepseek's `/health` first; the doctor on GPU 3 for arm A, GPU 1 stays
+free for Qwen3.8; deepseek's server for B; replays first, scoring after):
+`devbox serve research-hwriter --llm local --gpus device=3 -- env SERVE_DEV=CUDA0 SOURCE=research-hop SPLIT=heldout
+ROLE=writer GATE=1 JUDGE=later ARMS="research-hop-write research-hop-write-ds@deepseek-v4.1-flash"
+scripts/research_replay.sh`.
+Scoring: judge 1 fact only on both arms (`JUDGE=only FACT_ONLY=1`), then judge 2 (Qwen3.8, fact only) with
+`scripts/research_judge2.sh` (`SPLIT=heldout`), then judge 1 quality on **seed 0 only** of both arms (full scoring ran
+at ~10 answers an hour on dev; 360 answers would take ~36 h, 120 take ~12 h). The subset is fixed now, not chosen
+after the fact scores.
+
+Expected (judge 1 unless said):
+- A: fact right 0.62-0.71 (a resample of 0.667); quality 0.74-0.82.
+- B vs A: fact right +0.02 to +0.09 (dev +0.089), interval lower end between −0.03 and +0.02 (60 questions measure
+  ~1.4x tighter than dev's 30; dev's lower end was +0.011); ≤ 5 of 60 questions worse.
+- Judge 2: same sign, gap 0.00-0.04 smaller than judge 1's (dev: +0.067 against +0.089).
+- Quality (seed 0): B within ±0.05 of A, more likely above (dev +0.032).
+- Errors ≤ 3 of 360 after retries. Time: A ~2-3 h (dev 90 in ~1-1.5 h); B ~8-12 h (dev 234 s an answer on the shared
+  server; the judge's 4 slots are not measured for single-request speed yet); fact scoring ~3-4 h; judge 2 ~3 h;
+  quality ~12 h.
+
+Bar (set now, B is already live):
+- **B stays the app's writer** if fact right is not below A under either judge (point estimate ≥ 0 and the paired
+  interval's lower end ≥ −0.05 under both) and quality (seed 0) ≥ A − 0.05.
+- **B is shown better than the doctor on held out** if, in addition, the fact-right interval is above 0 under both
+  judges.
+- Otherwise (point estimate < 0 or lower end < −0.05 under either judge, or quality under A − 0.05): the doctor
+  goes back to being the writer; the owner's call.
