@@ -399,7 +399,7 @@ def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_
     assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 503
 
 
-def test_writer_with_fallback_writes_when_up_and_the_doctor_writes_when_it_is_not():
+def test_writer_with_fallback_writes_when_up_and_the_doctor_writes_when_it_is_not(caplog):
     def names(log):
         return lambda m, b: log.append((b.get("response_format") or {}).get("json_schema", {}).get("name")) or doctor(m, b)
     for status, writes in (("loaded", "ds"), ("sleeping", None)):
@@ -409,6 +409,8 @@ def test_writer_with_fallback_writes_when_up_and_the_doctor_writes_when_it_is_no
                                 writer=research.Member("ds", wr.url)).run(QUESTION))
         assert evs[-1]["answer"]["writer"] == writes
         assert (other == [None]) is (writes == "ds") and (None in doc) is (writes is None)
+        assert ("no writer loaded (ds at http" in caplog.text) is (writes is None)
+        caplog.clear()
 
 
 def test_writer_failing_mid_answer_falls_back_to_the_doctor():

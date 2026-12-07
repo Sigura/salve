@@ -641,6 +641,9 @@ class Research:
         "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
         if self.fallback and self.writers:
             self.writer = self.first_loaded(self.writers)
+            if self.writer is None:
+                log.warning("research: no writer loaded (%s); the doctor writes",
+                            ", ".join(f"{m.name} at {m.url or 'no url'}" for m in self.writers))
         self.drafted = self.draft(question) if self.draft else None
         if self.drafted is not None:
             yield {"draft": self.drafted}
