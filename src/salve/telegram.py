@@ -11,12 +11,14 @@ import json
 import logging
 import re
 import time
+from typing import Callable
 
 import httpx
 
 from salve.library import DEFAULT_PROJECT, Library, NotFound, slugify, write_json
 from salve.examples import telegram_text
 from salve.pipeline import Pipeline
+from salve.research import Research
 
 log = logging.getLogger("salve")
 API = "https://api.telegram.org"
@@ -49,6 +51,7 @@ Commands:
 /new or /clear: start a new chat in this topic's project (the old one stays saved)
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
+/research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
 
@@ -109,7 +112,7 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 class Bot:
     def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
                  client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
-                 poll_sec: int = 50):  # groups allow ~20 messages a minute
+                 poll_sec: int = 50, research: Callable[[], Research] | None = None):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
         self.pipe = pipe
         self.users = users
@@ -120,6 +123,7 @@ class Bot:
         self.edit_sec = edit_sec
         self.poll_sec = poll_sec
         self.offset = 0
+        self.research = research  # makes one Research per request
         self.state_file = library.root / "telegram.json"
         self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
 
@@ -243,7 +247,7 @@ class Bot:
         if command == "/project":
             self.project_command(where, key, topic, msg, rest)
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
@@ -261,6 +265,13 @@ class Bot:
                 self.answer(where, key, slug, rest, "panel")
             else:
                 self.call("sendMessage", **where, text="Usage: /consilium <question>")
+        elif command == "/research":
+            if self.research is None:
+                self.call("sendMessage", **where, text="Research is off in this salve.")
+            elif rest:
+                self.research_answer(where, rest)
+            else:
+                self.call("sendMessage", **where, text="Usage: /research <question>")
         elif russian(text):
             self.offer_translation(where, key, slug, text)
         else:
@@ -428,6 +439,44 @@ class Bot:
         except (httpx.HTTPError, RuntimeError) as e:
             log.warning("telegram answer failed: %s", type(e).__name__)
             show(("".join(parts).strip() + "\n\n" if parts else "") + f"Error: {str(e)[:300]}")
+
+    def research_answer(self, where: dict, text: str) -> None:
+        """Progress in one message edited per stage, then the answer with its sources and who wrote it."""
+        self.call("sendChatAction", **where, action="typing")
+        status = self.call("sendMessage", **where, text="Planning the search…")["message_id"]
+        last, read, total = time.monotonic(), 0, 0
+
+        def progress(line: str, force: bool = False) -> None:
+            nonlocal last
+            if force or time.monotonic() - last >= self.edit_sec:
+                self.call("editMessageText", chat_id=where["chat_id"], message_id=status, text=line)
+                last = time.monotonic()
+        try:
+            for ev in self.research().run(text):
+                if "plan" in ev:
+                    progress(f"Searching with {len(ev['plan'])} queries…", True)
+                elif "hits" in ev:
+                    total = len(ev["hits"])
+                    progress(f"Reading {total} sources…", True)
+                elif "note" in ev or "skipped" in ev:
+                    read += 1
+                    progress(f"Read {read} of {total} sources…" if read < total else "Writing the answer…", read == total)
+                elif "answer" in ev:
+                    a = ev["answer"]
+                    progress(f"Done in {a['seconds']:.0f} s.", True)
+                    full = a["text"] + f"\n\n(Written by {a['writer'] or 'the doctor'}.)"
+                    for piece in split(full):
+                        try:
+                            self.call("sendMessage", **where, text=md_html(piece), parse_mode="HTML")
+                        except TelegramError as e:
+                            if "parse entities" not in str(e):
+                                raise
+                            self.call("sendMessage", **where, text=piece)
+                    log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],
+                             a["writer"] or "doctor")
+        except (httpx.HTTPError, RuntimeError) as e:
+            log.warning("telegram research failed: %s", type(e).__name__)
+            progress(f"Research failed: {str(e)[:300]}", True)
 
     def name_chat(self, slug: str, cid: str, question: str, answer: str) -> None:
         try:

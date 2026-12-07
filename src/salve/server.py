@@ -23,6 +23,7 @@ import secrets
 import sys
 import threading
 from pathlib import Path
+from typing import Callable
 
 import httpx
 import uvicorn
@@ -54,20 +55,24 @@ def env(name: str, default: str = "") -> str:
     return default
 
 
+def research_maker(pipe: Pipeline) -> Callable[[], Research]:
+    """One Research per request: the writer fallback and the draft are per-answer state."""
+    writer = json.loads(pipe.s.research_writer) if pipe.s.research_writer.strip() else None
+    members = [Member(**w) for w in (writer if isinstance(writer, list) else [writer])] if writer else None
+    return lambda: Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens, wait_loaded=pipe.wait_loaded,
+                            hop=True, writer=members, fallback=True)
+
+
 def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None,
                research: Research | None = None) -> FastAPI:
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
     lib = library
-    writer = json.loads(pipe.s.research_writer) if pipe.s.research_writer.strip() else None
     given = research  # the /research endpoint below rebinds the name
+    make = research_maker(pipe)
 
     def new_research() -> Research:
-        """One per request: the writer fallback and the draft are per-answer state."""
-        return given or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens,
-                                    wait_loaded=pipe.wait_loaded, hop=True,
-                                    writer=[Member(**w) for w in (writer if isinstance(writer, list) else [writer])]
-                                    if writer else None, fallback=True)
+        return given or make()
     page = PAGE.read_text().replace("/*EXAMPLES*/[]", json.dumps(EXAMPLES).replace("<", "\\u003c"))
 
     @app.middleware("http")
@@ -283,7 +288,8 @@ def main() -> int:
     if tg_token:
         ids = [int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u]
         admin = int(env("SALVE_TG_ADMIN")) if env("SALVE_TG_ADMIN") else (ids[0] if ids else None)
-        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin).run, daemon=True).start()
+        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin,
+                                    research=research_maker(pipeline)).run, daemon=True).start()
         print(f"salve-server: telegram bot on, {len(ids)} allowed user(s) (SALVE_TG_USERS), /start reported to "
               f"{admin if admin is not None else 'nobody (no SALVE_TG_ADMIN)'}")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "

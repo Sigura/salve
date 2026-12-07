@@ -252,3 +252,39 @@ def test_start_and_clear_show_the_usage_examples(tmp_path):
     assert "/consilium 72-year-old with atrial fibrillation" in start and "/project Mom - cardiology" in start
     assert clear.startswith("New chat in project Topic 5. Ask a new question.\n\nExamples:\n\n1. A case")
     assert "then: Potassium came back 5.6 mmol/L." in clear and len(start) < 4096
+
+
+class FakeResearch:
+    def __init__(self, asked, writer):
+        self.asked, self.writer = asked, writer
+
+    def run(self, question):
+        self.asked.append(question)
+        yield {"plan": [{"query": "metformin ckd"}, {"query": "metformin egfr"}]}
+        yield {"hits": [{"id": "a"}, {"id": "b"}]}
+        yield {"note": {"source": "a"}}
+        yield {"skipped": {"source": "b"}}
+        yield {"answer": {"text": "Reduce the dose [1].\n\nSources:\n[1] A trial", "seconds": 42.0,
+                          "writer": self.writer}}
+
+
+def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
+    tg = FakeTelegram()
+    asked: list[str] = []
+    writers = iter(["deepseek", None])
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
+        b.research = lambda: FakeResearch(asked, next(writers))
+        b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
+        b.handle(message("/research", topic=5))
+        b.handle(message("/research again", topic=5))
+    texts = tg.texts()
+    assert "Research is off in this salve." in texts
+    assert asked == ["Is metformin safe in CKD 3?", "again"]
+    assert "Searching with 2 queries…" in texts and "Read 1 of 2 sources…" in texts and "Done in 42 s." in texts
+    answers = [t for t in texts if t.startswith("Reduce the dose")]
+    assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
+    assert answers[1].endswith("(Written by the doctor.)")
+    assert "Usage: /research <question>" in texts
+    assert b.lib.chats("topic-5") == []
