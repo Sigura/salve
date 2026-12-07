@@ -84,12 +84,13 @@ def test_answer_streams_into_the_topic_and_clear_starts_a_new_chat(tmp_path):
     assert len(b.lib.chats("topic-6")) == 1
 
 
-def test_refuses_users_not_allowed(tmp_path):
+def test_refuses_users_not_allowed_in_the_log_only(tmp_path, caplog):
     tg = FakeTelegram()
     with FakeLLM(lambda ms, b: "never") as m:
         bot(m, tg, tmp_path).handle(message("hello", user=8))
     assert m.requests == []
-    assert tg.texts() == ["Not allowed. Your Telegram user id is 8; the owner can add it to SALVE_TG_USERS."]
+    assert tg.calls == []
+    assert "refused user 8" in caplog.text
 
 
 def test_long_answer_continues_in_new_messages_and_poll_advances_offset(tmp_path):
@@ -167,7 +168,7 @@ def test_start_is_reported_to_the_admin_users_topic(tmp_path):
     assert reports[0]["text"] == ("/start from Ann (@ann), user id 8: not allowed. To let them in, set this in the "
                                   "repo's .env and restart salve:\nSALVE_TG_USERS=7,8")
     assert reports[1]["text"] == "/start from someone, user id 7: allowed."
-    assert any(t.startswith("Not allowed. Your Telegram user id is 8") for t in tg.texts())
+    assert not any("Not allowed" in t for t in tg.texts())
 
 
 def test_russian_is_translated_with_copy_run_close(tmp_path):
@@ -193,7 +194,7 @@ def test_russian_is_translated_with_copy_run_close(tmp_path):
     assert [btn["text"] for btn in preview["reply_markup"]["inline_keyboard"][0]] == ["📋 Copy", "▶️ Run", "✖️ Close"]
     assert preview["reply_markup"]["inline_keyboard"][0][0]["copy_text"] == {"text": "Headache, taking ibuprofen 400 mg"}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
-    assert toasts == ["Not allowed.", "", "This preview has expired (salve restarted).", ""]
+    assert toasts == [None, "", "This preview has expired (salve restarted).", ""]
     assert "seen ['Headache, taking ibuprofen 400 mg']" in tg.texts()
     assert sum(meth == "deleteMessage" for meth, _ in tg.calls) == 1
     assert "seen ['Headache, taking ibuprofen 400 mg', 'plain English']" in tg.texts()
@@ -265,7 +266,7 @@ class FakeResearch:
         yield {"hits": [{"id": "a"}, {"id": "b"}]}
         yield {"note": {"source": "a"}}
         yield {"skipped": {"source": "b"}}
-        yield {"gate": {"turn": 1, "failures": [], "unchecked": []}}
+        yield {"gate": {"turn": 0, "failures": [], "unchecked": []}}
         yield {"answer": {"text": "Reduce the dose [1].\n\nSources:\n[1] A trial", "seconds": 42.0,
                           "writer": self.writer}}
 
@@ -285,10 +286,38 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     assert "Research is off in this salve." in texts
     assert asked == ["Is metformin safe in CKD 3?", "again"]
     assert "Loading the model… 5 s of about 30 s\n▓▓░░░░░░░░" in texts and "Writing the answer…" in texts
-    assert "Checking the answer against the sources (round 1)…" in texts
-    assert "Searching with 2 queries and following citations…" in texts and "Read 1 of 2 sources…" in texts and "Done in 42 s." in texts
+    assert "Checking the answer against the sources (round 1 of at most 3)…" in texts
+    assert "Searching with 2 queries and following citations…" in texts and "Done in 42 s." in texts
+    assert "Read 1 of 2 sources…\n▓▓▓▓▓░░░░░" in texts
     answers = [t for t in texts if t.startswith("Reduce the dose")]
+    sent = [p for meth, p in tg.calls if meth == "sendMessage" and p["text"].startswith("Reduce the dose")]
+    assert all(p["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "tl-ru" for p in sent)
     assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
     assert answers[1].endswith("(Written by the doctor.)")
     assert "Usage: /research <question>" in texts
     assert b.lib.chats("topic-5") == []
+
+
+def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_path):
+    def reply(messages, body):
+        if messages[-1]["content"].startswith("Translate this message into Russian"):
+            return "Головная боль"
+        return seen(messages, body)
+
+    tg = FakeTelegram()
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("headache", topic=5))
+        marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+        mid = marks[-1]["message_id"]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid]}})
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский"]
+    assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
+    assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
+    out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+    assert out["text"] == "Головная боль" and out["message_thread_id"] == 5
+    assert out["reply_parameters"] == {"message_id": mid}
+    toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
+    assert toasts == ["Translating into Russian…"]
