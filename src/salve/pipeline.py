@@ -37,6 +37,7 @@ class Settings:
     timeout_sec: float = float(os.environ.get("SALVE_TIMEOUT_SEC", "300"))
     prompt_file: Path = Path(os.environ.get("SALVE_PROMPT_FILE", str(PROMPT_FILE)))
     ddx: bool = os.environ.get("SALVE_DDX", "1") != "0"
+    consilium: bool = os.environ.get("SALVE_CONSILIUM", "1") != "0"
     calibration_file: Path = Path(os.environ.get("SALVE_CALIBRATION", str(CALIBRATION_FILE)))
     merge_url: str | None = os.environ.get("SALVE_MERGE_URL")
     panel: str = os.environ.get("SALVE_PANEL", "")
@@ -207,7 +208,7 @@ class Pipeline:
         """Yields the ladder's {"trace"} and {"ddx"} events (mode "ladder" or "panel"; "off" skips it), then
         {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps, ddx}}.
         `context` (project documents) is added to the system prompt."""
-        mode = mode or ("ladder" if self.s.ddx else "off")
+        mode = mode or (("panel" if self.s.consilium and self.s.panel else "ladder") if self.s.ddx else "off")
         result = None
         yield from self.wait_loaded()
         if mode != "off":

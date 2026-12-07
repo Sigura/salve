@@ -7,8 +7,9 @@ SALVE_TOKEN_FILE (required when SALVE_HOST is not loopback: every request needs 
 or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_CTX, SALVE_MAX_TOKENS,
 SALVE_TTL_SEC, SALVE_SAMPLING, SALVE_LOAD_TIMEOUT_SEC (600: how long to wait for a loading model),
 and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
-SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC;
-/research's SALVE_RESEARCH_WRITER (JSON {"name", "url", "model"?, "key_file"?, "timeout"?}, or a list of them in
+SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC,
+SALVE_CONSILIUM (1: with SALVE_PANEL set, /consult asks the loaded panel too, as /consilium does;
+0 = only on /consilium); /research's SALVE_RESEARCH_WRITER (JSON {"name", "url", "model"?, "key_file"?, "timeout"?}, or a list of them in
 order of preference: the first one loaded writes the answer, the doctor when none is); the page's library:
 SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
 without it search and picking document parts are off); the Telegram bot: TG_BOT_TOKEN (or in the repo's .env;
