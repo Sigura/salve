@@ -2174,3 +2174,13 @@ Bar (set now, B is already live):
   judges.
 - Otherwise (point estimate < 0 or lower end < −0.05 under either judge, or quality under A − 0.05): the doctor
   goes back to being the writer; the owner's call.
+
+Run notes (2026-12-07 23:50): the replay's first starts failed on deepseek's `/health` (judge down, then hung at
+22:10 and restarted at 22:57); started 22:58 on GPU 3. **A: 180/180 by 23:30** (~11 s an answer). B started 23:30;
+its first answer took 794 s (write 769 s) against 234 s on dev: the judge runs 2 slots shared with the app and
+stalled 23:28-23:42. At that rate B takes ~40 h; the rate is to be taken from ≥ 30 min of answers before an ETA.
+
+App writer: the app's container had been started without `--llm local`, so the writer's URL was empty and every
+`/research` answer fell back to the doctor silently. Now a warning names the writers skipped (`de20742`); restarted
+with `--llm local` at 23:32, the first answer was written by deepseek (`writer=deepseek`, 661 s). The Telegram bot
+has `/research <question>` with progress per stage (`b3c070a`, `570e122`).
