@@ -2105,3 +2105,35 @@ GPU 0 holds the judge (~13 GB) and the app's doctor (~20 GB on wake, sleeps afte
 while the judge scores can OOM one of them (as on 2026-12-04 20:55); moving the app to GPU 2 is suggested to the owner.
 **Owner, 23:58: quality scoring postponed, llm_coder's bench goes first.** `research-quality` stopped at 00:00 before
 it scored anything; it restarts later with the same command (above, without the `/health` wait if the judge is up).
+
+## Research loop: quality of the writer arms A, B, C, result (`research-quality`, 2026-12-07 20:25)
+
+Judge 1 (DeepSeek V4.1 Flash), full scoring with the fact verdicts reused; dev, 30 questions × 3 seeds. Quality: the
+share of cited sentences the cited note supports.
+
+| arm | fact right (seeds) | quality (seeds) | solved in all seeds | s/answer |
+|---|---|---|---|---|
+| A: the doctor writes (`research-dev-hop-write`) | 0.567 (0.567, 0.567, 0.567) | 0.831 (0.849, 0.805, 0.841) | 16/30 | 15 |
+| B: deepseek writes (`research-dev-hop-write-ds`) | 0.656 (0.667, 0.700, 0.600) | 0.863 (0.854, 0.881, 0.855) | 17/30 | 234 |
+| C: deepseek revises the doctor's draft (`research-dev-hop-draft-ds`), stopped at 53 of 90 | — | — | — | — |
+
+On the 53 answers C has (seeds 0 and 1, all 30 questions), paired: A quality 0.845 / fact right 0.585, B 0.869 /
+0.698, C 0.674 / 0.755.
+
+- **B passes the quality bar** (≥ A − 0.05 = 0.781) and is above A: every B seed beats every A seed (0.854 against
+  0.849 at most). Expected was B within ±0.05 of A; it came out +0.032.
+- **C fails it** by far: 0.674 on its 53, 0.17 under A on the same answers; the 37 left would need ~0.92 on average to
+  reach 0.781 over 90. It gets the most facts right but keeps claims of the draft that no note supports. Expected was
+  C 0.00-0.08 lower; it came out 0.17 lower. **Owner, 2026-12-07 20:22: C stopped** (scores kept; resumable).
+- Run notes: the 03:19 attempt failed on a 600 s judge timeout while the judge decoded at ~8 tok/s; the 08:23 run lost
+  13:42-13:55 to a judge CUDA OOM on GPU 0 (a foreign process held 2.1 GB there) and resumed from its scores.
+
+**Owner, 2026-12-07 18:25: B becomes the app's research writer now, a held-out check runs alongside; the doctor stays
+the fallback.** `SALVE_RESEARCH_WRITER` (an ordered list; the first loaded writes, a failing one hands over to the
+next, the doctor last) is live since 18:38 with the KT judge as the only entry. llm_coder raises the judge to 4 slots
+tonight instead of a Q2 standby.
+
+Next:
+1. Held-out check of B against A (fact right and quality, both judges), after llm_coder's window.
+2. One-card writers of salve's own as a fallback before the doctor (owner, 2026-12-07 18:53): B's replay with
+   Qwen3.8-27B UD-Q4_K_M and Baichuan-M2-32B as the writer.
