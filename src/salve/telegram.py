@@ -453,14 +453,18 @@ class Bot:
                 last = time.monotonic()
         try:
             for ev in self.research().run(text):
-                if "plan" in ev:
-                    progress(f"Searching with {len(ev['plan'])} queries…", True)
+                if "loading" in ev:
+                    progress(loading_text(ev["loading"]))
+                elif "plan" in ev:
+                    progress(f"Searching with {len(ev['plan'])} queries and following citations…", True)
                 elif "hits" in ev:
                     total = len(ev["hits"])
                     progress(f"Reading {total} sources…", True)
                 elif "note" in ev or "skipped" in ev:
                     read += 1
                     progress(f"Read {read} of {total} sources…" if read < total else "Writing the answer…", read == total)
+                elif "gate" in ev:
+                    progress(f"Checking the answer against the sources (round {ev['gate']['turn']})…", True)
                 elif "answer" in ev:
                     a = ev["answer"]
                     progress(f"Done in {a['seconds']:.0f} s.", True)

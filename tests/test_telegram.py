@@ -260,10 +260,12 @@ class FakeResearch:
 
     def run(self, question):
         self.asked.append(question)
+        yield {"loading": {"seconds": 5, "expected": 30}}
         yield {"plan": [{"query": "metformin ckd"}, {"query": "metformin egfr"}]}
         yield {"hits": [{"id": "a"}, {"id": "b"}]}
         yield {"note": {"source": "a"}}
         yield {"skipped": {"source": "b"}}
+        yield {"gate": {"turn": 1, "failures": [], "unchecked": []}}
         yield {"answer": {"text": "Reduce the dose [1].\n\nSources:\n[1] A trial", "seconds": 42.0,
                           "writer": self.writer}}
 
@@ -282,7 +284,9 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     texts = tg.texts()
     assert "Research is off in this salve." in texts
     assert asked == ["Is metformin safe in CKD 3?", "again"]
-    assert "Searching with 2 queries…" in texts and "Read 1 of 2 sources…" in texts and "Done in 42 s." in texts
+    assert "Loading the model… 5 s of about 30 s\n▓▓░░░░░░░░" in texts and "Writing the answer…" in texts
+    assert "Checking the answer against the sources (round 1)…" in texts
+    assert "Searching with 2 queries and following citations…" in texts and "Read 1 of 2 sources…" in texts and "Done in 42 s." in texts
     answers = [t for t in texts if t.startswith("Reduce the dose")]
     assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
     assert answers[1].endswith("(Written by the doctor.)")
