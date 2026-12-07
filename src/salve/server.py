@@ -8,8 +8,8 @@ or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_
 SALVE_TTL_SEC, SALVE_SAMPLING, SALVE_LOAD_TIMEOUT_SEC (600: how long to wait for a loading model),
 and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC;
-/research's SALVE_RESEARCH_WRITER (JSON {"name", "url", "model"?, "key_file"?, "timeout"?}: another model writes
-the answer while it is loaded, else the doctor does); the page's library:
+/research's SALVE_RESEARCH_WRITER (JSON {"name", "url", "model"?, "key_file"?, "timeout"?}, or a list of them in
+order of preference: the first one loaded writes the answer, the doctor when none is); the page's library:
 SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
 without it search and picking document parts are off); the Telegram bot: TG_BOT_TOKEN (or in the repo's .env;
 without it the bot is off), SALVE_TG_USERS (comma-separated Telegram user ids allowed to chat; also read from .env),
@@ -66,7 +66,8 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
         """One per request: the writer fallback and the draft are per-answer state."""
         return given or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens,
                                     wait_loaded=pipe.wait_loaded, hop=True,
-                                    writer=Member(**writer) if writer else None, fallback=True)
+                                    writer=[Member(**w) for w in (writer if isinstance(writer, list) else [writer])]
+                                    if writer else None, fallback=True)
     page = PAGE.read_text().replace("/*EXAMPLES*/[]", json.dumps(EXAMPLES).replace("<", "\\u003c"))
 
     @app.middleware("http")

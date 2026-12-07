@@ -374,7 +374,7 @@ class Research:
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
                  draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
-                 reader: Member | None = None, writer: Member | None = None, fallback: bool = False):
+                 reader: Member | None = None, writer: Member | list[Member] | None = None, fallback: bool = False):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
@@ -384,8 +384,8 @@ class Research:
         prompt (a candidate in a replay). `hop`: after the merge, up to HOP_ADD papers the kept ones cite or are cited
         by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
         (the doctor still plans, writes and checks). `writer`: another model that writes the answer, judges the
-        reviewer's flags and rewrites. `fallback`: the doctor writes instead when the writer is not loaded at the
-        start of an answer or fails while writing it."""
+        reviewer's flags and rewrites; a list is an order of preference. `fallback`: each answer takes the first writer
+        loaded at its start, the next loaded one when that fails while writing, and the doctor when none is left."""
         self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
@@ -395,9 +395,9 @@ class Research:
         self.reviewer_client = reviewer.client() if reviewer else None
         self.reader = reader
         self.reader_client = reader.client() if reader else None
-        self.writer = writer
-        self.writer_member = writer
-        self.writer_client = writer.client() if writer else None
+        self.writers = writer if isinstance(writer, list) else [writer] if writer else []
+        self.writer = self.writers[0] if self.writers else None
+        self.writer_clients = {id(m): m.client() for m in self.writers}
         self.fallback = fallback
         self.gate = gate
         self.rules_dir = rules
@@ -414,10 +414,13 @@ class Research:
         text = path.read_text().strip() if path.exists() else ""
         return f"\n\nRules:\n{text}" if text else ""
 
+    def first_loaded(self, writers: list[Member]) -> Member | None:
+        return next((m for m in writers if is_loaded(self.writer_clients[id(m)], m)), None)
+
     def via(self, member: Member | None) -> tuple[httpx.Client, str]:
         if member is None:
             return self.client, self.url
-        return (self.writer_client if member is self.writer else self.reader_client), member.url
+        return (self.writer_clients[id(member)] if member is self.writer else self.reader_client), member.url
 
     def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int, member: Member | None = None) -> dict:
         client, url = self.via(member)
@@ -522,8 +525,8 @@ class Research:
         except (httpx.HTTPError, RuntimeError):
             if not (self.fallback and self.writer):
                 raise
-            log.warning("writer %s failed; the doctor writes", self.writer.name)
-            self.writer = None
+            log.warning("writer %s failed; the next one writes", self.writer.name)
+            self.writer = self.first_loaded(self.writers[self.writers.index(self.writer) + 1:])
             return self.write(question, notes, fix)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
@@ -636,8 +639,8 @@ class Research:
                stored: dict[str, dict] | None = None, stages: dict[str, float] | None = None) -> Iterator[dict]:
         """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
         "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
-        if self.fallback and self.writer_member:
-            self.writer = self.writer_member if is_loaded(self.writer_client, self.writer_member) else None
+        if self.fallback and self.writers:
+            self.writer = self.first_loaded(self.writers)
         self.drafted = self.draft(question) if self.draft else None
         if self.drafted is not None:
             yield {"draft": self.drafted}

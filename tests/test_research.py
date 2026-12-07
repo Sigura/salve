@@ -428,4 +428,14 @@ def test_server_research_writer_setting_builds_a_writer_with_fallback(tmp_path, 
                  research_writer='{"name": "ds", "url": "http://ds/v1", "timeout": 900}')
     c = TestClient(create_app(Pipeline(s)))
     c.post("/research", json={"text": QUESTION})
-    assert built["writer"] == research.Member("ds", "http://ds/v1", timeout=900) and built["fallback"] is True
+    assert built["writer"] == [research.Member("ds", "http://ds/v1", timeout=900)] and built["fallback"] is True
+
+
+def test_writers_in_order_first_loaded_writes_and_a_failing_one_hands_over_to_the_next():
+    def broken(messages, body):
+        raise RuntimeError("down")
+    with FakeLLM(doctor) as fake, FakeLLM(doctor, status="sleeping") as asleep, FakeLLM(broken) as failing, \
+         FakeLLM(doctor) as second:
+        chain = [research.Member("kt", asleep.url), research.Member("gpu2", failing.url), research.Member("q2", second.url)]
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True, writer=chain).run(QUESTION))
+    assert evs[-1]["answer"]["writer"] == "q2" and asleep.requests == []
