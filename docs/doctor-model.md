@@ -2156,6 +2156,8 @@ Scoring: judge 1 fact only on both arms (`JUDGE=only FACT_ONLY=1`), then judge 2
 `scripts/research_judge2.sh` (`SPLIT=heldout`), then judge 1 quality on **seed 0 only** of both arms (full scoring ran
 at ~10 answers an hour on dev; 360 answers would take ~36 h, 120 take ~12 h). The subset is fixed now, not chosen
 after the fact scores.
+All three unattended in one service (waits for the replay's end and each judge's `/health`, resumes a step
+the judge dropped): `devbox serve research-hscore --llm local -- scripts/research_hwriter_score.sh`.
 
 Expected (judge 1 unless said):
 - A: fact right 0.62-0.71 (a resample of 0.667); quality 0.74-0.82.
