@@ -10,7 +10,9 @@ log=$1
 shift
 [[ -f $log ]] || { echo "no log $log" >&2; exit 1; }
 # The lines this prints must not contain the markers themselves: a watcher on this service's own log waits for them.
-echo "== waiting for the end marker (done or failed) in $log"
-until grep -qE '== done|== failed' "$log"; do sleep 60; done
+# A service log is appended to on every restart: only lines written after this starts count.
+start=$(wc -l < "$log")
+echo "== waiting for the end marker (done or failed) in $log after line $start"
+until tail -n +$((start + 1)) "$log" | grep -qE '== done|== failed'; do sleep 60; done
 echo "== $(date -Is) $log ended; starting: $*"
 exec "$@"

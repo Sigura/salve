@@ -36,11 +36,14 @@ score() {
 }
 
 run() {
+    # The waited log is appended to on every restart: only lines written after this starts count.
+    local start=0
+    [[ -n ${WAIT_LOG:-} ]] && start=$(wc -l < "$WAIT_LOG")
     copy "$BASE" && score "$BASE" || return 1
     if [[ -n ${WAIT_LOG:-} ]]; then
-        echo "-- waiting for the end of $WAIT_LOG"
-        until grep -qE '^== (done|failed)' "$WAIT_LOG"; do sleep 60; done
-        grep -qE '^== done' "$WAIT_LOG" || { echo "$WAIT_LOG failed" >&2; return 1; }
+        echo "-- waiting for the end of $WAIT_LOG after line $start"
+        until tail -n +$((start + 1)) "$WAIT_LOG" | grep -qE '^== (done|failed)'; do sleep 60; done
+        tail -n +$((start + 1)) "$WAIT_LOG" | grep -qE '^== done' || { echo "$WAIT_LOG failed" >&2; return 1; }
     fi
     copy "$LABEL" && score "$LABEL" || return 1
     python -I eval/research_eval.py report --fact-only --split "$SPLIT" --label "$LABEL@$SUFFIX" --base "$BASE@$SUFFIX"
