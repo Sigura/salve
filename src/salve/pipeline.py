@@ -41,6 +41,7 @@ class Settings:
     merge_url: str | None = os.environ.get("SALVE_MERGE_URL")
     panel: str = os.environ.get("SALVE_PANEL", "")
     panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
+    research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
 
     @property

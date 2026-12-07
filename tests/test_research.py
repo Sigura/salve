@@ -397,3 +397,35 @@ def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_
     assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 404 and len(calls) == 1
     web = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(503)))
     assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 503
+
+
+def test_writer_with_fallback_writes_when_up_and_the_doctor_writes_when_it_is_not():
+    def names(log):
+        return lambda m, b: log.append((b.get("response_format") or {}).get("json_schema", {}).get("name")) or doctor(m, b)
+    for status, writes in (("loaded", "ds"), ("sleeping", None)):
+        doc, other = [], []
+        with FakeLLM(names(doc)) as fake, FakeLLM(names(other), status=status) as wr:
+            evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True,
+                                writer=research.Member("ds", wr.url)).run(QUESTION))
+        assert evs[-1]["answer"]["writer"] == writes
+        assert (other == [None]) is (writes == "ds") and (None in doc) is (writes is None)
+
+
+def test_writer_failing_mid_answer_falls_back_to_the_doctor():
+    def broken(messages, body):
+        raise RuntimeError("writer down")
+    with FakeLLM(doctor) as fake, FakeLLM(broken) as wr:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True,
+                            writer=research.Member("ds", wr.url)).run(QUESTION))
+    assert evs[-1]["answer"]["writer"] is None
+    assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
+def test_server_research_writer_setting_builds_a_writer_with_fallback(tmp_path, monkeypatch):
+    built = {}
+    monkeypatch.setattr("salve.server.Research", lambda *a, **kw: built.update(kw))
+    s = Settings(model_url="http://x/v1", key_file=None, calibration_file=tmp_path / "none.json",
+                 research_writer='{"name": "ds", "url": "http://ds/v1", "timeout": 900}')
+    c = TestClient(create_app(Pipeline(s)))
+    c.post("/research", json={"text": QUESTION})
+    assert built["writer"] == research.Member("ds", "http://ds/v1", timeout=900) and built["fallback"] is True

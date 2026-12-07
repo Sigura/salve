@@ -16,7 +16,7 @@ from typing import Callable, Iterator
 import httpx
 
 from salve import ddx
-from salve.consilium import Member
+from salve.consilium import Member, is_loaded
 from salve.pipeline import THINK_RE, loading
 
 log = logging.getLogger("salve")
@@ -374,7 +374,7 @@ class Research:
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
                  draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
-                 reader: Member | None = None, writer: Member | None = None):
+                 reader: Member | None = None, writer: Member | None = None, fallback: bool = False):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
@@ -384,7 +384,8 @@ class Research:
         prompt (a candidate in a replay). `hop`: after the merge, up to HOP_ADD papers the kept ones cite or are cited
         by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
         (the doctor still plans, writes and checks). `writer`: another model that writes the answer, judges the
-        reviewer's flags and rewrites."""
+        reviewer's flags and rewrites. `fallback`: the doctor writes instead when the writer is not loaded at the
+        start of an answer or fails while writing it."""
         self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
@@ -395,7 +396,9 @@ class Research:
         self.reader = reader
         self.reader_client = reader.client() if reader else None
         self.writer = writer
+        self.writer_member = writer
         self.writer_client = writer.client() if writer else None
+        self.fallback = fallback
         self.gate = gate
         self.rules_dir = rules
         self.client = client
@@ -513,8 +516,15 @@ class Research:
                           + ("drop the number from a claim no note supports" if self.drafted else
                              "leave out a claim no note supports") + ". Keep everything else."}]
         client, url = self.via(self.writer)
-        d = ddx.call(client, url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed,
-                     **({"model": self.writer.model} if self.writer and self.writer.model else {}))
+        try:
+            d = ddx.call(client, url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed,
+                         **({"model": self.writer.model} if self.writer and self.writer.model else {}))
+        except (httpx.HTTPError, RuntimeError):
+            if not (self.fallback and self.writer):
+                raise
+            log.warning("writer %s failed; the doctor writes", self.writer.name)
+            self.writer = None
+            return self.write(question, notes, fix)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
     def records(self, sources: list[dict]) -> tuple[dict[str, str], list[str]]:
@@ -626,6 +636,8 @@ class Research:
                stored: dict[str, dict] | None = None, stages: dict[str, float] | None = None) -> Iterator[dict]:
         """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
         "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
+        if self.fallback and self.writer_member:
+            self.writer = self.writer_member if is_loaded(self.writer_client, self.writer_member) else None
         self.drafted = self.draft(question) if self.draft else None
         if self.drafted is not None:
             yield {"draft": self.drafted}
@@ -674,4 +686,5 @@ class Research:
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
                                                           "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
                                       for h in sources],
-                          "seconds": seconds, "stages": stages}}
+                          "seconds": seconds, "stages": stages,
+                          "writer": self.writer.name if self.writer else None}}
