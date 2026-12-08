@@ -2234,3 +2234,7 @@ Restarted by the owner with that line (09:22), it loaded on GPU 1 (19.9 GB) and 
   not pass the stay bar**. By the bar, the doctor goes back to being the writer; the owner's call. B costs ~74 s an
   answer against ~10 s and depends on the shared judge server.
 - Quality on seed 0 (judge 1) still running (~12:00); it cannot change the fact part of the bar.
+- **Owner, 2026-12-08 10:50: the doctor goes back to being the app's research writer** (agent's recommendation: no
+  measurable fact-right difference on held out under either judge, ~7x the time an answer, and a dependency on the
+  shared judge server). `SALVE_RESEARCH_WRITER` dropped from the app's start line (`coord/resources.md`); the writer
+  setting and its fallback chain stay in the code for later writers.

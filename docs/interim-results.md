@@ -68,7 +68,7 @@ does not, they are no better than the doctor alone (0.38-0.43).
 | A second model as reviewer (Qwen3.8) | hand labels on 125 sentences | balanced accuracy 0.50 (flags 17 sentences in 85 answers; chance level) | ❌ stays off |
 | deepseek reads the papers (reader role) | the doctor reads | dev fact right −0.011; marks 42% more notes relevant with no effect on answers | ❌ out, the doctor keeps reading |
 | deepseek writes the answer (writer role), dev | the doctor writes | fact right +0.089 (judge 1) / +0.067 (judge 2), one interval touching 0; quality 0.863 vs 0.831 | ⚠️ promising on dev, so tested on held out |
-| **deepseek writes the answer, held out** | the doctor writes | fact right +0.011 (judge 1, −0.044 to +0.067) and −0.006 (judge 2, −0.033 to +0.022); ~74 s vs ~10 s per answer | ❌ **no difference on held out; fails the stay bar** (doctor back as writer: owner's call). Quality still being scored |
+| **deepseek writes the answer, held out** | the doctor writes | fact right +0.011 (judge 1, −0.044 to +0.067) and −0.006 (judge 2, −0.033 to +0.022); ~74 s vs ~10 s per answer | ❌ **no difference on held out; fails the stay bar**: the doctor writes again (owner, 2026-12-08). Quality still being scored |
 | deepseek revises its own answer with the sources | the doctor writes | dev fact right +0.133 / +0.178, but quality 0.674 vs 0.845 (keeps unsupported claims) | ❌ worse quality |
 | The doctor revises its own answer with the sources (control) | the doctor writes | −0.033 under both judges | ❌ no use; showed that the gain above came from deepseek, not from revising |
 
@@ -103,6 +103,6 @@ does not, they are no better than the doctor alone (0.38-0.43).
 ## Running and open
 
 - Quality (judge 1) of the held-out writer check, seed 0: B 18 of 60 scored at 09:50, ETA ~12:00-12:30.
-- Owner's decisions: the app's research writer (deepseek now, the doctor by the bar); quality judge `base` → `quote`.
+- Owner's decision: quality judge `base` → `quote`. The app's research writer is the doctor again (2026-12-08).
 - Next: one-card writers (Qwen3.8, Baichuan-M2) as fallbacks; the panel by default (#13); reading 2-3 papers at once
   to cut `/research` time.
