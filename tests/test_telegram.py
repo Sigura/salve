@@ -165,10 +165,36 @@ def test_start_is_reported_to_the_admin_users_topic(tmp_path):
     assert [p["name"] for meth, p in tg.calls if meth == "createForumTopic"] == ["Users"]
     reports = [p for meth, p in tg.calls if meth == "sendMessage" and p["chat_id"] == 7 and "/start from" in p["text"]]
     assert [p["message_thread_id"] for p in reports] == [101, 101, 101]
-    assert reports[0]["text"] == ("/start from Ann (@ann), user id 8: not allowed. To let them in, set this in the "
-                                  "repo's .env and restart salve:\nSALVE_TG_USERS=7,8")
+    assert reports[0]["text"] == "/start from Ann (@ann), user id 8: not allowed."
+    assert reports[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "ua-8"
     assert reports[1]["text"] == "/start from someone, user id 7: allowed."
+    assert "reply_markup" not in reports[1]
     assert not any("Not allowed" in t for t in tg.texts())
+
+
+def test_admin_allows_or_denies_a_start_with_the_buttons_and_allowed_stays_after_restart(tmp_path):
+    tg = FakeTelegram()
+
+    def press(b, data, user, chat=7):
+        report = {"message_id": 5, "chat": {"id": chat}, "text": "/start from Ann, user id 8: not allowed."}
+        b.on_button({"id": "q", "from": {"id": user}, "data": data, "message": report})
+
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path, users={7, 9}, admin=7)
+        press(b, "ua-8", user=8, chat=8)  # the stranger cannot let themselves in
+        press(b, "ua-8", user=9, chat=9)  # nor another user outside the admin's chat
+        b.handle(message("hi", user=8, chat=8))
+        assert tg.texts() == []
+        press(b, "ud-6", user=7)
+        press(b, "ua-8", user=7)
+        edits = [p for meth, p in tg.calls if meth == "editMessageText"]
+        assert [e["text"].splitlines()[-1] for e in edits] == ["❌ Denied.", "✅ Allowed."]
+        assert [p["chat_id"] for meth, p in tg.calls if meth == "sendMessage"] == [8]
+        b2 = bot(m, tg, tmp_path, users={7}, admin=7)
+        b2.handle(message("hi", user=8, chat=8))
+        b2.handle(message("hi", user=6, chat=6))
+    assert tg.texts()[-1] == "seen ['hi']"
+    assert not any(p.get("chat_id") == 6 for meth, p in tg.calls if meth != "getUpdates")
 
 
 def test_russian_is_translated_with_copy_run_close(tmp_path):

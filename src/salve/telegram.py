@@ -132,6 +132,7 @@ class Bot:
         self.research = research  # makes one Research per request
         self.state_file = library.root / "telegram.json"
         self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
+        self.users |= set((self.topics.get("users") or {}).get("approved", []))
 
     def call(self, method: str, **params):
         d = self.client.post(f"{self.base}/{method}", json=params).json()
@@ -169,9 +170,9 @@ class Bot:
         if sender.get("username"):
             who += f" (@{sender['username']})"
         uid = sender.get("id")
-        text = (f"/start from {who}, user id {uid}: " + ("allowed." if allowed else
-                "not allowed. To let them in, set this in the repo's .env and restart salve:\nSALVE_TG_USERS="
-                + ",".join(str(u) for u in sorted(self.users) + [uid])))
+        text = f"/start from {who}, user id {uid}: " + ("allowed." if allowed else "not allowed.")
+        buttons = {} if allowed else {"reply_markup": {"inline_keyboard": [[
+            {"text": "✅ Allow", "callback_data": f"ua-{uid}"}, {"text": "❌ Deny", "callback_data": f"ud-{uid}"}]]}}
         thread = (self.topics.get("admin") or {}).get("thread")
         if thread is None:
             try:
@@ -181,13 +182,34 @@ class Bot:
             except TelegramError as e:
                 log.warning("telegram: no Users topic for the admin (%s); posting in the chat", str(e)[:100])
         try:
-            self.call("sendMessage", chat_id=self.admin, **({"message_thread_id": thread} if thread else {}), text=text)
+            self.call("sendMessage", chat_id=self.admin, **({"message_thread_id": thread} if thread else {}), text=text,
+                      **buttons)
         except TelegramError:
             if not thread:
                 raise
             self.topics.pop("admin", None)  # the topic was deleted: post in the chat, make a new one next time
             write_json(self.state_file, self.topics)
-            self.call("sendMessage", chat_id=self.admin, text=text)
+            self.call("sendMessage", chat_id=self.admin, text=text, **buttons)
+
+    def decide_user(self, cq: dict, msg: dict, allow: bool, uid: int) -> None:
+        """Allow or Deny on a /start report: only an allowed user pressing it in the admin's chat decides."""
+        presser = (cq.get("from") or {}).get("id")
+        if presser not in self.users or (msg.get("chat") or {}).get("id") != self.admin:
+            log.warning("telegram: refused user decision by %s", presser)
+            self.call("answerCallbackQuery", callback_query_id=cq["id"])
+            return
+        if allow:
+            self.users.add(uid)
+            approved = self.topics.setdefault("users", {}).setdefault("approved", [])
+            if uid not in approved:
+                approved.append(uid)
+                write_json(self.state_file, self.topics)
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Allowed." if allow else "Denied.")
+        self.call("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  text=f"{msg.get('text', '')}\n{'✅ Allowed' if allow else '❌ Denied'}.",
+                  reply_markup={"inline_keyboard": []})
+        if allow:
+            self.call("sendMessage", chat_id=uid, text=f"You can use salve now.\n\n{HELP}")
 
     def project_named(self, name: str) -> str:
         """The project with this name (or its slug), made when there is none."""
@@ -302,6 +324,10 @@ class Bot:
     def on_button(self, cq: dict) -> None:
         action = cq.get("data") or ""
         msg = cq.get("message") or {}
+        decision = re.fullmatch(r"u([ad])-(\d+)", action)
+        if decision and msg:
+            self.decide_user(cq, msg, decision[1] == "a", int(decision[2]))
+            return
         if (cq.get("from") or {}).get("id") not in self.users:
             log.warning("telegram: refused button of user %s (not in SALVE_TG_USERS)", (cq.get("from") or {}).get("id"))
             self.call("answerCallbackQuery", callback_query_id=cq["id"])
