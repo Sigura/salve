@@ -124,3 +124,24 @@ def test_panel_mode_through_the_server(tmp_path):
         evs = [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
     assert any(e.get("trace", {}).get("step") == "vote" for e in evs)
     assert evs[-1]["done"]["ddx"]["panel"] is True
+
+
+def test_consult_uses_the_panel_by_default_unless_turned_off(tmp_path):
+    from fastapi.testclient import TestClient
+    from salve.server import create_app
+    panel = json.dumps([{"name": "m2", "url": "URL"}])
+    for consilium, expected in ((None, True), (False, False)):
+        with FakeLLM(doctor()) as fake:
+            kw = {} if consilium is None else {"consilium": consilium}
+            s = settings(fake.url, tmp_path, panel=panel.replace("URL", fake.url), **kw)
+            client = TestClient(create_app(Pipeline(s)))
+            r = client.post("/consult", json={"conversation": "x", "text": "toe", "stream": True})
+            evs = [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+        assert evs[-1]["done"]["ddx"]["panel"] is expected
+        assert any(e.get("trace", {}).get("step") == "vote" for e in evs) is expected
+
+
+def test_consult_without_a_panel_stays_on_the_ladder(tmp_path):
+    with FakeLLM(doctor()) as fake:
+        evs = events(Pipeline(settings(fake.url, tmp_path)))
+    assert evs[-1]["done"]["ddx"]["panel"] is False
