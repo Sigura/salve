@@ -503,8 +503,8 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-write-ds` (writer replay B, deepseek writes) | dev | 0.567 | 0.656 (j1) / 0.500 (j2) | – | 17/30 | 234 | vs A +0.00 to +0.08, interval touching 0; j2 same sign, 0.00-0.08 smaller; bar ≥ +0.05, interval above 0 under both, quality ≤ 0.05 below | **+0.089** (+0.011 to +0.189) j1, 1 worse; **+0.067** (+0.000 to +0.167) j2, 0 worse: just above; **under the bar** (j2 interval touches 0, quality open) |
 | `research-dev-hop-draft-ds` (writer replay C, deepseek revises its own answer) | dev | 0.567 | 0.700 (j1) / 0.611 (j2) | – | 14/30 | 231 | vs A +0.05 to +0.15, interval above 0; quality 0.00-0.08 lower; same bar | **+0.133** (−0.000 to +0.278) j1, 5 worse; **+0.178** (+0.022 to +0.333) j2: in range; **under the bar** (j1 interval touches 0, quality open) |
 | `research-dev-hop-draft` (control D, the doctor revises its own answer) | dev | 0.567 | 0.533 (j1) / 0.400 (j2) | – | 13/30 | 42 | vs A −0.03 to +0.05 (j1) | **−0.033** under both judges: lower edge; the draft mode adds nothing, C's gain is deepseek's |
-| `research-hop-write` (held-out writer A, the doctor) | held out | 0.556 | 0.672 (j1) | pending | 34/60 | 10 | fact right 0.62-0.71; quality 0.74-0.82 | fact **in** range; quality pending |
-| `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) | pending | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly), not shown better; j2 (Qwen3.8 failed to load) and quality pending |
+| `research-hop-write` (held-out writer A, the doctor) | held out | 0.556 | 0.672 (j1) / 0.494 (j2) | pending | 34/60 | 10 | fact right 0.62-0.71; quality 0.74-0.82 | fact **in** range; quality pending |
+| `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) / 0.489 (j2) | pending | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly); **−0.006** (−0.033 to +0.022) j2, 3 / 4: sign differs from j1 (expected same sign); j2 point < 0: **fails the stay bar** (doctor back as writer, the owner's call); quality pending |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -2213,4 +2213,24 @@ both arms 03:12-05:46 (~2.3 answers a minute).
   JUDGE_ID=qwen3.8-27b scripts/research_judge2.sh`.
 - Quality on seed 0 (judge 1 full on `research-hop-write-s0` / `research-hop-write-ds-s0`) started 05:46 in
   `research-hscore`; the seed-0 copies carry no fact verdicts, so judge 1 also re-judges fact there.
-- The decision waits for judge 2 and quality. So far B stays the app's writer; held out does not show it better.
+
+## Research loop: held-out writer check, judge 2 fact result (2026-12-08 09:45)
+
+Judge 2 (Qwen3.8, fact only, on the `@q38` copies) failed to load from 03:12: qwen38's config pins `-dev CUDA2`,
+which is host GPU 1 only when the service is started with `--gpus device=1,2,3`; it had been started otherwise.
+Restarted by the owner with that line (09:22), it loaded on GPU 1 (19.9 GB) and scored 360 verdicts 09:24-09:45 (one
+"server disconnected", resumed from its cache).
+
+| arm | judge 2 fact right (seeds) | solved in all seeds |
+|---|---|---|
+| A `research-hop-write@q38` (the doctor writes) | **0.494** (0.533, 0.483, 0.467) | 24/60 |
+| B `research-hop-write-ds@q38` (deepseek writes) | **0.489** (0.500, 0.500, 0.467) | 25/60 |
+
+- B vs A: **−0.006, paired interval −0.033 to +0.022**, 3 better / 4 worse. Expected the same sign as judge 1
+  (+0.011) with a gap 0.00-0.04 smaller: the gap is 0.017 smaller, but the **sign differs**.
+- Both judges put B within ±0.011 of A with intervals inside ±0.07: on held out, who writes from the notes makes no
+  measurable difference to fact right. The dev gain (+0.089 / +0.067) was not reproduced.
+- **Bar** (`987c386`): B stays only if the point estimate is ≥ 0 under both judges. Judge 2's is −0.006: **B does
+  not pass the stay bar**. By the bar, the doctor goes back to being the writer; the owner's call. B costs ~74 s an
+  answer against ~10 s and depends on the shared judge server.
+- Quality on seed 0 (judge 1) still running (~12:00); it cannot change the fact part of the bar.
