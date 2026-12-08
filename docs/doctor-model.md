@@ -503,6 +503,8 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-write-ds` (writer replay B, deepseek writes) | dev | 0.567 | 0.656 (j1) / 0.500 (j2) | – | 17/30 | 234 | vs A +0.00 to +0.08, interval touching 0; j2 same sign, 0.00-0.08 smaller; bar ≥ +0.05, interval above 0 under both, quality ≤ 0.05 below | **+0.089** (+0.011 to +0.189) j1, 1 worse; **+0.067** (+0.000 to +0.167) j2, 0 worse: just above; **under the bar** (j2 interval touches 0, quality open) |
 | `research-dev-hop-draft-ds` (writer replay C, deepseek revises its own answer) | dev | 0.567 | 0.700 (j1) / 0.611 (j2) | – | 14/30 | 231 | vs A +0.05 to +0.15, interval above 0; quality 0.00-0.08 lower; same bar | **+0.133** (−0.000 to +0.278) j1, 5 worse; **+0.178** (+0.022 to +0.333) j2: in range; **under the bar** (j1 interval touches 0, quality open) |
 | `research-dev-hop-draft` (control D, the doctor revises its own answer) | dev | 0.567 | 0.533 (j1) / 0.400 (j2) | – | 13/30 | 42 | vs A −0.03 to +0.05 (j1) | **−0.033** under both judges: lower edge; the draft mode adds nothing, C's gain is deepseek's |
+| `research-hop-write` (held-out writer A, the doctor) | held out | 0.556 | 0.672 (j1) | pending | 34/60 | 10 | fact right 0.62-0.71; quality 0.74-0.82 | fact **in** range; quality pending |
+| `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) | pending | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly), not shown better; j2 (Qwen3.8 failed to load) and quality pending |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -2188,3 +2190,27 @@ App writer: the app's container had been started without `--llm local`, so the w
 `/research` answer fell back to the doctor silently. Now a warning names the writers skipped (`de20742`); restarted
 with `--llm local` at 23:32, the first answer was written by deepseek (`writer=deepseek`, 661 s). The Telegram bot
 has `/research <question>` with progress per stage (`b3c070a`, `570e122`).
+
+## Research loop: held-out writer check, judge 1 fact result (2026-12-08 05:46)
+
+Against the expectation and bar above (`987c386`). B's replay ended 03:12, 180/180, 0 errors; B ~74 s an answer
+(6-290 s, treatment answers the longest), not the ~8-12 h feared from its first stalled answer. Judge 1 fact only on
+both arms 03:12-05:46 (~2.3 answers a minute).
+
+| arm | reference found | fact right (seeds) | solved in all seeds | seconds |
+|---|---|---|---|---|
+| A `research-hop-write` (the doctor writes) | 0.556 | **0.672** (0.683, 0.700, 0.633) | 34/60 | 10 |
+| B `research-hop-write-ds` (deepseek writes) | 0.556 | **0.683** (0.683, 0.700, 0.667) | 34/60 | 74 |
+
+- A: 0.672, **in** its range (0.62-0.71; `research-hop` 0.667).
+- B vs A: **+0.011, paired interval −0.044 to +0.067**, 6 better / 4 worse (≤ 5 expected). **Below** the expected
+  +0.02 to +0.09 and lower end −0.03 to +0.02. Dev's +0.089 does not carry over to held out: on 60 questions the
+  writer barely moves fact right.
+- Bar, judge 1 part: point ≥ 0 and lower end ≥ −0.05: **met, narrowly** (−0.044). Not shown better (interval spans 0).
+- Judge 2 (Qwen3.8 on :8086) **did not run**: `500 model name=qwen3.8-27b failed to load` at 03:12 (GPU 1 empty,
+  ~101 GB RAM available; posted to llm_coder in `coord/resources.md`). Rerun once it loads (cached verdicts):
+  `devbox serve research-hjudge2 --llm local -- env LABEL=research-hop-write-ds BASE=research-hop-write SPLIT=heldout
+  JUDGE_ID=qwen3.8-27b scripts/research_judge2.sh`.
+- Quality on seed 0 (judge 1 full on `research-hop-write-s0` / `research-hop-write-ds-s0`) started 05:46 in
+  `research-hscore`; the seed-0 copies carry no fact verdicts, so judge 1 also re-judges fact there.
+- The decision waits for judge 2 and quality. So far B stays the app's writer; held out does not show it better.
