@@ -41,6 +41,7 @@ class Settings:
     merge_url: str | None = os.environ.get("SALVE_MERGE_URL")
     panel: str = os.environ.get("SALVE_PANEL", "")
     panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
+    research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
 
     @property
@@ -156,10 +157,10 @@ class Pipeline:
         name = THINK_RE.sub("", msg.get("content") or "").strip().splitlines()
         return name[0].strip(" \"'*#.").strip()[:80] if name else ""
 
-    def translate(self, text: str) -> str:
-        """The text in English, by the doctor model (medical terms kept exact)."""
+    def translate(self, text: str, language: str = "English") -> str:
+        """The text in `language`, by the doctor model (medical terms kept exact)."""
         body = {"messages": [{"role": "user", "content":
-                              "Translate this message into English. Keep medical terms, drug names, doses and numbers "
+                              f"Translate this message into {language}. Keep medical terms, drug names, doses and numbers "
                               "exact. Reply with the translation only.\n\n" + text}],
                 "max_tokens": max(200, len(text)), "temperature": 0.1,
                 "chat_template_kwargs": {"enable_thinking": False}}

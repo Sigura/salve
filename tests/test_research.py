@@ -52,6 +52,8 @@ def doctor(messages, body):
                                        {"terms": "metformin chronic kidney disease adverse effects", "kind": "harms"},
                                        {"terms": "metformin lactic acidosis", "kind": "review"},
                                        {"terms": "metformin lactic acidosis", "kind": "recent"}]})
+    if schema == "picks":
+        return json.dumps({"picks": [2]})
     if schema == "note":
         source = messages[-1]["content"]
         relevant = "Vildagliptin" not in source
@@ -99,6 +101,53 @@ def test_run_keeps_only_keep_hits_for_the_reader():
         evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2).run(QUESTION))
     assert len(evs[1]["hits"]) == 2
     assert sum("note" in e or "skipped" in e for e in evs) == 2
+
+
+def test_hop_adds_the_paper_the_model_picks_from_the_kept_papers_references():
+    inner = recorded([])
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/MED/31618624/references"):
+            return httpx.Response(200, json={"referenceList": {"reference": [
+                {"source": "MED", "id": "900", "title": "Metformin in heart failure", "pubYear": "2010"},
+                {"source": "MED", "id": "901", "title": "Lactic acidosis with metformin in kidney disease", "pubYear": "2014"}]}})
+        if path.endswith("/references") or path.endswith("/citations"):
+            return httpx.Response(200, json={"hitCount": 0})
+        if "EXT_ID:901" in request.url.params.get("query", ""):
+            return httpx.Response(200, json={"resultList": {"result": [
+                {"pmid": "901", "title": "Lactic acidosis with metformin in kidney disease", "pubYear": "2014",
+                 "abstractText": "Metformin-associated lactic acidosis was rare in kidney disease."}]}})
+        return inner._transport.handle_request(request)
+    with FakeLLM(doctor) as fake:
+        evs = list(Research(httpx.Client(), fake.url, httpx.Client(transport=httpx.MockTransport(handler)), keep=2,
+                            hop=True).run(QUESTION))
+    hop = next(e["hop"] for e in evs if "hop" in e)
+    assert hop["candidates"] == 2 and hop["picks"] == ["901"] and hop["added"] == ["901"] and hop["failed"] == []
+    assert [h["id"] for h in next(e["hits"] for e in evs if "hits" in e)][-1] == "901"
+
+
+def test_another_reader_model_writes_the_notes_and_the_doctor_the_rest():
+    def names(log):
+        return lambda m, b: log.append(((b.get("response_format") or {}).get("json_schema", {}).get("name"), b["model"])) or doctor(m, b)
+    doc, other = [], []
+    with FakeLLM(names(doc)) as fake, FakeLLM(names(other)) as rd:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2,
+                            reader=research.Member("ds", rd.url, model="ds")).run(QUESTION))
+    assert other and other == [("note", "ds")] * sum("note" in e for e in evs)
+    assert ("queries", "default") in doc and "note" not in [n for n, _ in doc]
+    assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
+def test_another_writer_model_writes_the_answer_and_the_doctor_the_rest():
+    def names(log):
+        return lambda m, b: log.append(((b.get("response_format") or {}).get("json_schema", {}).get("name"), b["model"])) or doctor(m, b)
+    doc, other = [], []
+    with FakeLLM(names(doc)) as fake, FakeLLM(names(other)) as wr:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2,
+                            writer=research.Member("ds", wr.url, model="ds")).run(QUESTION))
+    assert other == [(None, "ds")]
+    assert ("queries", "default") in doc and ("note", "default") in doc and None not in [n for n, _ in doc]
+    assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
 
 
 def test_draft_first_writer_revises_the_doctors_answer():
@@ -348,3 +397,47 @@ def test_get_tries_again_on_a_server_error_or_a_dropped_connection_but_not_on_a_
     assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 404 and len(calls) == 1
     web = httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(503)))
     assert research.get(web, "https://www.ebi.ac.uk/x").status_code == 503
+
+
+def test_writer_with_fallback_writes_when_up_and_the_doctor_writes_when_it_is_not(caplog):
+    def names(log):
+        return lambda m, b: log.append((b.get("response_format") or {}).get("json_schema", {}).get("name")) or doctor(m, b)
+    for status, writes in (("loaded", "ds"), ("sleeping", None)):
+        doc, other = [], []
+        with FakeLLM(names(doc)) as fake, FakeLLM(names(other), status=status) as wr:
+            evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True,
+                                writer=research.Member("ds", wr.url)).run(QUESTION))
+        assert evs[-1]["answer"]["writer"] == writes
+        assert (other == [None]) is (writes == "ds") and (None in doc) is (writes is None)
+        assert ("no writer loaded (ds at http" in caplog.text) is (writes is None)
+        caplog.clear()
+
+
+def test_writer_failing_mid_answer_falls_back_to_the_doctor():
+    def broken(messages, body):
+        raise RuntimeError("writer down")
+    with FakeLLM(doctor) as fake, FakeLLM(broken) as wr:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True,
+                            writer=research.Member("ds", wr.url)).run(QUESTION))
+    assert evs[-1]["answer"]["writer"] is None
+    assert evs[-1]["answer"]["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
+def test_server_research_writer_setting_builds_a_writer_with_fallback(tmp_path, monkeypatch):
+    built = {}
+    monkeypatch.setattr("salve.server.Research", lambda *a, **kw: built.update(kw))
+    s = Settings(model_url="http://x/v1", key_file=None, calibration_file=tmp_path / "none.json",
+                 research_writer='{"name": "ds", "url": "http://ds/v1", "timeout": 900}')
+    c = TestClient(create_app(Pipeline(s)))
+    c.post("/research", json={"text": QUESTION})
+    assert built["writer"] == [research.Member("ds", "http://ds/v1", timeout=900)] and built["fallback"] is True
+
+
+def test_writers_in_order_first_loaded_writes_and_a_failing_one_hands_over_to_the_next():
+    def broken(messages, body):
+        raise RuntimeError("down")
+    with FakeLLM(doctor) as fake, FakeLLM(doctor, status="sleeping") as asleep, FakeLLM(broken) as failing, \
+         FakeLLM(doctor) as second:
+        chain = [research.Member("kt", asleep.url), research.Member("gpu2", failing.url), research.Member("q2", second.url)]
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True, writer=chain).run(QUESTION))
+    assert evs[-1]["answer"]["writer"] == "q2" and asleep.requests == []

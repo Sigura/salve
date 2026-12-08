@@ -16,7 +16,7 @@ from typing import Callable, Iterator
 import httpx
 
 from salve import ddx
-from salve.consilium import Member
+from salve.consilium import Member, is_loaded
 from salve.pipeline import THINK_RE, loading
 
 log = logging.getLogger("salve")
@@ -30,6 +30,7 @@ SEARCH_WORKERS = 4
 TRIES = 3
 RETRY_WAIT = 5.0
 MAX_SOURCES = 8
+HOP_REFS, HOP_CITES, HOP_ADD = 100, 25, 2
 READ_CHARS = 12000
 REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Practice Guideline")
 TAG_RE = re.compile(r"<[^>]+>")
@@ -298,6 +299,68 @@ def merge(results: list[list[dict]], limit: int = MAX_SOURCES) -> list[dict]:
     return out
 
 
+def links(web: httpx.Client, pmid: str) -> dict:
+    """A paper's reference list (up to HOP_REFS) and its HOP_CITES most cited citing papers (of the first 100): PMIDs,
+    and their titles and years."""
+    def page(kind: str, size: int) -> list[dict]:
+        r = get(web, f"{EPMC}/MED/{pmid}/{kind}", {"format": "json", "pageSize": size})
+        r.raise_for_status()
+        return (r.json().get(f"{kind[:-1]}List") or {}).get(kind[:-1]) or []
+    refs = [x for x in page("references", HOP_REFS) if x.get("source") == "MED" and x.get("id")]
+    cites = sorted((x for x in page("citations", 100) if x.get("source") == "MED" and x.get("id")),
+                   key=lambda x: -int(x.get("citedByCount") or 0))[:HOP_CITES]
+    return {"pmid": pmid, "refs": [x["id"] for x in refs], "cites": [[x["id"], int(x.get("citedByCount") or 0)] for x in cites],
+            "titles": {x["id"]: [x.get("title") or "", x.get("pubYear") or ""] for x in refs + cites}}
+
+
+def hop(kept: list[dict], links_of: dict[str, dict]) -> list[str]:
+    """PMIDs linked to the kept papers (in their reference lists or citing them), not kept already, ranked by how
+    many kept papers link to them, then by citation count."""
+    have = {h["pmid"] for h in kept if h.get("pmid")}
+    count: dict[str, int] = {}
+    cited: dict[str, int] = {}
+    for h in kept:
+        ln = links_of.get(h.get("pmid"))
+        if not ln:
+            continue
+        for p in dict.fromkeys([*ln["refs"], *(c for c, _ in ln["cites"])]):
+            if p not in have:
+                count[p] = count.get(p, 0) + 1
+        cited.update({c: n for c, n in ln["cites"]})
+    return sorted(count, key=lambda p: (-count[p], -cited.get(p, 0)))
+
+
+PICK_CHUNK = 120
+PICK_PROMPT = """You choose papers for a medical question. Below is the question, then numbered paper titles with
+their year. Pick up to {n} papers whose results most likely answer the question directly: the trial, cohort or
+accuracy study, or the review, on exactly the question's comparison and population. Reply with one JSON object:
+{{"picks": [numbers]}}, best first; [] when none fits."""
+PICK_SCHEMA = {"type": "object", "properties": {"picks": {"type": "array", "maxItems": HOP_ADD, "items": {"type": "integer"}}},
+               "required": ["picks"]}
+
+
+def pick(client: httpx.Client, url: str, question: str, cands: list[tuple[str, str, str]], seed: dict) -> list[str]:
+    """The model's HOP_ADD picks (PMIDs) among candidates (pmid, title, year): chunks of PICK_CHUNK in their order,
+    up to HOP_ADD picks each, then one pick among the chunk picks when there are more than HOP_ADD."""
+    def ask(cs: list[tuple[str, str, str]]) -> list[str]:
+        titles = "\n".join(f"{i}. {t} ({y})" for i, (_, t, y) in enumerate(cs, 1))
+        d = ddx.call(client, url, [{"role": "system", "content": PICK_PROMPT.format(n=HOP_ADD)},
+                                   {"role": "user", "content": f"Question: {question}\n\nPapers:\n{titles}"}],
+                     max_tokens=200, temperature=0, **seed,
+                     response_format={"type": "json_schema", "json_schema": {"name": "picks", "schema": PICK_SCHEMA}})
+        raw = d["choices"][0]["message"].get("content") or ""
+        nums = json.loads(raw)["picks"]
+        bad = [n for n in nums if not 1 <= n <= len(cs)]
+        if bad:
+            raise ValueError(f"picks out of range 1-{len(cs)}: {bad}")
+        return list(dict.fromkeys(cs[n - 1][0] for n in nums))[:HOP_ADD]
+    picked = [p for i in range(0, len(cands), PICK_CHUNK) for p in ask(cands[i:i + PICK_CHUNK])]
+    if len(picked) <= HOP_ADD:
+        return picked
+    by = {c[0]: c for c in cands}
+    return ask([by[p] for p in picked])
+
+
 def source_line(n: int, h: dict) -> str:
     if h["source"] == "openfda":
         return f"[{n}] {h['title']} ({h['year']}). DailyMed setid {h['set_id']}"
@@ -310,20 +373,32 @@ class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
-                 draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT):
+                 draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
+                 reader: Member | None = None, writer: Member | list[Member] | None = None, fallback: bool = False):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
         `reviewer`: another model that checks the answer against the notes; the writer judges each of its flags
         before a rewrite. `keep`: how many merged hits go on to the reader. `draft`: the doctor's own answer to a question; with it the
         writer revises that answer with the notes instead of writing from the notes alone. `plan_prompt`: the planner's
-        prompt (a candidate in a replay)."""
+        prompt (a candidate in a replay). `hop`: after the merge, up to HOP_ADD papers the kept ones cite or are cited
+        by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
+        (the doctor still plans, writes and checks). `writer`: another model that writes the answer, judges the
+        reviewer's flags and rewrites; a list is an order of preference. `fallback`: each answer takes the first writer
+        loaded at its start, the next loaded one when that fails while writing, and the doctor when none is left."""
+        self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
         self.draft = draft
         self.drafted: str | None = None
         self.reviewer = reviewer
         self.reviewer_client = reviewer.client() if reviewer else None
+        self.reader = reader
+        self.reader_client = reader.client() if reader else None
+        self.writers = writer if isinstance(writer, list) else [writer] if writer else []
+        self.writer = self.writers[0] if self.writers else None
+        self.writer_clients = {id(m): m.client() for m in self.writers}
+        self.fallback = fallback
         self.gate = gate
         self.rules_dir = rules
         self.client = client
@@ -339,9 +414,18 @@ class Research:
         text = path.read_text().strip() if path.exists() else ""
         return f"\n\nRules:\n{text}" if text else ""
 
-    def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int) -> dict:
-        d = ddx.call(self.client, self.url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                     max_tokens=max_tokens, temperature=0, **self.seed,
+    def first_loaded(self, writers: list[Member]) -> Member | None:
+        return next((m for m in writers if is_loaded(self.writer_clients[id(m)], m)), None)
+
+    def via(self, member: Member | None) -> tuple[httpx.Client, str]:
+        if member is None:
+            return self.client, self.url
+        return (self.writer_clients[id(member)] if member is self.writer else self.reader_client), member.url
+
+    def _json(self, system: str, user: str, name: str, schema: dict, max_tokens: int, member: Member | None = None) -> dict:
+        client, url = self.via(member)
+        d = ddx.call(client, url, [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                     max_tokens=max_tokens, temperature=0, **self.seed, **({"model": member.model} if member and member.model else {}),
                      response_format={"type": "json_schema", "json_schema": {"name": name, "schema": schema}})
         choice = d["choices"][0]
         raw = choice["message"].get("content") or ""
@@ -381,7 +465,7 @@ class Research:
         if not text:
             return None
         note = self._json(READ_PROMPT + self.rules("reader"), f"Question: {question}\n\nSource: {h['title']} ({h['year']})\n\n{text}",
-                          "note", READ_SCHEMA, 600)
+                          "note", READ_SCHEMA, 600, self.reader)
         return {**note, "year": h["year"]}
 
     def listing(self, notes: list[dict]) -> str:
@@ -409,7 +493,7 @@ class Research:
         if flags:
             lines = "\n".join(f'{f["n"]}. "{f["sentence"]}": {f["problem"]}' for f in flags)
             verdicts = self._json(FLAG_PROMPT, f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}\n\n"
-                                  f"Answer:\n{text}\n\nFlags:\n{lines}", "flags", FLAG_SCHEMA, 300)
+                                  f"Answer:\n{text}\n\nFlags:\n{lines}", "flags", FLAG_SCHEMA, 300, self.writer)
             ok = {v["n"] for v in verdicts.get("flags", []) if v.get("valid")}
             valid = [f for f in flags if f["n"] in ok]
         yield {"review": {"flags": flags, "valid": [f["n"] for f in valid]}}
@@ -434,7 +518,16 @@ class Research:
                           "the note a claim comes from, say so when a source is a preprint, and "
                           + ("drop the number from a claim no note supports" if self.drafted else
                              "leave out a claim no note supports") + ". Keep everything else."}]
-        d = ddx.call(self.client, self.url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed)
+        client, url = self.via(self.writer)
+        try:
+            d = ddx.call(client, url, messages, max_tokens=self.max_tokens, temperature=0.3, **self.seed,
+                         **({"model": self.writer.model} if self.writer and self.writer.model else {}))
+        except (httpx.HTTPError, RuntimeError):
+            if not (self.fallback and self.writer):
+                raise
+            log.warning("writer %s failed; the next one writes", self.writer.name)
+            self.writer = self.first_loaded(self.writers[self.writers.index(self.writer) + 1:])
+            return self.write(question, notes, fix)
         return THINK_RE.sub("", d["choices"][0]["message"].get("content") or "").strip()
 
     def records(self, sources: list[dict]) -> tuple[dict[str, str], list[str]]:
@@ -508,13 +601,49 @@ class Research:
             if error:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
         hits = merge([h for h, _ in fetched], limit=self.keep)
+        if self.hop:
+            lap = time.monotonic()
+            extra, event = self.hopped(question, hits)
+            hits += extra
+            stages["hop"] = round(time.monotonic() - lap, 2)
+            yield {"hop": event}
         yield {"hits": [{k: v for k, v in h.items() if k != "abstract"} for h in hits]}
         yield from self.answer(question, hits, t0, trace, stages=stages)
+
+    def hopped(self, question: str, hits: list[dict]) -> tuple[list[dict], dict]:
+        """The papers the model picks from the citation hop of the kept hits (see `hop` and `pick`), as hits, and an
+        event: papers linked, link or paper fetches that failed, candidates, picks."""
+        pmids = [h["pmid"] for h in hits if h.get("pmid")]
+        failed = []
+        def fetch(pmid: str) -> dict | None:
+            try:
+                return links(self.web, pmid)
+            except httpx.HTTPError as e:
+                failed.append(f"{pmid}: {type(e).__name__}: {str(e)[:100]}")
+                return None
+        with ThreadPoolExecutor(max(1, min(SEARCH_WORKERS, len(pmids)))) as pool:
+            links_of = {r["pmid"]: r for r in pool.map(fetch, pmids) if r}
+        titles = {p: t for r in links_of.values() for p, t in r["titles"].items()}
+        cands = [(p, *titles[p]) for p in hop(hits, links_of) if titles.get(p, [""])[0]]
+        picks = pick(self.client, self.url, question, cands, self.seed) if cands else []
+        papers = []
+        for p in picks:
+            try:
+                papers += [h for h in search(self.web, f"EXT_ID:{p} AND SRC:MED", size=1) if h["abstract"] or h["open_access"]]
+            except httpx.HTTPError as e:
+                failed.append(f"{p}: {type(e).__name__}: {str(e)[:100]}")
+        return papers, {"linked": len(links_of), "failed": failed, "candidates": len(cands), "picks": picks,
+                        "added": [h["id"] for h in papers]}
 
     def answer(self, question: str, hits: list[dict], t0: float, trace: bool = False,
                stored: dict[str, dict] | None = None, stages: dict[str, float] | None = None) -> Iterator[dict]:
         """The loop from the merged hits on: notes, the answer, the gate. A replay passes hits with their stored
         "text" and "read" (the reader runs on that text), and for a writer replay `stored`, the notes by source id."""
+        if self.fallback and self.writers:
+            self.writer = self.first_loaded(self.writers)
+            if self.writer is None:
+                log.warning("research: no writer loaded (%s); the doctor writes",
+                            ", ".join(f"{m.name} at {m.url or 'no url'}" for m in self.writers))
         self.drafted = self.draft(question) if self.draft else None
         if self.drafted is not None:
             yield {"draft": self.drafted}
@@ -563,4 +692,5 @@ class Research:
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
                                                           "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
                                       for h in sources],
-                          "seconds": seconds, "stages": stages}}
+                          "seconds": seconds, "stages": stages,
+                          "writer": self.writer.name if self.writer else None}}

@@ -7,7 +7,9 @@ SALVE_TOKEN_FILE (required when SALVE_HOST is not loopback: every request needs 
 or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_CTX, SALVE_MAX_TOKENS,
 SALVE_TTL_SEC, SALVE_SAMPLING, SALVE_LOAD_TIMEOUT_SEC (600: how long to wait for a loading model),
 and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
-SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC; the page's library:
+SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC;
+/research's SALVE_RESEARCH_WRITER (JSON {"name", "url", "model"?, "key_file"?, "timeout"?}, or a list of them in
+order of preference: the first one loaded writes the answer, the doctor when none is); the page's library:
 SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
 without it search and picking document parts are off); the Telegram bot: TG_BOT_TOKEN (or in the repo's .env;
 without it the bot is off), SALVE_TG_USERS (comma-separated Telegram user ids allowed to chat; also read from .env),
@@ -21,6 +23,7 @@ import secrets
 import sys
 import threading
 from pathlib import Path
+from typing import Callable
 
 import httpx
 import uvicorn
@@ -29,6 +32,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from salve.examples import EXAMPLES
 from salve.library import Embedder, Library, NotFound
+from salve.consilium import Member
 from salve.pipeline import Pipeline, Settings
 from salve.research import Research
 from salve.telegram import Bot
@@ -51,13 +55,24 @@ def env(name: str, default: str = "") -> str:
     return default
 
 
+def research_maker(pipe: Pipeline) -> Callable[[], Research]:
+    """One Research per request: the writer fallback and the draft are per-answer state."""
+    writer = json.loads(pipe.s.research_writer) if pipe.s.research_writer.strip() else None
+    members = [Member(**w) for w in (writer if isinstance(writer, list) else [writer])] if writer else None
+    return lambda: Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens, wait_loaded=pipe.wait_loaded,
+                            hop=True, writer=members, fallback=True)
+
+
 def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None,
                research: Research | None = None) -> FastAPI:
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
     lib = library
-    res = research or Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens,
-                                 wait_loaded=pipe.wait_loaded)
+    given = research  # the /research endpoint below rebinds the name
+    make = research_maker(pipe)
+
+    def new_research() -> Research:
+        return given or make()
     page = PAGE.read_text().replace("/*EXAMPLES*/[]", json.dumps(EXAMPLES).replace("<", "\\u003c"))
 
     @app.middleware("http")
@@ -119,7 +134,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
 
         def events():
             try:
-                for ev in res.run(text):
+                for ev in new_research().run(text):
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
             except Exception as e:
                 log.warning("research failed: %s", type(e).__name__)
@@ -273,7 +288,8 @@ def main() -> int:
     if tg_token:
         ids = [int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u]
         admin = int(env("SALVE_TG_ADMIN")) if env("SALVE_TG_ADMIN") else (ids[0] if ids else None)
-        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin).run, daemon=True).start()
+        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin,
+                                    research=research_maker(pipeline)).run, daemon=True).start()
         print(f"salve-server: telegram bot on, {len(ids)} allowed user(s) (SALVE_TG_USERS), /start reported to "
               f"{admin if admin is not None else 'nobody (no SALVE_TG_ADMIN)'}")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "

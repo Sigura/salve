@@ -11,12 +11,14 @@ import json
 import logging
 import re
 import time
+from typing import Callable
 
 import httpx
 
 from salve.library import DEFAULT_PROJECT, Library, NotFound, slugify, write_json
 from salve.examples import telegram_text
 from salve.pipeline import Pipeline
+from salve.research import GATE_TURNS, Research
 
 log = logging.getLogger("salve")
 API = "https://api.telegram.org"
@@ -32,6 +34,8 @@ BULLET_RE = re.compile(r"^(\s*)[*+-]\s+", re.M)
 BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
 ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])")
 LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
+LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
+TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
 
 Topics are projects (turn on Threaded Mode for this bot in @BotFather to get topics):
@@ -41,7 +45,7 @@ go into the context, and its chats are saved there: they survive restarts, show 
 • Keep one topic per patient or subject, e.g. "Mom - cardiology", so contexts do not mix.
 
 Russian is translated first: the bot shows the English text with 📋 Copy, ▶️ Run (ask the doctor with it) and \
-✖️ Close. The doctor works in English.
+✖️ Close. The doctor works in English. Under each answer, 🇷🇺 Русский: the doctor translates that message.
 
 Commands:
 /project NAME: in General, open a new topic for project NAME (made if missing); in a topic, move the topic to it
@@ -49,6 +53,7 @@ Commands:
 /new or /clear: start a new chat in this topic's project (the old one stays saved)
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
+/research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
 
@@ -59,13 +64,17 @@ def russian(text: str) -> bool:
     return bool(letters) and sum(bool(CYRILLIC_RE.match(c)) for c in letters) > len(letters) / 2
 
 
+def bar(done: float, total: float) -> str:
+    filled = min(10, round(10 * done / total))
+    return "▓" * filled + "░" * (10 - filled)
+
+
 def loading_text(ev: dict) -> str:
     """"Loading the model… 12 s", with a bar against the last load's duration when there was one."""
     s, expected = ev["seconds"], ev.get("expected")
     if not expected:
         return f"Loading the model… {s} s"
-    filled = min(10, round(10 * s / expected))
-    return f"Loading the model… {s} s of about {expected} s\n{'▓' * filled}{'░' * (10 - filled)}"
+    return f"Loading the model… {s} s of about {expected} s\n{bar(s, expected)}"
 
 
 class TelegramError(RuntimeError):
@@ -109,7 +118,7 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 class Bot:
     def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
                  client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
-                 poll_sec: int = 50):  # groups allow ~20 messages a minute
+                 poll_sec: int = 50, research: Callable[[], Research] | None = None):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
         self.pipe = pipe
         self.users = users
@@ -120,6 +129,7 @@ class Bot:
         self.edit_sec = edit_sec
         self.poll_sec = poll_sec
         self.offset = 0
+        self.research = research  # makes one Research per request
         self.state_file = library.root / "telegram.json"
         self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
 
@@ -218,9 +228,7 @@ class Bot:
         if (msg.get("text") or "").strip().split(" ")[0].split("@")[0].lower() == "/start":
             self.report_start(sender, user in self.users)
         if user not in self.users:
-            log.warning("telegram: refused user %s in chat %s", user, chat)
-            self.call("sendMessage", **where, text=f"Not allowed. Your Telegram user id is {user}; "
-                                                   "the owner can add it to SALVE_TG_USERS.")
+            log.warning("telegram: refused user %s in chat %s (not in SALVE_TG_USERS)", user, chat)
             return
         key = f"{chat}/{topic or 0}"
         if "forum_topic_created" in msg:
@@ -243,7 +251,7 @@ class Bot:
         if command == "/project":
             self.project_command(where, key, topic, msg, rest)
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
@@ -261,6 +269,13 @@ class Bot:
                 self.answer(where, key, slug, rest, "panel")
             else:
                 self.call("sendMessage", **where, text="Usage: /consilium <question>")
+        elif command == "/research":
+            if self.research is None:
+                self.call("sendMessage", **where, text="Research is off in this salve.")
+            elif rest:
+                self.research_answer(where, rest)
+            else:
+                self.call("sendMessage", **where, text="Usage: /research <question>")
         elif russian(text):
             self.offer_translation(where, key, slug, text)
         else:
@@ -288,10 +303,14 @@ class Bot:
         action = cq.get("data") or ""
         msg = cq.get("message") or {}
         if (cq.get("from") or {}).get("id") not in self.users:
-            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Not allowed.")
+            log.warning("telegram: refused button of user %s (not in SALVE_TG_USERS)", (cq.get("from") or {}).get("id"))
+            self.call("answerCallbackQuery", callback_query_id=cq["id"])
             return
         if not msg:
             self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This preview is too old.")
+            return
+        if action.startswith("tl-") and action[3:] in LANGS:
+            self.translate_answer(cq, msg, LANGS[action[3:]][1])
             return
         chat, mid = msg["chat"]["id"], msg["message_id"]
         p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
@@ -303,6 +322,22 @@ class Bot:
         self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup={"inline_keyboard": []})
         if p and action == "tr-run":
             self.answer(p["where"], p["key"], p["slug"], p["text"], None)
+
+    def translate_answer(self, cq: dict, msg: dict, language: str) -> None:
+        """The message the button is on, translated by the doctor, as a reply to it (plain text: Telegram hands the
+        message back without its formatting)."""
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Translating into {language}…")
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
+        self.call("sendChatAction", **where, action="typing")
+        try:
+            text = self.pipe.translate(msg.get("text") or "", language)
+        except (httpx.HTTPError, KeyError, IndexError) as e:
+            self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
+            return
+        for piece in split(text or "(empty translation)"):
+            self.call("sendMessage", **where, text=piece, reply_parameters={"message_id": msg["message_id"]})
+        log.info("telegram: translated into %s in=%d out=%d", language, len(msg.get("text") or ""), len(text))
 
     def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
         if not name:
@@ -422,12 +457,60 @@ class Bot:
                     if "truncated" in d["issues"]:
                         final += "\n\n[cut at the answer length limit]"
                     show(final)
+                    for mid, _ in shown:
+                        self.call("editMessageReplyMarkup", chat_id=where["chat_id"], message_id=mid,
+                                  reply_markup=TRANSLATE_KEYS)
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
                     if not c["title"] and d["answer"]:
                         self.name_chat(slug, c["id"], text, d["answer"])
         except (httpx.HTTPError, RuntimeError) as e:
             log.warning("telegram answer failed: %s", type(e).__name__)
             show(("".join(parts).strip() + "\n\n" if parts else "") + f"Error: {str(e)[:300]}")
+
+    def research_answer(self, where: dict, text: str) -> None:
+        """Progress in one message edited per stage, then the answer with its sources and who wrote it."""
+        self.call("sendChatAction", **where, action="typing")
+        status = self.call("sendMessage", **where, text="Planning the search…")["message_id"]
+        last, read, total = time.monotonic(), 0, 0
+
+        def progress(line: str, force: bool = False) -> None:
+            nonlocal last
+            if force or time.monotonic() - last >= self.edit_sec:
+                self.call("editMessageText", chat_id=where["chat_id"], message_id=status, text=line)
+                last = time.monotonic()
+        try:
+            for ev in self.research().run(text):
+                if "loading" in ev:
+                    progress(loading_text(ev["loading"]))
+                elif "plan" in ev:
+                    progress(f"Searching with {len(ev['plan'])} queries and following citations…", True)
+                elif "hits" in ev:
+                    total = len(ev["hits"])
+                    progress(f"Reading {total} sources…", True)
+                elif "note" in ev or "skipped" in ev:
+                    read += 1
+                    progress(f"Read {read} of {total} sources…\n{bar(read, total)}" if read < total
+                             else "Writing the answer…", read == total)
+                elif "gate" in ev:
+                    progress(f"Checking the answer against the sources (round {ev['gate']['turn'] + 1} of at most "
+                             f"{GATE_TURNS + 1})…", True)
+                elif "answer" in ev:
+                    a = ev["answer"]
+                    progress(f"Done in {a['seconds']:.0f} s.", True)
+                    full = a["text"] + f"\n\n(Written by {a['writer'] or 'the doctor'}.)"
+                    for piece in split(full):
+                        try:
+                            self.call("sendMessage", **where, text=md_html(piece), parse_mode="HTML",
+                                      reply_markup=TRANSLATE_KEYS)
+                        except TelegramError as e:
+                            if "parse entities" not in str(e):
+                                raise
+                            self.call("sendMessage", **where, text=piece, reply_markup=TRANSLATE_KEYS)
+                    log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],
+                             a["writer"] or "doctor")
+        except (httpx.HTTPError, RuntimeError) as e:
+            log.warning("telegram research failed: %s", type(e).__name__)
+            progress(f"Research failed: {str(e)[:300]}", True)
 
     def name_chat(self, slug: str, cid: str, question: str, answer: str) -> None:
         try:

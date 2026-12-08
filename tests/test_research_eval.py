@@ -11,6 +11,7 @@ from test_research import doctor, recorded
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "eval"))
 import research_eval  # noqa: E402
+from salve import research as research_mod  # noqa: E402
 
 ITEMS = [
     {"id": "rs-tx-01", "split": "heldout", "kind": "treatment", "question": "Is metformin lactic acidosis a worry?",
@@ -40,8 +41,10 @@ def args(**kw):
     base = dict(label="base", url=None, key_file=None, seeds=2, split="heldout", judge_url=None, judge_key_file=None,
                 judge_model=None, workers=2, base=None, ids=None, gate=False, no_research=False,
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
-                reviewer_key_file=None, keep=research_eval.MAX_SOURCES, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False)
+                reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
+                writer_url=None, writer_model=None, writer_key_file=None,
+                keep=research_eval.MAX_SOURCES, hop=False, draft=False,
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None)
     return Namespace(**{**base, **kw})
 
 
@@ -99,6 +102,33 @@ def test_support_judge_gets_the_whole_source_text_and_the_hit_metadata():
     assert research_eval.judge_support(Chat(), trace) == [{"sentence": "One [1].", "supported": True, "why": "w"}]
     assert "END OF TEXT" in sent[0] and "Title: Trial A\nYear: 2021\nPublication types: ['Journal Article']" in sent[0]
     assert research_eval.cited_sentences(trace) == [("One [1].", [long])]
+
+
+def test_judge_asks_again_with_more_tokens_when_its_reply_is_cut():
+    sent = []
+    class Chat:
+        def complete(self, messages, **kw):
+            sent.append(kw["max_tokens"])
+            if kw["max_tokens"] == 300:
+                return {"content": '{"verdict": "no", "why": "The answer states that', "finish_reason": "length"}
+            return {"content": '{"verdict": "no", "why": "long"}', "finish_reason": "stop"}
+    assert research_eval.judge(Chat(), "s", "u") == {"verdict": "no", "why": "long"}
+    assert sent == [300, 1500]
+
+
+def test_judge_takes_the_leading_verdict_from_a_reply_broken_after_it():
+    class Chat:
+        def complete(self, messages, **kw):
+            return {"content": '{"verdict": "no", "why": "it says "two" criteria"}', "finish_reason": "stop"}
+    assert research_eval.judge(Chat(), "s", "u")["verdict"] == "no"
+    class Bad:
+        def complete(self, messages, **kw):
+            return {"content": '{"why": "x" "verdict": "no"}', "finish_reason": "stop"}
+    try:
+        research_eval.judge(Bad(), "s", "u")
+        raise AssertionError("no error")
+    except ValueError:
+        pass
 
 
 def test_failed_run_is_run_again(monkeypatch, tmp_path, capsys):
@@ -203,6 +233,25 @@ def test_fact_only_score_is_one_call_per_answer_and_the_full_score_reuses_it(mon
     assert sorted((r["id"], r["seed"], r["fact_right"]) for r in scores) == sorted((r["id"], r["seed"], r["fact_right"]) for r in facts)
 
 
+def test_a_trace_redone_after_an_error_is_scored_again(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url)) == 0
+        good = sorted((tmp_path / "base").glob("seed*/*.json"))[0]
+        kept = good.read_text()
+        failed = {**json.loads(kept), "error": "ReadTimeout: timed out", "events": []}
+        good.write_text(json.dumps(failed))
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        capsys.readouterr()
+        assert research_eval.report(args(fact_only=True)) == 0
+        assert "| 0.750 (0.500, 1.000) | 1/2 |" in capsys.readouterr().out
+        good.write_text(kept)
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        capsys.readouterr()
+        assert research_eval.report(args(fact_only=True)) == 0
+        assert "| 1.000 (1.000, 1.000) | 2/2 |" in capsys.readouterr().out
+
+
 def test_reference_answers_cite_every_sentence_so_its_numbers_are_checked():
     fact = "Usually 200 mg on the first day. Then 100 mg a day"
     assert research_eval.cite_all(fact) == "Usually 200 mg on the first day [1]. Then 100 mg a day [1]"
@@ -225,6 +274,21 @@ def test_review_replay_scores_flags_against_the_judge(monkeypatch, tmp_path, cap
     assert "balanced accuracy" not in out
     flags = json.loads((tmp_path / "base" / "review-medgemma.jsonl").read_text().splitlines()[0])["flags"]
     assert flags == [{"n": 1, "problem": "overstated -> soften", "sentence": "Lactic acidosis on metformin is rare [1]."}]
+
+
+def test_review_replay_scores_flags_against_hand_labels_and_skips_unlabelled_answers(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake, FakeLLM(lambda m, b: "sentence 1: overstated -> soften") as rev:
+        assert research_eval.run(args(url=fake.url, seeds=2, ids="rs-tx-01")) == 0
+        sentence = "Lactic acidosis on metformin is rare [1]."
+        (tmp_path / "base" / "hand.jsonl").write_text(json.dumps(
+            {"id": "rs-tx-01", "seed": 0, "sentence": sentence, "label": "unsupported", "borderline": False}) + "\n")
+        capsys.readouterr()
+        assert research_eval.replay_review(args(reviewer_url=rev.url, reviewer_model="q", labels="hand")) == 0
+        assert len(rev.requests) == 1
+    out = capsys.readouterr().out
+    assert "q on base: 1 cited sentences, 0 without a label in hand" in out
+    assert [json.loads(x)["seed"] for x in (tmp_path / "base" / "review-q.jsonl").read_text().splitlines()] == [0]
 
 
 def test_rerank_keeps_labels_first_then_the_paper_on_the_question_words():
@@ -357,3 +421,43 @@ def test_support_check_scores_each_judge_against_the_labels(monkeypatch, tmp_pat
     assert len((tmp_path / "L" / "support_check-quote.jsonl").read_text().splitlines()) == 2
     research_eval.support_check(args)
     assert len(sent) == 4
+
+
+def test_citation_hop_ranks_papers_linked_from_more_kept_papers_first_and_skips_kept_ones():
+    kept = [{"pmid": "1"}, {"pmid": "2"}, {"pmid": None, "id": "PMC9"}]
+    links_of = {"1": {"refs": ["2", "10", "11"], "cites": [["20", 500]]},
+                "2": {"refs": ["10"], "cites": [["21", 900], ["11", 3]]}}
+    assert research_mod.hop(kept, links_of) == ["11", "10", "21", "20"]  # 10 and 11 both twice; 11 is cited
+
+
+def test_pick_asks_in_chunks_then_once_among_the_chunk_picks(monkeypatch):
+    monkeypatch.setattr(research_mod, "PICK_CHUNK", 3)
+    asked = []
+    def call(client, url, messages, **params):
+        lines = [l for l in messages[1]["content"].splitlines() if l[:1].isdigit()]
+        asked.append(len(lines))
+        return {"choices": [{"message": {"content": json.dumps({"picks": [len(lines), 1] if len(asked) < 3 else [3, 1]})}}]}
+    monkeypatch.setattr(research_mod.ddx, "call", call)
+    cands = [(str(n), f"title {n}", "2020") for n in range(1, 7)]
+    assert research_mod.pick(None, "u", "q", cands, {}) == ["6", "3"]
+    assert asked == [3, 3, 4]
+
+
+def test_run_skips_runs_another_process_finished_and_reverse_starts_from_the_end(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    done_by_other = []
+    real_attempt = research_eval.attempt
+    def attempt(one, events, what, url):
+        if not done_by_other:
+            other = research_eval.trace_path("base", 0, "rs-tx-01")
+            other.parent.mkdir(parents=True, exist_ok=True)
+            other.write_text(json.dumps({"id": "rs-tx-01", "seed": 0, "events": [], "error": None}))
+            done_by_other.append(what)
+        return real_attempt(one, events, what, url)
+    monkeypatch.setattr(research_eval, "attempt", attempt)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, reverse=True)) == 0
+    out = capsys.readouterr().out
+    assert done_by_other == ["rs-tx-02 seed 1"]
+    assert "rs-tx-01 seed 0: done by another process" in out
+    assert json.loads(research_eval.trace_path("base", 0, "rs-tx-01").read_text())["events"] == []
