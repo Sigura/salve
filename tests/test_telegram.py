@@ -1,4 +1,5 @@
 import json
+import time
 
 import httpx
 
@@ -166,12 +167,15 @@ def test_start_is_reported_to_the_admin_users_topic(tmp_path):
         b2.handle(stranger)
     assert [p["name"] for meth, p in tg.calls if meth == "createForumTopic"] == ["Users"]
     reports = [p for meth, p in tg.calls if meth == "sendMessage" and p["chat_id"] == 7 and "/start from" in p["text"]]
-    assert [p["message_thread_id"] for p in reports] == [101, 101, 101]
+    assert [p["message_thread_id"] for p in reports] == [101, 101]  # Ann's second /start waits for the first
     assert reports[0]["text"] == "/start from Ann (@ann), user id 8: not allowed."
     assert reports[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "ua-8"
     assert reports[1]["text"] == "/start from someone, user id 7: allowed."
     assert "reply_markup" not in reports[1]
     assert not any("Not allowed" in t for t in tg.texts())
+    to_ann = [p["text"] for meth, p in tg.calls if meth == "sendMessage" and p["chat_id"] == 8]
+    assert to_ann == ["Your request went to the owner of this bot. You will get a message here when you are let in.",
+                      "Your request is still waiting for the owner."]
 
 
 def test_admin_allows_or_denies_a_start_with_the_buttons_and_allowed_stays_after_restart(tmp_path):
@@ -209,13 +213,13 @@ def test_users_lists_the_approved_and_remove_takes_them_out_across_restarts(tmp_
         assert tg.texts()[-1] == "/users works only in the admin's chat."
         b.handle(message("/users", chat=7))
         listed = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
-        assert listed["text"] == "Ann (@ann), user id 8"
+        assert listed["text"] == f"Ann (@ann), user id 8, added {time.strftime('%Y-%m-%d')}"
         assert listed["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "ur-8"
         row = {"message_id": 6, "chat": {"id": 7}, "text": listed["text"]}
         b.on_button({"id": "q", "from": {"id": 8}, "data": "ur-8", "message": row | {"chat": {"id": 8}}})
         assert 8 in b.users
         b.on_button({"id": "q", "from": {"id": 7}, "data": "ur-8", "message": row})
-        assert tg.texts()[-1] == "Ann (@ann), user id 8\n🚫 Removed."
+        assert tg.texts()[-1] == f"{listed['text']}\n🚫 Removed."
         n = len(tg.calls)
         b.handle(message("hi", user=8, chat=8))
         assert len(tg.calls) == n
@@ -224,6 +228,29 @@ def test_users_lists_the_approved_and_remove_takes_them_out_across_restarts(tmp_
         assert len(tg.calls) == n
         b2.handle(message("/users", chat=7))
     assert tg.texts()[-1] == "No users let in with ✅ Allow. Users in SALVE_TG_USERS: 7"
+
+
+def test_users_let_in_by_button_see_only_their_projects_in_a_private_chat(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path, users={7}, admin=7)
+        b.lib.add_doc(b.lib.create_project("Mom")["slug"], "meds.md", "Takes warfarin 5 mg.")
+        b.handle(message("owner's question"))
+        b.on_button({"id": "q", "from": {"id": 7}, "data": "ua-8",
+                     "message": {"message_id": 5, "chat": {"id": 7}, "text": "/start from Ann"}})
+        b.handle(message("hi from the group", user=8, chat=-100))
+        assert tg.texts()[-1] == "Use salve in a private chat with the bot."
+        b.handle(message("/project Mom", user=8, chat=8, topic=3))
+        b.handle(message("her meds?", user=8, chat=8, topic=3, name=False))
+        b.handle(message("/resume", user=8, chat=8))
+        assert not tg.texts()[-1].startswith("Recent chats")  # the owner's general chat stays hidden
+        b.handle(message("/help", user=8, chat=8))
+        assert "/users" not in tg.texts()[-1]
+        b.handle(message("/help", chat=7))
+        assert "/users lists" in tg.texts()[-1]
+    assert all("warfarin" not in r["messages"][0]["content"] for r in m.requests)
+    assert [p["name"] for p in b.lib.projects()] == ["General", "General 8", "Mom", "Mom"]
+    assert [c["turns"] for c in b.lib.chats("mom")] == [] and [c["turns"] for c in b.lib.chats("mom-2")] == [1]
 
 
 def test_russian_is_translated_with_copy_run_close(tmp_path):

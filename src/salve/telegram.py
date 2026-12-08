@@ -54,9 +54,9 @@ Commands:
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
-/users: in the admin's chat, the users let in with ✅ Allow, each with a button to remove them
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
+ADMIN_HELP = "\n\nIn this chat: /users lists the users let in with ✅ Allow, each with a button to remove them."
 
 
 def russian(text: str) -> bool:
@@ -164,10 +164,15 @@ class Bot:
             elif "callback_query" in update:
                 self.on_button(update["callback_query"])
 
-    def report_start(self, sender: dict, allowed: bool) -> None:
-        """Tell the admin, in a "Users" topic of the admin's chat (made on first use), who sent /start."""
+    def report_start(self, sender: dict, allowed: bool, where: dict) -> None:
+        """Tell the admin, in a "Users" topic of the admin's chat (made on first use), who sent /start; someone not
+        allowed is reported once until the admin decides, and told so."""
         if self.admin is None:
             return
+        if not allowed:
+            if sender.get("id") in (self.topics.get("users") or {}).get("pending", []):
+                self.call("sendMessage", **where, text="Your request is still waiting for the owner.")
+                return
         who = " ".join(filter(None, [sender.get("first_name"), sender.get("last_name")])) or "someone"
         if sender.get("username"):
             who += f" (@{sender['username']})"
@@ -192,6 +197,11 @@ class Bot:
             self.topics.pop("admin", None)  # the topic was deleted: post in the chat, make a new one next time
             write_json(self.state_file, self.topics)
             self.call("sendMessage", chat_id=self.admin, text=text, **buttons)
+        if not allowed:
+            self.topics.setdefault("users", {}).setdefault("pending", []).append(uid)
+            write_json(self.state_file, self.topics)
+            self.call("sendMessage", **where, text="Your request went to the owner of this bot. "
+                                                   "You will get a message here when you are let in.")
 
     def in_admin_chat(self, sender: dict, msg: dict) -> bool:
         """Who may let users in or out: an allowed user, in the admin's chat."""
@@ -214,7 +224,8 @@ class Bot:
                 who += f" (@{c['username']})" if c.get("username") else ""
             except TelegramError:
                 who = "someone"
-            self.call("sendMessage", **where, text=f"{who}, user id {uid}",
+            added = (self.topics["users"].get("added") or {}).get(str(uid))
+            self.call("sendMessage", **where, text=f"{who}, user id {uid}" + (f", added {added}" if added else ""),
                       reply_markup={"inline_keyboard": [[{"text": "🚫 Remove", "callback_data": f"ur-{uid}"}]]})
 
     def decide_user(self, cq: dict, msg: dict, action: str, uid: int) -> None:
@@ -225,9 +236,14 @@ class Bot:
         allow = action == "a"
         users = self.topics.setdefault("users", {})
         approved = [u for u in users.get("approved", []) if u != uid] + ([uid] if allow else [])
-        if approved != users.get("approved", []):
-            users["approved"] = approved
-            write_json(self.state_file, self.topics)
+        added = users.setdefault("added", {})
+        if allow and uid not in users.get("approved", []):
+            added[str(uid)] = time.strftime("%Y-%m-%d")
+        elif not allow:
+            added.pop(str(uid), None)
+        users["pending"] = [u for u in users.get("pending", []) if u != uid]
+        users["approved"] = approved
+        write_json(self.state_file, self.topics)
         if allow:
             self.users.add(uid)
         elif uid not in self.env_users:
@@ -243,12 +259,20 @@ class Bot:
             except TelegramError as e:
                 log.warning("telegram: allowed user %s, but could not tell them: %s", uid, str(e)[:100])
 
-    def project_named(self, name: str) -> str:
-        """The project with this name (or its slug), made when there is none."""
+    def may_use(self, user: int, slug: str) -> bool:
+        """Users let in with ✅ Allow see only the projects they made; those in SALVE_TG_USERS see all."""
+        return user in self.env_users or (self.topics.get("users") or {}).get("owners", {}).get(slug) == user
+
+    def project_named(self, name: str, user: int) -> str:
+        """The project with this name (or its slug) that the user may use, made when there is none."""
         for p in self.lib.projects():
-            if p["name"].lower() == name.strip().lower() or p["slug"] == slugify(name):
+            if (p["name"].lower() == name.strip().lower() or p["slug"] == slugify(name)) and self.may_use(user, p["slug"]):
                 return p["slug"]
-        return self.lib.create_project(name)["slug"]
+        slug = self.lib.create_project(name)["slug"]
+        if user not in self.env_users:
+            self.topics.setdefault("users", {}).setdefault("owners", {})[slug] = user
+            write_json(self.state_file, self.topics)
+        return slug
 
     def link(self, key: str, slug: str) -> None:
         self.topics[key] = {"project": slug, "chat": None}
@@ -256,20 +280,21 @@ class Bot:
 
     def project_of(self, key: str, topic: int | None, msg: dict) -> str | None:
         """The topic's project: as linked before, else by the topic's name (None when the message does not carry it)."""
+        user = (msg.get("from") or {}).get("id")
         t = self.topics.get(key)
-        if t:
+        if t and self.may_use(user, t["project"]):
             try:
                 self.lib.pdir(t["project"])
                 return t["project"]
             except NotFound:
                 pass  # deleted on the page: link again by name
         if topic is None:
-            slug = DEFAULT_PROJECT
+            slug = DEFAULT_PROJECT if user in self.env_users else self.project_named(f"General {user}", user)
         else:
             created = msg.get("forum_topic_created") or (msg.get("reply_to_message") or {}).get("forum_topic_created")
             if not created:
                 return None
-            slug = self.project_named(created["name"])
+            slug = self.project_named(created["name"], user)
         self.link(key, slug)
         return slug
 
@@ -280,9 +305,12 @@ class Bot:
         sender = msg.get("from") or {}
         user = sender.get("id")
         if (msg.get("text") or "").strip().split(" ")[0].split("@")[0].lower() == "/start":
-            self.report_start(sender, user in self.users)
+            self.report_start(sender, user in self.users, where)
         if user not in self.users:
             log.warning("telegram: refused user %s in chat %s (not in SALVE_TG_USERS)", user, chat)
+            return
+        if user not in self.env_users and chat != user:
+            self.call("sendMessage", **where, text="Use salve in a private chat with the bot.")
             return
         key = f"{chat}/{topic or 0}"
         if "forum_topic_created" in msg:
@@ -300,7 +328,8 @@ class Bot:
         command = command.split("@")[0].lower() if command.startswith("/") else ""
         rest = rest.strip()
         if command in ("/start", "/help"):
-            self.call("sendMessage", **where, text=HELP)
+            admin = sender.get("id") in self.users and chat == self.admin
+            self.call("sendMessage", **where, text=HELP + (ADMIN_HELP if admin else ""))
             return
         if command == "/project":
             self.project_command(where, key, topic, msg, rest)
@@ -413,7 +442,7 @@ class Bot:
             title = (self.lib.chat(slug, cid)["title"] or cid) if cid and self.chat_exists(slug, cid) else "a new one"
             self.call("sendMessage", **where, text=f"Project {self.lib.project(slug)['name']}, chat: {title}.")
             return
-        slug = self.project_named(name)
+        slug = self.project_named(name, (msg.get("from") or {}).get("id"))
         pname = self.lib.project(slug)["name"]
         if topic is None:
             try:
