@@ -2158,7 +2158,8 @@ at ~10 answers an hour on dev; 360 answers would take ~36 h, 120 take ~12 h). Th
 after the fact scores.
 All three unattended in one service (waits for the replay's end and each judge's `/health`, resumes a step
 the judge dropped): `devbox serve research-hscore --llm local -- scripts/research_hwriter_score.sh`. Started 2026-12-07
-23:54. B's replay: first answer 794 s (the judge's stall), then 10-65 s an answer (24/180 at 00:03), ETA ~02:50.
+23:54. B's replay: first answer 794 s (the judge's stall), then 6-290 s an answer (treatment answers longest); B done 180/180 at 03:12, 0 replay errors.
+Scoring started 03:12 (judge 1 fact and judge 2 in parallel).
 
 Expected (judge 1 unless said):
 - A: fact right 0.62-0.71 (a resample of 0.667); quality 0.74-0.82.
