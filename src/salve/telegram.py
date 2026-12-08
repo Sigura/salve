@@ -54,6 +54,7 @@ Commands:
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
+/users: in the admin's chat, the users let in with ✅ Allow, each with a button to remove them
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
 
@@ -122,6 +123,7 @@ class Bot:
         self.base = f"{api}/bot{token}"
         self.pipe = pipe
         self.users = users
+        self.env_users = set(users)  # from SALVE_TG_USERS: /users cannot remove them
         self.lib = library
         self.admin = admin
         self.previews: dict[tuple[int, int], dict] = {}  # (chat, message) -> the translation waiting for Run
@@ -132,6 +134,7 @@ class Bot:
         self.research = research  # makes one Research per request
         self.state_file = library.root / "telegram.json"
         self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
+        self.users |= set((self.topics.get("users") or {}).get("approved", []))
 
     def call(self, method: str, **params):
         d = self.client.post(f"{self.base}/{method}", json=params).json()
@@ -169,9 +172,9 @@ class Bot:
         if sender.get("username"):
             who += f" (@{sender['username']})"
         uid = sender.get("id")
-        text = (f"/start from {who}, user id {uid}: " + ("allowed." if allowed else
-                "not allowed. To let them in, set this in the repo's .env and restart salve:\nSALVE_TG_USERS="
-                + ",".join(str(u) for u in sorted(self.users) + [uid])))
+        text = f"/start from {who}, user id {uid}: " + ("allowed." if allowed else "not allowed.")
+        buttons = {} if allowed else {"reply_markup": {"inline_keyboard": [[
+            {"text": "✅ Allow", "callback_data": f"ua-{uid}"}, {"text": "❌ Deny", "callback_data": f"ud-{uid}"}]]}}
         thread = (self.topics.get("admin") or {}).get("thread")
         if thread is None:
             try:
@@ -181,13 +184,64 @@ class Bot:
             except TelegramError as e:
                 log.warning("telegram: no Users topic for the admin (%s); posting in the chat", str(e)[:100])
         try:
-            self.call("sendMessage", chat_id=self.admin, **({"message_thread_id": thread} if thread else {}), text=text)
+            self.call("sendMessage", chat_id=self.admin, **({"message_thread_id": thread} if thread else {}), text=text,
+                      **buttons)
         except TelegramError:
             if not thread:
                 raise
             self.topics.pop("admin", None)  # the topic was deleted: post in the chat, make a new one next time
             write_json(self.state_file, self.topics)
-            self.call("sendMessage", chat_id=self.admin, text=text)
+            self.call("sendMessage", chat_id=self.admin, text=text, **buttons)
+
+    def in_admin_chat(self, sender: dict, msg: dict) -> bool:
+        """Who may let users in or out: an allowed user, in the admin's chat."""
+        ok = sender.get("id") in self.users and (msg.get("chat") or {}).get("id") == self.admin
+        if not ok:
+            log.warning("telegram: refused user management by %s", sender.get("id"))
+        return ok
+
+    def users_command(self, where: dict) -> None:
+        """The approved users, one message each with a Remove button."""
+        ids = (self.topics.get("users") or {}).get("approved", [])
+        if not ids:
+            self.call("sendMessage", **where, text="No users let in with ✅ Allow. Users in SALVE_TG_USERS: "
+                                                   + ", ".join(str(u) for u in sorted(self.env_users)))
+            return
+        for uid in ids:
+            try:
+                c = self.call("getChat", chat_id=uid)
+                who = " ".join(filter(None, [c.get("first_name"), c.get("last_name")])) or "someone"
+                who += f" (@{c['username']})" if c.get("username") else ""
+            except TelegramError:
+                who = "someone"
+            self.call("sendMessage", **where, text=f"{who}, user id {uid}",
+                      reply_markup={"inline_keyboard": [[{"text": "🚫 Remove", "callback_data": f"ur-{uid}"}]]})
+
+    def decide_user(self, cq: dict, msg: dict, action: str, uid: int) -> None:
+        """Allow (a), Deny (d) or Remove (r) by button: only an allowed user pressing it in the admin's chat decides."""
+        if not self.in_admin_chat(cq.get("from") or {}, msg):
+            self.call("answerCallbackQuery", callback_query_id=cq["id"])
+            return
+        allow = action == "a"
+        users = self.topics.setdefault("users", {})
+        approved = [u for u in users.get("approved", []) if u != uid] + ([uid] if allow else [])
+        if approved != users.get("approved", []):
+            users["approved"] = approved
+            write_json(self.state_file, self.topics)
+        if allow:
+            self.users.add(uid)
+        elif uid not in self.env_users:
+            self.users.discard(uid)
+        label = {"a": "✅ Allowed", "d": "❌ Denied", "r": "🚫 Removed"}[action]
+        note = " They stay allowed by SALVE_TG_USERS in .env." if not allow and uid in self.env_users else ""
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=label[2:] + ".")
+        self.call("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  text=f"{msg.get('text', '')}\n{label}.{note}", reply_markup={"inline_keyboard": []})
+        if allow:
+            try:
+                self.call("sendMessage", chat_id=uid, text=f"You can use salve now.\n\n{HELP}")
+            except TelegramError as e:
+                log.warning("telegram: allowed user %s, but could not tell them: %s", uid, str(e)[:100])
 
     def project_named(self, name: str) -> str:
         """The project with this name (or its slug), made when there is none."""
@@ -251,6 +305,12 @@ class Bot:
         if command == "/project":
             self.project_command(where, key, topic, msg, rest)
             return
+        if command == "/users":
+            if self.in_admin_chat(sender, msg):
+                self.users_command(where)
+            else:
+                self.call("sendMessage", **where, text="/users works only in the admin's chat.")
+            return
         if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
@@ -302,6 +362,10 @@ class Bot:
     def on_button(self, cq: dict) -> None:
         action = cq.get("data") or ""
         msg = cq.get("message") or {}
+        decision = re.fullmatch(r"u([adr])-(\d+)", action)
+        if decision and msg:
+            self.decide_user(cq, msg, decision[1], int(decision[2]))
+            return
         if (cq.get("from") or {}).get("id") not in self.users:
             log.warning("telegram: refused button of user %s (not in SALVE_TG_USERS)", (cq.get("from") or {}).get("id"))
             self.call("answerCallbackQuery", callback_query_id=cq["id"])
