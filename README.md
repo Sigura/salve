@@ -28,6 +28,21 @@ make run                          # salve-server on 127.0.0.1:8766: chat page at
 ./install.sh                      # or as a systemd user unit; settings in ~/.config/salve/env
 ```
 
+Inside devbox, on the host, as one service: the model server and salve-server in one container, restarted by
+Docker until stopped. `--port 8766` puts the chat page on the host's `127.0.0.1:8766`; the server must then listen on
+`0.0.0.0` in the container, which needs a token (`.devbox/` is git-ignored). The Telegram bot needs no port.
+
+```bash
+openssl rand -hex 24 > .devbox/salve-token
+devbox serve salve --port 8766 -- bash -c 'SERVE_DEV=CUDA1 SERVE_MTP=1 scripts/serve.sh MODEL.gguf &
+  exec env SALVE_MODEL_URL=http://127.0.0.1:8087/v1 SALVE_HOST=0.0.0.0 SALVE_TOKEN_FILE=.devbox/salve-token python -m salve.server'
+devbox serve logs -f salve        # its log
+devbox serve restart salve        # after a code change; a changed command or port: devbox serve stop salve, then serve again
+```
+
+The page then opens at `http://127.0.0.1:8766/?token=<the token>`. Without `--port` and the two `SALVE_HOST`/
+`SALVE_TOKEN_FILE` settings, only the bot and the container itself reach the service.
+
 `POST /consult` takes `{"conversation": "<id>", "text": "...", "stream": false}` and returns the answer; with
 `"stream": true` it sends server-sent events. `POST /forget` with `{"conversation": "<id>"}` drops a conversation.
 Every consult first runs a short structured pass (a JSON differential with the separating question and an
@@ -128,6 +143,7 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
 | `/new`, `/clear` | start a new chat in the topic's project; the old one stays saved |
 | `/resume`, `/resume N` | list the project's last 10 chats; continue chat N of that list |
 | `/consilium QUESTION` | answer with second opinions from the panel (`SALVE_PANEL`) |
+| `/research QUESTION` | an answer from the medical literature (Europe PMC, openFDA) with its sources, as `POST /research`; takes minutes, not saved in the chat |
 | `/help`, `/start` | the same overview in the chat |
 
 ## Choosing and building the model
