@@ -102,7 +102,9 @@ does not, they are no better than the doctor alone (0.38-0.43).
 
 ## Running and open
 
-- Quality (judge 1) of the held-out writer check, seed 0: B 18 of 60 scored at 09:50, ETA ~12:00-12:30.
-- Owner's decision: quality judge `base` → `quote`. The app's research writer is the doctor again (2026-12-08).
-- Next: one-card writers (Qwen3.8, Baichuan-M2) as fallbacks; the panel by default (#13); reading 2-3 papers at once
-  to cut `/research` time.
+- Quality (judge 1) of the held-out writer check, seed 0: B 34 of 60 scored at 10:42 (on those 34, the doctor 0.787,
+  deepseek 0.804), ETA ~12:05. It cannot change the decision: fact right already failed the stay bar.
+- Decided 2026-12-08: the app's research writer is the doctor again.
+- Still the owner's call: quality judge `base` → `quote` (would rescore every row).
+- Next: the panel by default (#13); reading 2-3 papers at once to cut `/research` time. Other writers on one card
+  (Qwen3.8, Baichuan-M2) are on hold: on held out the writer made no difference.
