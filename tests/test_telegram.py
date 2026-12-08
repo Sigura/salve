@@ -31,6 +31,8 @@ class FakeTelegram:
         elif method == "createForumTopic":
             self.next_id += 1
             result = {"message_thread_id": self.next_id, "name": params["name"]}
+        elif method == "getChat":
+            result = {"id": params["chat_id"], "first_name": "Ann", "username": "ann"}
         elif method == "editMessageText":
             self.messages[params["message_id"]] = params["text"]
             result = True
@@ -195,6 +197,33 @@ def test_admin_allows_or_denies_a_start_with_the_buttons_and_allowed_stays_after
         b2.handle(message("hi", user=6, chat=6))
     assert tg.texts()[-1] == "seen ['hi']"
     assert not any(p.get("chat_id") == 6 for meth, p in tg.calls if meth != "getUpdates")
+
+
+def test_users_lists_the_approved_and_remove_takes_them_out_across_restarts(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path, users={7}, admin=7)
+        b.on_button({"id": "q", "from": {"id": 7}, "data": "ua-8",
+                     "message": {"message_id": 5, "chat": {"id": 7}, "text": "/start from Ann"}})
+        b.handle(message("/users", user=8, chat=8))
+        assert tg.texts()[-1] == "/users works only in the admin's chat."
+        b.handle(message("/users", chat=7))
+        listed = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        assert listed["text"] == "Ann (@ann), user id 8"
+        assert listed["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "ur-8"
+        row = {"message_id": 6, "chat": {"id": 7}, "text": listed["text"]}
+        b.on_button({"id": "q", "from": {"id": 8}, "data": "ur-8", "message": row | {"chat": {"id": 8}}})
+        assert 8 in b.users
+        b.on_button({"id": "q", "from": {"id": 7}, "data": "ur-8", "message": row})
+        assert tg.texts()[-1] == "Ann (@ann), user id 8\n🚫 Removed."
+        n = len(tg.calls)
+        b.handle(message("hi", user=8, chat=8))
+        assert len(tg.calls) == n
+        b2 = bot(m, tg, tmp_path, users={7}, admin=7)
+        b2.handle(message("hi", user=8, chat=8))
+        assert len(tg.calls) == n
+        b2.handle(message("/users", chat=7))
+    assert tg.texts()[-1] == "No users let in with ✅ Allow. Users in SALVE_TG_USERS: 7"
 
 
 def test_russian_is_translated_with_copy_run_close(tmp_path):

@@ -105,6 +105,7 @@ so adding a person is one more id in that list and a restart. Every `/start` (al
 sender's name, @username and id to `SALVE_TG_ADMIN` (default: the first id of `SALVE_TG_USERS`), in a "Users"
 topic the bot opens in that chat. A report on someone not allowed carries ✅ Allow and ❌ Deny: Allow lets them in at
 once and keeps them in `<data>/telegram.json` across restarts (only an allowed user in the admin's chat can press it).
+`/users` in the admin's chat lists the users let in that way, each with 🚫 Remove (those in `SALVE_TG_USERS` stay).
 
 Topics are projects, as in devbox's one topic per project. Turn on topics for the bot in @BotFather: `/mybots`, the
 bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
