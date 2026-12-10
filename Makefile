@@ -1,7 +1,14 @@
-.PHONY: install test run eval report serve download
+.PHONY: install test run eval report serve download setup status
 
 install:
 	pip install -e '.[dev,quant]'
+
+# everything salve needs (scripts/setup.sh): fetch and build what is missing, then a status row per piece
+setup:
+	scripts/setup.sh
+
+status:
+	scripts/setup.sh --check
 
 test:
 	python -m pytest -q
