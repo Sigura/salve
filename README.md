@@ -14,14 +14,16 @@ Which model, which quant and why, with every measurement: [docs/doctor-model.md]
 | `salve/prompt.md` | the system prompt, used by the service, the eval and the calibration text |
 | `eval/` | eval harness: MedQA knowledge, judged answers, frankness, triage, fixed clinical cases, speed; `eval/report.py` prints the tables |
 | `quant/` | calibration questions, calibration text builder, imatrix quants, KL divergence against bf16 |
-| `scripts/` | pinned downloads, `serve.sh` (llama-server with the stack's flags), `eval_candidate.sh`, MeditronFO conversion |
+| `scripts/` | `setup.sh` (`make setup` / `make status`), pinned downloads, `serve.sh` (llama-server with the stack's flags), `eval_candidate.sh`, MeditronFO conversion |
 | `patches/` | changes for the read-only repos (ml2claude-devbox `/dr`) |
 | `systemd/`, `install.sh` | the service as a systemd user unit |
 
 ## Run
 
 ```bash
-make install                      # pip install -e '.[dev,quant]'
+make status                       # one row per piece salve needs (package, engine, weights, toolchain, quants, services)
+make setup                        # the same, fetching and building what is missing first; logs in work/setup/
+make install                      # only the package: pip install -e '.[dev,quant]'
 make test
 scripts/serve.sh MODEL.gguf      # llama-server on 127.0.0.1:8087, GPU 1, alias "doctor"
 make run                          # salve-server on 127.0.0.1:8766: chat page at /, POST /consult, /consilium, /research, /forget
@@ -191,6 +193,13 @@ python -I eval/research_eval.py replay --role writer --source L --label N --url 
 python -I eval/research_eval.py gate --label L --judge-url URL                           # gate vs judge; reference answers
 python -I eval/research_eval.py review --label L --reviewer-url U --judge-url URL        # reviewer's balanced accuracy
 ```
+
+`make setup` on a fresh machine downloads every file in `scripts/downloads.txt` (~300 GB), clones llama.cpp at the
+engine's build into `work/llama.cpp-src`, builds `work/convert-venv` and `work/tf5`, converts MeditronFO and
+Reasoning-Medical, serves the downloaded Reasoning-Medical Q4_K_M on :8090 for the calibration text and builds the
+imatrix quants, the doctor's Q5_K_M among them (GPU: `SERVE_DEV` / `DEV`, default the one with the most free memory if 20 GB are free). The llama.cpp engine (from
+llm_coder) and the running services are only reported. A service in another devbox container gives no reply to the
+dev container (`silent`): run `make status` on the host for those rows.
 
 Own quants: `scripts/convert_meditron.sh` (safetensors to bf16 GGUF to Q4_K_M), `quant/make_calib.py` (answers to
 the calibration questions, rendered with the model's chat template), `quant/imatrix_quant.sh` and `quant/kld.sh`
