@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Check every piece salve needs and, without --check, fetch or build what is missing; ends with one row per piece.
-# usage: scripts/setup.sh [--check]        (make setup / make status; exit 1 when a piece is not ok)
+# usage: scripts/setup.sh [--check]        (make setup / make status; exit 1 when a piece is missing or failed)
 # Fixes, in order: pip package; CUDA libs (devbox-conda update); pinned weights (scripts/download_all.sh, hours,
 # resumable); llama.cpp source, convert venv and transformers 5 (work/); MeditronFO Q4_K_M and ReasonMed bf16 (CPU,
 # ~1 h each); ReasonMed calibration text (serves the downloaded Q4_K_M on :8090) and imatrix quants incl. the doctor's
 # Q5_K_M (GPU, ~3 h). Not fixed, only reported: the llama.cpp engine (llm_coder builds it) and the running services
 # (doctor, embeddings, judge, salve-server). 'silent' = no HTTP reply from where this runs: a service in another
 # devbox container is not reachable from the dev container, so check those from the host.
-# Env: ENGINE (llama.cpp bin dir), SERVE_DEV / DEV (GPU for the calibration server / imatrix, default CUDA1),
+# Env: ENGINE (llama.cpp bin dir), SERVE_DEV / DEV (GPU for the calibration server / imatrix; default the GPU with
+#      the most free memory if it has 20 GB),
 #      JUDGE_URL (default http://llm-local:8080/v1), SALVE_ENV (default ~/.config/salve/env).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -49,7 +50,7 @@ elif (( fix )) && run pip python -m pip install -q -e '.[dev,quant]' && pkg_ok; 
 else row "python package" missing "pip install -e '.[dev,quant]' (work/setup/pip.log)"; fi
 
 step "llama.cpp engine"
-engine_ver() { "$ENGINE/llama-server" --version 2>&1 | sed -n 's/.*(build \([0-9]*\).*/\1/p'; }
+engine_ver() { local out; if out=$("$ENGINE/llama-server" --version 2>&1); then sed -n 's/.*(build \([0-9]*\).*/\1/p' <<< "$out"; fi; }
 build=
 missing_bins=$(for b in llama-server llama-quantize llama-imatrix; do [[ -x $ENGINE/$b ]] || echo -n "$b "; done)
 if [[ -n $missing_bins ]]; then
@@ -104,6 +105,7 @@ step "conversion toolchain (work/)"
 src_tag() { git -C $conv_src describe --tags --exact-match 2>/dev/null; }
 if [[ -f $conv_src/convert_hf_to_gguf.py && -n $build && $(src_tag) == "b$build" ]]; then row "llama.cpp source" ok "$conv_src at b$build"
 elif [[ -z $build ]]; then row "llama.cpp source" missing "needs the engine's build number"
+elif [[ -e $conv_src && $(src_tag) == "b$build" ]]; then row "llama.cpp source" failed "$conv_src has no convert_hf_to_gguf.py (cut clone?): move it away and rerun"
 elif [[ -e $conv_src ]]; then row "llama.cpp source" failed "$conv_src is at '$(src_tag)', the engine is b$build: move it away and rerun"
 elif (( fix )) && run src git clone -q --depth 1 --branch "b$build" https://github.com/ggml-org/llama.cpp.git $conv_src; then
   row "llama.cpp source" fixed "cloned b$build"
@@ -129,21 +131,34 @@ toolchain_ok() { [[ -f $conv_src/convert_hf_to_gguf.py ]] && venv_ok; }
 step "own quants (models/local/)"
 f=$med_out/Gemma-3-27B-MeditronFO-Q4_K_M.gguf
 if [[ -s $f ]]; then row "MeditronFO Q4_K_M" ok "$f"
-elif (( fix )) && weights_ok $med && toolchain_ok && run meditron scripts/convert_meditron.sh; then row "MeditronFO Q4_K_M" fixed "$f"
+elif (( fix )) && weights_ok $med && toolchain_ok; then
+  if run meditron scripts/convert_meditron.sh; then row "MeditronFO Q4_K_M" fixed "$f"
+  else row "MeditronFO Q4_K_M" failed "work/setup/meditron.log"; fi
 else row "MeditronFO Q4_K_M" missing "scripts/convert_meditron.sh after its weights and the toolchain"; fi
 
 if [[ -s $rm_bf16 ]]; then row "ReasonMed bf16" ok "$rm_bf16"
-elif (( fix )) && weights_ok $rm_repo && toolchain_ok && tf5_ok &&
-  run reasonmed env PYTHONPATH=work/tf5 REPO=$rm_repo scripts/convert_meditron.sh; then row "ReasonMed bf16" fixed "$rm_bf16"
+elif (( fix )) && weights_ok $rm_repo && toolchain_ok && tf5_ok; then
+  if run reasonmed env PYTHONPATH=work/tf5 REPO=$rm_repo scripts/convert_meditron.sh; then row "ReasonMed bf16" fixed "$rm_bf16"
+  else row "ReasonMed bf16" failed "work/setup/reasonmed.log"; fi
 else row "ReasonMed bf16" missing "PYTHONPATH=work/tf5 REPO=$rm_repo scripts/convert_meditron.sh after its weights and the toolchain"; fi
 
+# GPU with the most free memory when it has at least $1 MiB free, else nothing
+free_gpu() {
+  command -v nvidia-smi >/dev/null || return 0
+  nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits |
+    sort -t, -k2 -nr | awk -F', *' -v need="$1" 'NR == 1 && $2 >= need {print "CUDA" $1}'
+}
+gpu_note="no GPU with 20 GB free (set SERVE_DEV / DEV)"
 make_calib() {
-  local port=8090 pid i rc
-  SERVE_SLEEP_SEC=-1 scripts/serve.sh "$calib_model" $port 8192 &
+  local port=8090 pid i rc dev=${SERVE_DEV:-$(free_gpu 20000)}
+  [[ -n $dev ]] || { echo "$gpu_note" >&2; return 1; }
+  ! up "http://127.0.0.1:$port/health" || { echo "port $port is taken" >&2; return 1; }
+  SERVE_DEV=$dev SERVE_SLEEP_SEC=-1 scripts/serve.sh "$calib_model" $port 8192 &
   pid=$!
-  for (( i = 0; i < 120; i++ )); do
+  for (( i = 0; ; i++ )); do
     curl -sf -o /dev/null "http://127.0.0.1:$port/health" && break
     kill -0 $pid 2>/dev/null || { echo "llama-server exited" >&2; return 1; }
+    (( i < 120 )) || { echo "llama-server not healthy after 10 min" >&2; kill $pid; return 1; }
     sleep 5
   done
   rc=0
@@ -153,7 +168,9 @@ make_calib() {
   return $rc
 }
 if [[ -s $calib ]]; then row "ReasonMed calibration text" ok "$calib"
-elif (( fix )) && [[ -n $build && -f $calib_model ]] && run calib make_calib; then row "ReasonMed calibration text" fixed "$calib"
+elif (( fix )) && [[ -n $build && -f $calib_model ]]; then
+  if run calib make_calib; then row "ReasonMed calibration text" fixed "$calib"
+  else row "ReasonMed calibration text" failed "work/setup/calib.log"; fi
 else row "ReasonMed calibration text" missing "quant/make_calib.py --limit 150 with $calib_model_repo Q4_K_M served"; fi
 
 missing_quants=()
@@ -161,7 +178,10 @@ imat_ran=0
 for q in "${imat_quants[@]}"; do [[ -s $rm_out/Reasoning-Medical-27B-$q-imat.gguf ]] || missing_quants+=("$q"); done
 if (( fix && ${#missing_quants[@]} )) && [[ -n $build && -s $rm_bf16 && -s $calib ]]; then
   imat_ran=1
-  run imatrix quant/imatrix_quant.sh "$rm_bf16" $calib "${missing_quants[@]}" || echo "   imatrix_quant.sh failed: work/setup/imatrix.log"
+  imat_dev=${DEV:-$(free_gpu 20000)}
+  if [[ -z $imat_dev ]]; then echo "   $gpu_note" > work/setup/imatrix.log
+  else run imatrix env DEV="$imat_dev" quant/imatrix_quant.sh "$rm_bf16" $calib "${missing_quants[@]}" ||
+    echo "   imatrix_quant.sh failed: work/setup/imatrix.log"; fi
 fi
 for q in "${imat_quants[@]}"; do
   label="ReasonMed $q imatrix"; [[ $q == Q5_K_M ]] && label="doctor: ReasonMed $q imatrix"
@@ -194,11 +214,12 @@ else row "salve-server" silent "$salve_url: devbox service 'salve', ./install.sh
 
 echo
 echo "== status ($( (( fix )) && echo setup || echo check only))"
-bad=0
+bad=0 silent=0
 for r in "${rows[@]}"; do
   IFS=$'\t' read -r name st note <<< "$r"
   printf '%-7s %-28s %s\n' "$st" "$name" "$note"
-  [[ $st == ok || $st == fixed || $st == off ]] || bad=$(( bad + 1 ))
+  case $st in ok | fixed | off) ;; silent) silent=$(( silent + 1 )) ;; *) bad=$(( bad + 1 )) ;; esac
 done
+(( silent == 0 )) || echo "$silent services gave no reply from here (not counted in the exit code)"
 (( bad == 0 )) || { echo "$bad of ${#rows[@]} pieces need attention"; exit 1; }
-echo "all ${#rows[@]} pieces ok"
+echo "all pieces installed"

@@ -197,7 +197,7 @@ python -I eval/research_eval.py review --label L --reviewer-url U --judge-url UR
 `make setup` on a fresh machine downloads every file in `scripts/downloads.txt` (~300 GB), clones llama.cpp at the
 engine's build into `work/llama.cpp-src`, builds `work/convert-venv` and `work/tf5`, converts MeditronFO and
 Reasoning-Medical, serves the downloaded Reasoning-Medical Q4_K_M on :8090 for the calibration text and builds the
-imatrix quants, the doctor's Q5_K_M among them (GPU: `SERVE_DEV` / `DEV`, default CUDA1). The llama.cpp engine (from
+imatrix quants, the doctor's Q5_K_M among them (GPU: `SERVE_DEV` / `DEV`, default the one with the most free memory if 20 GB are free). The llama.cpp engine (from
 llm_coder) and the running services are only reported. A service in another devbox container gives no reply to the
 dev container (`silent`): run `make status` on the host for those rows.
 
