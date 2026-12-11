@@ -42,7 +42,7 @@ def test_consult_history_and_thinking_stripped():
     assert r3["answer"] == "Turn 1: you said other"
     assert m.requests[1]["messages"][1:] == [{"role": "user", "content": "hello"}, {"role": "assistant", "content": "Turn 1: you said hello"},
                                              {"role": "user", "content": "again"}]
-    assert m.requests[0]["stream"] is True and m.requests[0]["max_tokens"] == 1500 and m.requests[0]["temperature"] == 0.7
+    assert m.requests[0]["stream"] is True and m.requests[0]["max_tokens"] == 2500 and m.requests[0]["temperature"] == 0.7
     assert "secret" not in r1["answer"]
 
 

@@ -31,7 +31,7 @@ class Settings:
     model_url: str = os.environ.get("SALVE_MODEL_URL", "http://127.0.0.1:8087/v1")
     key_file: str | None = os.environ.get("SALVE_MODEL_KEY_FILE")
     ctx_tokens: int = int(os.environ.get("SALVE_CTX", "16384"))
-    max_tokens: int = int(os.environ.get("SALVE_MAX_TOKENS", "1500"))
+    max_tokens: int = int(os.environ.get("SALVE_MAX_TOKENS", "2500"))
     ttl_sec: int = int(os.environ.get("SALVE_TTL_SEC", str(12 * 3600)))
     sampling: dict = field(default_factory=lambda: json.loads(os.environ.get("SALVE_SAMPLING", '{"temperature":0.7,"top_p":0.8,"top_k":20,"min_p":0}')))
     timeout_sec: float = float(os.environ.get("SALVE_TIMEOUT_SEC", "300"))
