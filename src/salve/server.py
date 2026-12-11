@@ -63,7 +63,7 @@ def research_maker(pipe: Pipeline) -> Callable[[], Research]:
     writer = json.loads(pipe.s.research_writer) if pipe.s.research_writer.strip() else None
     members = [Member(**w) for w in (writer if isinstance(writer, list) else [writer])] if writer else None
     return lambda: Research(pipe.client, pipe.s.model_url, max_tokens=pipe.s.max_tokens, wait_loaded=pipe.wait_loaded,
-                            hop=True, writer=members, fallback=True)
+                            hop=True, split=True, writer=members, fallback=True)
 
 
 def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None,
