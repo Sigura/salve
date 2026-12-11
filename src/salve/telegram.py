@@ -57,6 +57,8 @@ Commands:
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
+/polish <question>: the doctor rewrites the question for a clearer answer (its direction, the outcome, a ranked list \
+for many factors); then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
 ADMIN_HELP = "\n\nIn this chat: /users lists the users let in with ✅ Allow, each with a button to remove them."
@@ -348,7 +350,7 @@ class Bot:
             else:
                 self.call("sendMessage", **where, text="/users works only in the admin's chat.")
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
@@ -373,6 +375,11 @@ class Bot:
                 self.research_answer(where, rest)
             else:
                 self.call("sendMessage", **where, text="Usage: /research <question>")
+        elif command == "/polish":
+            if rest:
+                self.offer_polish(where, key, slug, rest)
+            else:
+                self.call("sendMessage", **where, text="Usage: /polish <question>")
         elif russian(text):
             self.offer_translation(where, key, slug, text)
         else:
@@ -389,12 +396,29 @@ class Bot:
         if not english or len(html.escape(english)) > MSG_CHARS - 40:
             self.answer(where, key, slug, english or text, None)  # too long to preview: ask with it directly
             return
-        row = ([{"text": "📋 Copy", "copy_text": {"text": english}}] if len(english) <= COPY_MAX else [])
-        row += [{"text": "▶️ Run", "callback_data": "tr-run"}, {"text": "✖️ Close", "callback_data": "tr-close"}]
-        sent = self.call("sendMessage", **where, text=f"English:\n<code>{html.escape(english)}</code>",
+        self.preview(where, key, slug, "English", english, [{"text": "▶️ Run", "callback_data": "tr-run"}])
+
+    def offer_polish(self, where: dict, key: str, slug: str, text: str) -> None:
+        """The question rewritten by the doctor, with Copy, Research, Ask and Close buttons."""
+        self.call("sendChatAction", **where, action="typing")
+        try:
+            polished = self.pipe.polish(text)
+        except (httpx.HTTPError, KeyError, IndexError) as e:
+            self.call("sendMessage", **where, text=f"Polishing failed: {type(e).__name__}: {str(e)[:200]}")
+            return
+        if not polished:
+            self.call("sendMessage", **where, text="The doctor gave no rewrite; ask the question as it is.")
+            return
+        research = [{"text": "🔬 Research", "callback_data": "pl-research"}] if self.research else []
+        self.preview(where, key, slug, "Polished", polished[:MSG_CHARS - 100],
+                     research + [{"text": "▶️ Ask", "callback_data": "tr-run"}])
+
+    def preview(self, where: dict, key: str, slug: str, title: str, text: str, actions: list[dict]) -> None:
+        row = ([{"text": "📋 Copy", "copy_text": {"text": text}}] if len(text) <= COPY_MAX else [])
+        row += actions + [{"text": "✖️ Close", "callback_data": "tr-close"}]
+        sent = self.call("sendMessage", **where, text=f"{title}:\n<code>{html.escape(text)}</code>",
                          parse_mode="HTML", reply_markup={"inline_keyboard": [row]})
-        self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug,
-                                                                 "text": english}
+        self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug, "text": text}
 
     def on_button(self, cq: dict) -> None:
         action = cq.get("data") or ""
@@ -429,6 +453,8 @@ class Bot:
         self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup={"inline_keyboard": []})
         if p and action == "tr-run":
             self.answer(p["where"], p["key"], p["slug"], p["text"], None)
+        elif p and action == "pl-research":
+            self.research_answer(p["where"], p["text"])
 
     def translate_answer(self, cq: dict, msg: dict, language: str) -> None:
         """The message the button is on, translated by the doctor, as a reply to it (plain text: Telegram hands the

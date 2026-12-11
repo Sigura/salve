@@ -26,6 +26,13 @@ LOAD_POLL_SEC = 2.0
 CHARS_PER_TOKEN = 3.5  # conservative for English medical text; the budget is in characters
 
 
+POLISH_PROMPT = ("Rewrite this question to a doctor so that it can be answered well from the medical literature. "
+                 "Make its direction explicit: where it could mean raising or lowering something, or causes or remedies, "
+                 "ask about each explicitly. Name the outcome it is about. Where it asks about many factors, ask for a "
+                 "list ranked by the strength of the evidence. Keep every detail and example the person gave and add no "
+                 "facts. Write it in English. Reply with the rewritten question only.")
+
+
 @dataclass
 class Settings:
     model_url: str = os.environ.get("SALVE_MODEL_URL", "http://127.0.0.1:8087/v1")
@@ -202,6 +209,15 @@ class Pipeline:
                               f"Translate this message into {language}. Keep medical terms, drug names, doses and numbers "
                               "exact. Reply with the translation only.\n\n" + text}],
                 "max_tokens": max(200, len(text)), "temperature": 0.1,
+                "chat_template_kwargs": {"enable_thinking": False}}
+        r = self.client.post(f"{self.s.model_url}/chat/completions", json=body, timeout=120)
+        r.raise_for_status()
+        return THINK_RE.sub("", r.json()["choices"][0]["message"].get("content") or "").strip()
+
+    def polish(self, question: str) -> str:
+        """The question rewritten by the doctor so the literature and the doctor can answer it well."""
+        body = {"messages": [{"role": "user", "content": POLISH_PROMPT + "\n\n" + question}],
+                "max_tokens": max(400, len(question)), "temperature": 0.1,
                 "chat_template_kwargs": {"enable_thinking": False}}
         r = self.client.post(f"{self.s.model_url}/chat/completions", json=body, timeout=120)
         r.raise_for_status()

@@ -5,7 +5,7 @@ import httpx
 
 from fake_server import FakeLLM
 from salve.library import Library
-from salve.pipeline import Pipeline
+from salve.pipeline import POLISH_PROMPT, Pipeline
 from salve.telegram import Bot, md_html, split
 from test_salve import settings
 
@@ -454,3 +454,33 @@ def test_remove_deletes_the_answer_and_takes_its_exchange_out_of_the_saved_chat_
     assert [x["content"] for x in chat["messages"] if x["role"] == "user"] == ["fever", "rash"]
     assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == [
         "Removed from the chat and its context."]
+
+
+def test_polish_rewrites_the_question_then_research_or_ask_runs_the_rewrite(tmp_path):
+    polished = "Which factors lower mood, and which raise it? Rank them by the strength of the evidence."
+
+    def reply(messages, body):
+        if messages[-1]["content"].startswith(POLISH_PROMPT):
+            return polished
+        return seen(messages, body)
+
+    tg = FakeTelegram()
+    asked: list[str] = []
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.research = lambda: FakeResearch(asked, None)
+        b.handle(message("/polish the most effective way to decrease mood", topic=5))
+        first = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "pl-research",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
+        b.handle(message("/polish the most effective way to decrease mood", topic=5))
+        b.on_button({"id": "c2", "from": {"id": 7}, "data": "tr-run",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
+        b.handle(message("/polish", topic=5))
+    assert m.requests[0]["messages"][-1]["content"].endswith("\n\nthe most effective way to decrease mood")
+    assert first["text"] == f"Polished:\n<code>{polished}</code>"
+    assert [btn["text"] for btn in first["reply_markup"]["inline_keyboard"][0]] == [
+        "📋 Copy", "🔬 Research", "▶️ Ask", "✖️ Close"]
+    assert asked == [polished]
+    assert f"seen [{polished!r}]" in tg.texts()
+    assert "Usage: /polish <question>" in tg.texts()
