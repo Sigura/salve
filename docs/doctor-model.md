@@ -2238,3 +2238,35 @@ Restarted by the owner with that line (09:22), it loaded on GPU 1 (19.9 GB) and 
   measurable fact-right difference on held out under either judge, ~7x the time an answer, and a dependency on the
   shared judge server). `SALVE_RESEARCH_WRITER` dropped from the app's start line (`coord/resources.md`); the writer
   setting and its fallback chain stay in the code for later writers.
+
+## Research loop: split of broad questions into sub-questions (expected, written 2026-12-11 10:15 before the runs)
+
+Owner's case (2026-12-11, Telegram): `/research Please investigate the most effective way to decrease mood. For
+example, a decrease in dopamine may increase phobias, etc.` gave "The sources found do not answer this question." (0
+relevant notes); asking for a sorted list of ways gave an answer. The reader judges each source against the whole
+question, and no single paper answers "the most effective ways to ...". Owner's choice of three options: the
+automatic split.
+
+- Change (`Research(split=True)`, eval `SUBS=1` / `--subs`): a split step asks the doctor whether the question needs
+  several searches (a list, ranking or overview of many factors). If yes: 4-8 sub-questions, each planned and searched
+  on its own, the top `SUB_KEEP` = 3 merged hits of each (no paper twice, no citation hop) read against **its own
+  sub-question**, and the writer (`LIST_WRITE_PROMPT`) ranks the factors by strength of evidence and names the
+  sub-questions without notes. A narrow question (one condition, test or treatment, or two or three named options)
+  goes the usual way, hop included.
+- Set: `eval/data/research_broad.jsonl`, 8 broad questions of the owner's kind (rb-01 is the owner's failing one,
+  rb-02 their working rewrite), no reference or fact: traces only, read by counts and by the owner. New, so not held
+  out; it shapes nothing before these runs.
+- Rows, one seed each, `JUDGE=later` (no judge), one service on GPU 3:
+  - `research-broad-base`: the app's current loop (`HOP=1`) on the 8.
+  - `research-broad-split`: the same with `SUBS=1`.
+  - `research-dev-split-trigger`: `SPLIT=dev SUBS=1 HOP=1 SEARCH_ONLY=1`, the 30 narrow dev questions, only to count
+    how often the split fires on them.
+- "Empty" = no relevant note or no `[n]` citation in the answer.
+- **Expected**:
+  - base: empty on 2-5 of 8 (rb-01 empty, rb-02 not); ~200-320 s a run.
+  - split: the split fires on 7-8 of 8; empty on 0-1 of 8; on ≥ 6 of 8 the answer cites notes of ≥ 4 different
+    sub-questions; 2-4x base's time (~400-900 s a run, 4-8 plans and 12-24 reads).
+  - narrow dev: the split fires on 0-2 of 30 (a three-drug comparison like rs-tx-06 must not split).
+- **Bar** for on by default in the app's `/research`: split empty ≤ 1 of 8 and fewer than base, and the split fires
+  on ≤ 2 of 30 narrow dev questions. If the narrow count fails, the split prompt is revised once on dev and the count
+  rerun; the fact-right rows are not rerun (a question that does not split runs the same code as before).

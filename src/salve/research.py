@@ -30,6 +30,7 @@ SEARCH_WORKERS = 4
 TRIES = 3
 RETRY_WAIT = 5.0
 MAX_SOURCES = 8
+SUB_KEEP = 3  # merged hits read per sub-question of a split question
 HOP_REFS, HOP_CITES, HOP_ADD = 100, 25, 2
 READ_CHARS = 12000
 REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Practice Guideline")
@@ -54,6 +55,17 @@ PLAN_SCHEMA = {"type": "object", "properties": {"queries": {"type": "array", "mi
     "required": ["terms", "kind"]}},
     "drugs": {"type": "array", "maxItems": 3, "items": {"type": "string"}}}, "required": ["queries", "drugs"]}
 
+SPLIT_PROMPT = """You decide whether a medical question needs one literature search or several.
+It needs several when it asks for a list, a ranking or an overview of many factors, causes, treatments or ways (like
+"what are the most effective ways to ...", "what affects ..."), so that no single paper answers it. A question about
+one condition, one test, one treatment or a comparison of two or three named options needs one search: then
+"subquestions" is empty. Otherwise give 4 to 8 subquestions, each about one factor and the question's outcome,
+answerable by one literature search; include the factors the question gives as examples. Reply with JSON only."""
+
+SPLIT_SCHEMA = {"type": "object", "properties": {"subquestions": {"type": "array", "maxItems": 8,
+                                                                  "items": {"type": "string"}}},
+                "required": ["subquestions"]}
+
 READ_PROMPT = """You read one source for a medical question and write a note on what it says about the question.
 "fact": what this source found that bears on the question, in one or two sentences, with its numbers.
 "quotes": up to 3 sentences copied character for character from the source that carry the fact.
@@ -72,6 +84,12 @@ WRITE_PROMPT = """You answer a medical question from numbered notes on sources, 
 Every sentence that states a finding ends with the number of the note it comes from, like [2] or [1][3].
 Name the study type and population when they limit the finding. If the notes do not answer the question, say so.
 Do not list the sources; the service adds them."""
+
+LIST_WRITE_PROMPT = """You answer a broad medical question from numbered notes on sources, and from nothing else.
+The notes are grouped by sub-question, one factor each. Give a list of the factors, from the strongest evidence of an
+effect to the weakest (study type, size, effect), each with its finding; every finding ends with the number of the
+note it comes from, like [2] or [1][3]. Name the study type and population when they limit the finding. End with one
+line naming the sub-questions the notes do not answer. Do not list the sources; the service adds them."""
 
 DRAFT_WRITE_PROMPT = """You revise a doctor's draft answer to a medical question with numbered notes on sources.
 Keep the draft's content and order. Where a note supports a sentence, end it with the note's number, like [2] or [1][3].
@@ -374,7 +392,8 @@ class Research:
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
                  draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
-                 reader: Member | None = None, writer: Member | list[Member] | None = None, fallback: bool = False):
+                 reader: Member | None = None, writer: Member | list[Member] | None = None, fallback: bool = False,
+                 split: bool = False):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
@@ -385,7 +404,10 @@ class Research:
         by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
         (the doctor still plans, writes and checks). `writer`: another model that writes the answer, judges the
         reviewer's flags and rewrites; a list is an order of preference. `fallback`: each answer takes the first writer
-        loaded at its start, the next loaded one when that fails while writing, and the doctor when none is left."""
+        loaded at its start, the next loaded one when that fails while writing, and the doctor when none is left.
+        `split`: a broad question (a list or ranking of many factors) goes out as 4-8 sub-questions, each planned,
+        searched and read on its own (SUB_KEEP sources each, no hop), and the writer ranks the factors."""
+        self.split = split
         self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
@@ -448,6 +470,11 @@ class Research:
         drugs = list(dict.fromkeys(d.strip().lower() for d in out.get("drugs", []) if d.strip()))[:3]
         return [{"terms": d, "kind": "label", "query": d} for d in drugs] + queries
 
+    def subquestions(self, question: str) -> list[str]:
+        out = self._json(SPLIT_PROMPT, question, "subquestions", SPLIT_SCHEMA, 600)
+        subs = list(dict.fromkeys(q.strip() for q in out.get("subquestions", []) if q.strip()))[:8]
+        return subs if len(subs) >= 2 else []
+
     def read(self, question: str, h: dict) -> dict | None:
         """The source's note, on its open-access text when there is one, else the abstract; None without either.
         h["read"] says which text was read, or why none was. A replay's hit already has its "text" and "read"."""
@@ -470,7 +497,8 @@ class Research:
 
     def listing(self, notes: list[dict]) -> str:
         return "\n\n".join(
-            f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
+            (f"Sub-question: {n['sub']}\n" if n.get("sub") and (i == 1 or notes[i - 2].get("sub") != n["sub"]) else "")
+            + f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
             f"{' (preprint)' if n.get('preprint') else ''}\n{n['fact']}\nQuotes: " + " | ".join(n["quotes"])
             for i, n in enumerate(notes, 1))
 
@@ -508,7 +536,8 @@ class Research:
                         {"role": "user", "content": f"Question: {question}\n\nDraft:\n{self.drafted}\n\n"
                                                     f"Notes:\n\n{self.listing(notes)}"}]
         else:
-            messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
+            prompt = LIST_WRITE_PROMPT if any(n.get("sub") for n in notes) else WRITE_PROMPT
+            messages = [{"role": "system", "content": prompt + self.rules("writer")},
                         {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}"}]
         if fix:
             lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
@@ -573,19 +602,24 @@ class Research:
         return keep_cited(text, sources)
 
     def run(self, question: str, trace: bool = False) -> Iterator[dict]:
-        """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
+        """Yields {"loading"} while the model loads, {"split": sub-questions} for a split question, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
         {"answer": {text, sources, seconds, stages}}; stages are the seconds of plan, search, read, write and check
         (reviewer and gate). With `trace`, each note carries the text it was read on (eval only)."""
         t0 = time.monotonic()
         yield from self.wait_loaded()
+        def planned() -> tuple[list[str], list[dict]]:
+            subs = self.subquestions(question) if self.split else []
+            return subs, [{**q, "sub": s} for s in subs for q in self.plan(s)] if subs else self.plan(question)
         try:
-            queries = self.plan(question)
+            subs, queries = planned()
         except RuntimeError as e:
             if not loading(e):
                 raise
             yield from self.wait_loaded()
-            queries = self.plan(question)
+            subs, queries = planned()
         stages = {"plan": round(time.monotonic() - t0, 2)}
+        if subs:
+            yield {"split": subs}
         yield {"plan": queries}
         def fetch(q: dict) -> tuple[list[dict], str | None]:
             try:
@@ -600,8 +634,16 @@ class Research:
         for q, (_, error) in zip(queries, fetched):
             if error:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
-        hits = merge([h for h, _ in fetched], limit=self.keep)
-        if self.hop:
+        if subs:
+            hits, ids = [], set()
+            for s in subs:
+                for h in merge([h for q, (h, _) in zip(queries, fetched) if q["sub"] == s], limit=SUB_KEEP):
+                    if h["id"] not in ids:
+                        ids.add(h["id"])
+                        hits.append({**h, "sub": s})
+        else:
+            hits = merge([h for h, _ in fetched], limit=self.keep)
+        if self.hop and not subs:
             lap = time.monotonic()
             extra, event = self.hopped(question, hits)
             hits += extra
@@ -659,7 +701,7 @@ class Research:
                 kept = stored.get(h["id"])
                 note = {k: v for k, v in kept.items() if k not in ("source", "read", "text", "quotes_dropped")} if kept else None
             else:
-                note = self.read(question, h)
+                note = self.read(h.get("sub") or question, h)
             if note is None:
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
@@ -668,7 +710,7 @@ class Research:
                 note = {**note, "quotes": kept, "quotes_dropped": len(note["quotes"]) - len(kept)}
             yield {"note": {"source": h["id"], "read": h["read"], **note, **({"text": h["text"]} if trace else {})}}
             if note.get("relevant") and note.get("fact", "").strip():
-                notes.append({**note, "preprint": h["preprint"]})
+                notes.append({**note, "preprint": h["preprint"], **({"sub": h["sub"]} if h.get("sub") else {})})
                 sources.append(h)
         stages["read"] = round(time.monotonic() - lap, 2)
         if notes:

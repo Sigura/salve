@@ -15,6 +15,8 @@
 #      reference found only, no answer, so no scoring), HOP_PICK=1 (instead of the run: the doctor picks papers from
 #      the citation-hop pool of LABEL's stored dev runs, `research_eval.py hop-pick`; run `retrieval` first; no judge),
 #      HOP=1 (the loop with the citation hop: the model picks 2 papers the kept ones cite or are cited by),
+#      SUBS=1 (a broad question is split into sub-questions, each searched and read on its own),
+#      QUESTIONS (a jsonl of {id, question} run instead of the set: traces only, use with JUDGE=later),
 #      REVERSE=1 (the runs in reverse order: a second service on the same LABEL meets the first in the middle),
 #      ANSWER_ID (a provider server ID: that model answers instead of the served doctor; no doctor is served, use
 #      with NO_RESEARCH=1 for a model alone).
@@ -106,6 +108,7 @@ run_traces() {
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
         ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} ${PLAN_PROMPT:+--plan-prompt "$PLAN_PROMPT"} \
         $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) $([[ ${HOP:-0} == 1 ]] && echo --hop) \
+        $([[ ${SUBS:-0} == 1 ]] && echo --subs) ${QUESTIONS:+--questions "$QUESTIONS"} \
         $([[ ${REVERSE:-0} == 1 ]] && echo --reverse) \
         "${reviewer[@]}" || return 1
 }

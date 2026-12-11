@@ -56,6 +56,7 @@ import httpx
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parent / "src"))  # this checkout's salve, not the installed one (a worktree's run)
 from llm import Chat, parse_json_object, read_key  # noqa: E402
 from research_set import load, source_text  # noqa: E402
 from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
@@ -127,7 +128,9 @@ def run(args) -> int:
     def done(seed: int, qid: str) -> bool:
         p = trace_path(args.label, seed, qid)
         return p.exists() and json.loads(p.read_text())["error"] is None
-    todo = [(seed, it) for seed in range(args.seeds) for it in items(args.split, args.ids) if not done(seed, it["id"])]
+    questions = ([json.loads(line) for line in args.questions.read_text().splitlines() if line.strip()]
+                 if args.questions else items(args.split, args.ids))
+    todo = [(seed, it) for seed in range(args.seeds) for it in questions if not done(seed, it["id"])]
     if args.reverse:
         todo.reverse()
     print(f"{len(todo)} runs to do for {args.label}")
@@ -147,7 +150,7 @@ def run(args) -> int:
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
                                     wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop,
+                                    reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop, split=args.subs,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
@@ -894,6 +897,10 @@ def main() -> int:
     ap.add_argument("--plan-prompt", type=Path, help="run: a file whose text replaces the planner's prompt (a candidate)")
     ap.add_argument("--hop", action="store_true",
                     help="run: the citation hop after the merge (papers the kept ones cite or are cited by, picked by the model)")
+    ap.add_argument("--subs", action="store_true",
+                    help="run: a broad question is split into sub-questions, each searched and read on its own")
+    ap.add_argument("--questions", type=Path,
+                    help="run: a jsonl of {id, question} instead of the set (no reference: traces only, not scored)")
     ap.add_argument("--search-only", action="store_true",
                     help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
                          "reference found without an answer")

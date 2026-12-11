@@ -575,6 +575,9 @@ class Bot:
             for ev in self.research().run(text):
                 if "loading" in ev:
                     progress(loading_text(ev["loading"]))
+                elif "split" in ev:
+                    progress(f"A broad question: split into {len(ev['split'])} sub-questions:\n"
+                             + "\n".join(f"• {q}" for q in ev["split"]), True)
                 elif "plan" in ev:
                     progress(f"Searching with {len(ev['plan'])} queries and following citations…", True)
                 elif "hits" in ev:
