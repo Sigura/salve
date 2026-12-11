@@ -36,6 +36,9 @@ ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_
 LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
+CONTINUE_KEYS = {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + [{"text": "▶️ Continue", "callback_data": "go-on"}]]}
+CUT_NOTE = "\n\n[cut at the answer length limit]"
+CONTINUE_TAIL = 1500
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
 
 Topics are projects (turn on Threaded Mode for this bot in @BotFather to get topics):
@@ -405,6 +408,9 @@ class Bot:
         if action.startswith("tl-") and action[3:] in LANGS:
             self.translate_answer(cq, msg, LANGS[action[3:]][1])
             return
+        if action == "go-on":
+            self.continue_answer(cq, msg)
+            return
         chat, mid = msg["chat"]["id"], msg["message_id"]
         p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
         self.call("answerCallbackQuery", callback_query_id=cq["id"],
@@ -431,6 +437,23 @@ class Bot:
         for piece in split(text or "(empty translation)"):
             self.call("sendMessage", **where, text=piece, reply_parameters={"message_id": msg["message_id"]})
         log.info("telegram: translated into %s in=%d out=%d", language, len(msg.get("text") or ""), len(text))
+
+    def continue_answer(self, cq: dict, msg: dict) -> None:
+        """Ask the doctor to go on with the cut answer the button is on. A cut answer is not kept in the history, so
+        its end goes into the question."""
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        where = {"chat_id": chat, **({"message_thread_id": topic} if topic else {})}
+        key = f"{chat}/{topic or 0}"
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Continuing…")
+        self.call("editMessageReplyMarkup", chat_id=chat, message_id=msg["message_id"], reply_markup=TRANSLATE_KEYS)
+        slug = self.project_of(key, topic, {"from": cq.get("from") or {}})
+        if slug is None:
+            self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
+            return
+        tail = (msg.get("text") or "").removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
+        self.answer(where, key, slug, "Your previous answer was cut at the length limit. It ended with:\n\n"
+                    f"{tail}\n\nContinue it from exactly there, without repeating what is already written.", None)
 
     def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
         if not name:
@@ -547,12 +570,13 @@ class Bot:
                     d = ev["done"]
                     self.lib.append_turn(slug, c["id"], text, bool(mode), d, sources)
                     final = d["answer"] or "(the model gave an empty answer)"
-                    if "truncated" in d["issues"]:
-                        final += "\n\n[cut at the answer length limit]"
+                    cut = "truncated" in d["issues"]
+                    if cut:
+                        final += CUT_NOTE
                     show(final)
-                    for mid, _ in shown:
+                    for i, (mid, _) in enumerate(shown):
                         self.call("editMessageReplyMarkup", chat_id=where["chat_id"], message_id=mid,
-                                  reply_markup=TRANSLATE_KEYS)
+                                  reply_markup=CONTINUE_KEYS if cut and i == len(shown) - 1 else TRANSLATE_KEYS)
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
                     if not c["title"] and d["answer"]:
                         self.name_chat(slug, c["id"], text, d["answer"])

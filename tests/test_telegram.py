@@ -403,3 +403,32 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
     assert out["reply_parameters"] == {"message_id": mid}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
     assert toasts == ["Translating into Russian…"]
+
+
+def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
+    def reply(messages, body):
+        if "Name this conversation" in messages[-1]["content"]:
+            return "A title"
+        if messages[-1]["content"].startswith("Your previous answer was cut"):
+            return "the rest."
+        return "Take ibuprofen and", "length"
+
+    tg = FakeTelegram()
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("headache", topic=5))
+        marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+        mid = marks[-1]["message_id"]
+        assert tg.messages[mid] == "Take ibuprofen and\n\n[cut at the answer length limit]"
+        assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue"]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "go-on",
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid]}})
+    asked = [r for r in m.requests if r["messages"][-1]["content"].startswith("Your previous answer was cut")]
+    assert len(asked) == 1 and "ended with:\n\nTake ibuprofen and\n\nContinue" in asked[0]["messages"][-1]["content"]
+    marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+    assert any(p["message_id"] == mid and p["reply_markup"] == {"inline_keyboard": [[
+        {"text": "🇷🇺 Русский", "callback_data": "tl-ru"}]]} for p in marks)
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский"]
+    assert tg.messages[marks[-1]["message_id"]] == "the rest."
+    assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == ["Continuing…"]
