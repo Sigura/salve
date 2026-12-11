@@ -395,7 +395,7 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
                                  "is_topic_message": True, "text": tg.messages[mid]}})
-    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский"]
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
     assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
     assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
     out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
@@ -420,15 +420,37 @@ def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
         marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
         mid = marks[-1]["message_id"]
         assert tg.messages[mid] == "Take ibuprofen and\n\n[cut at the answer length limit]"
-        assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue"]
+        keys = marks[-1]["reply_markup"]
+        assert [btn["text"] for btn in keys["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue", "🗑 Remove"]
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "go-on",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
-                                 "is_topic_message": True, "text": tg.messages[mid]}})
+                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
     asked = [r for r in m.requests if r["messages"][-1]["content"].startswith("Your previous answer was cut")]
     assert len(asked) == 1 and "ended with:\n\nTake ibuprofen and\n\nContinue" in asked[0]["messages"][-1]["content"]
     marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
-    assert any(p["message_id"] == mid and p["reply_markup"] == {"inline_keyboard": [[
-        {"text": "🇷🇺 Русский", "callback_data": "tl-ru"}]]} for p in marks)
-    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский"]
+    assert any(p["message_id"] == mid and [btn["text"] for btn in p["reply_markup"]["inline_keyboard"][0]]
+               == ["🇷🇺 Русский", "🗑 Remove"] for p in marks)
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
     assert tg.messages[marks[-1]["message_id"]] == "the rest."
     assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == ["Continuing…"]
+
+
+def test_remove_deletes_the_answer_and_takes_its_exchange_out_of_the_saved_chat_and_the_context(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("cough", topic=5))
+        mid = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["message_id"]
+        b.handle(message("fever", topic=5))
+        keys = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-2]["reply_markup"]
+        rm = keys["inline_keyboard"][0][-1]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": rm["callback_data"],
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
+        b.handle(message("rash", topic=5))
+    assert ("deleteMessage", {"chat_id": -100, "message_id": mid}) in tg.calls
+    assert tg.messages[tg.next_id] == "seen ['fever', 'rash']"
+    chat = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
+    assert [x["content"] for x in chat["messages"] if x["role"] == "user"] == ["fever", "rash"]
+    assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == [
+        "Removed from the chat and its context."]

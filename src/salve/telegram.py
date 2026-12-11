@@ -36,7 +36,7 @@ ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_
 LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
-CONTINUE_KEYS = {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + [{"text": "▶️ Continue", "callback_data": "go-on"}]]}
+CONTINUE_BUTTON = {"text": "▶️ Continue", "callback_data": "go-on"}
 CUT_NOTE = "\n\n[cut at the answer length limit]"
 CONTINUE_TAIL = 1500
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
@@ -83,6 +83,11 @@ def loading_text(ev: dict) -> str:
 
 class TelegramError(RuntimeError):
     pass
+
+
+def answer_keys(chat_id: str, cut: bool) -> dict:
+    remove = {"text": "🗑 Remove", "callback_data": f"rm-{chat_id}"}
+    return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [remove]]}
 
 
 def md_html(text: str) -> str:
@@ -411,6 +416,9 @@ class Bot:
         if action == "go-on":
             self.continue_answer(cq, msg)
             return
+        if action.startswith("rm-"):
+            self.remove_answer(cq, msg, action[3:])
+            return
         chat, mid = msg["chat"]["id"], msg["message_id"]
         p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
         self.call("answerCallbackQuery", callback_query_id=cq["id"],
@@ -446,7 +454,9 @@ class Bot:
         where = {"chat_id": chat, **({"message_thread_id": topic} if topic else {})}
         key = f"{chat}/{topic or 0}"
         self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Continuing…")
-        self.call("editMessageReplyMarkup", chat_id=chat, message_id=msg["message_id"], reply_markup=TRANSLATE_KEYS)
+        keys = [[b for b in row if b != CONTINUE_BUTTON] for row in (msg.get("reply_markup") or {}).get("inline_keyboard", [])]
+        self.call("editMessageReplyMarkup", chat_id=chat, message_id=msg["message_id"],
+                  reply_markup={"inline_keyboard": keys})
         slug = self.project_of(key, topic, {"from": cq.get("from") or {}})
         if slug is None:
             self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
@@ -454,6 +464,34 @@ class Bot:
         tail = (msg.get("text") or "").removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
         self.answer(where, key, slug, "Your previous answer was cut at the length limit. It ended with:\n\n"
                     f"{tail}\n\nContinue it from exactly there, without repeating what is already written.", None)
+
+    def remove_answer(self, cq: dict, msg: dict, cid: str) -> None:
+        """Remove the answer the button is on, with its question, from the saved chat and the model's context, and
+        delete its messages here."""
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        slug = self.project_of(f"{chat}/{topic or 0}", topic, {"from": cq.get("from") or {}})
+        c = self.lib.chat(slug, cid) if slug and self.chat_exists(slug, cid) else {"messages": []}
+        found = [i for i, m in enumerate(c["messages"]) if msg["message_id"] in m.get("telegram", [])]
+        if not found:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is not in a saved chat.")
+            self.call("editMessageReplyMarkup", chat_id=chat, message_id=msg["message_id"],
+                      reply_markup={"inline_keyboard": []})
+            return
+        mids = c["messages"][found[0]]["telegram"]
+        self.lib.remove_turn(slug, cid, found[0])
+        self.pipe.forget(f"{slug}/{cid}")
+        kept = []
+        for mid in mids:
+            try:
+                self.call("deleteMessage", chat_id=chat, message_id=mid)
+            except TelegramError as e:
+                log.warning("telegram: could not delete message %s: %s", mid, str(e)[:200])
+                kept.append(mid)
+        self.call("answerCallbackQuery", callback_query_id=cq["id"],
+                  text="Removed from the chat and its context." + (" Telegram kept the message: delete it by hand."
+                                                                   if kept else ""))
+        log.info("telegram: removed an answer from %s/%s", slug, cid)
 
     def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
         if not name:
@@ -568,15 +606,18 @@ class Bot:
                         last = time.monotonic()
                 elif "done" in ev:
                     d = ev["done"]
-                    self.lib.append_turn(slug, c["id"], text, bool(mode), d, sources)
                     final = d["answer"] or "(the model gave an empty answer)"
                     cut = "truncated" in d["issues"]
                     if cut:
                         final += CUT_NOTE
-                    show(final)
+                    try:
+                        show(final)
+                    finally:
+                        self.lib.append_turn(slug, c["id"], text, bool(mode), d, sources,
+                                             telegram=[m for m, _ in shown])
                     for i, (mid, _) in enumerate(shown):
                         self.call("editMessageReplyMarkup", chat_id=where["chat_id"], message_id=mid,
-                                  reply_markup=CONTINUE_KEYS if cut and i == len(shown) - 1 else TRANSLATE_KEYS)
+                                  reply_markup=answer_keys(c["id"], cut and i == len(shown) - 1))
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
                     if not c["title"] and d["answer"]:
                         self.name_chat(slug, c["id"], text, d["answer"])
