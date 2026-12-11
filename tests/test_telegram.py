@@ -473,11 +473,12 @@ def test_polish_rewrites_the_question_then_research_or_ask_runs_the_rewrite(tmp_
         first = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "pl-research",
                      "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
-        b.handle(message("/polish the most effective way to decrease mood", topic=5))
+        b.handle(message("/po the most effective way to decrease mood", topic=5))
         b.on_button({"id": "c2", "from": {"id": 7}, "data": "tr-run",
                      "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
         b.handle(message("/polish", topic=5))
     assert m.requests[0]["messages"][-1]["content"].endswith("\n\nthe most effective way to decrease mood")
+    assert sum(r["messages"][-1]["content"].startswith(POLISH_PROMPT) for r in m.requests) == 2
     assert first["text"] == f"Polished:\n<code>{polished}</code>"
     assert [btn["text"] for btn in first["reply_markup"]["inline_keyboard"][0]] == [
         "📋 Copy", "🔬 Research", "▶️ Ask", "✖️ Close"]

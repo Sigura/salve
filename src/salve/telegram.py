@@ -57,7 +57,7 @@ Commands:
 /resume: the project's recent chats; /resume N continues chat N of that list
 /consilium <question>: answer with second opinions from the panel of models
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
-/polish <question>: the doctor rewrites the question for a clearer answer (its direction, the outcome, a ranked list \
+/polish (or /po) <question>: the doctor rewrites the question for a clearer answer (its direction, the outcome, a ranked list \
 for many factors); then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
@@ -350,7 +350,7 @@ class Bot:
             else:
                 self.call("sendMessage", **where, text="/users works only in the admin's chat.")
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
@@ -375,7 +375,7 @@ class Bot:
                 self.research_answer(where, rest)
             else:
                 self.call("sendMessage", **where, text="Usage: /research <question>")
-        elif command == "/polish":
+        elif command in ("/polish", "/po"):
             if rest:
                 self.offer_polish(where, key, slug, rest)
             else:
