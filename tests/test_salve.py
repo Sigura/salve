@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -121,6 +122,25 @@ def test_load_timeout_is_an_error(monkeypatch):
     with FakeLLM(lambda m, b: "ok", loading=10**6) as m:
         with pytest.raises(RuntimeError, match="answered 503 after"):
             list(Pipeline(settings(m.url, load_timeout_sec=0.05)).stream("c", "q"))
+
+
+def test_dropped_request_waits_for_the_restarted_server_and_goes_again(monkeypatch):
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    with FakeLLM(lambda m, b: "ok", drop=1) as m:
+        with pytest.raises(httpx.RemoteProtocolError):
+            Pipeline(settings(m.url)).consult("c", "q")
+        m.drop = 1
+        assert Pipeline(settings(m.url, wait_restart=True)).consult("c", "q")["answer"] == "ok"
+
+
+def test_refused_connection_with_wait_restart_fails_after_the_load_timeout(monkeypatch):
+    import socket
+    monkeypatch.setattr("salve.pipeline.LOAD_POLL_SEC", 0)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        dead = f"http://127.0.0.1:{sock.getsockname()[1]}/v1"
+    with pytest.raises(httpx.ConnectError):
+        Pipeline(settings(dead, wait_restart=True, load_timeout_sec=0.05)).consult("c", "q")
 
 
 def test_server_without_health_route_still_answers():
