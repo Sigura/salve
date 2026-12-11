@@ -7,6 +7,10 @@
 #      the next completion reloads them, /health and /models do not.
 #      SERVE_RESTARTS (default 0): restart llama-server this many times when it exits (eval services; a run waits
 #      for /health and redoes the question it lost).
+#      SERVE_DEV=auto: start on the GPU with the most free memory, if it holds the GGUF plus SERVE_EXTRA_MB (default
+#      2560: KV cache, compute buffers), else wait for one. llama-server reloads a sleeping model on the same GPU, so
+#      every SERVE_CHECK_SEC (30) while it sleeps: when that GPU no longer has room and another has, it restarts
+#      there; when it exits (a failed wake is an abort), it starts again on a GPU that has room.
 set -euo pipefail
 model=${1:?usage: serve.sh MODEL.gguf [PORT] [CTX] [args...]}
 port=${2:-8087}
@@ -24,12 +28,52 @@ export LD_LIBRARY_PATH=${CONDA_PREFIX:-$HOME/.devbox/conda/envs/salve}/lib${LD_L
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
 echo "serving $model on :$port ctx=$ctx dev=$dev reasoning-budget=$budget sleep-idle=${sleep_sec}s"
 args=(-m "$model" --alias doctor --host 127.0.0.1 --port "$port" -c "$ctx"
-  -ngl 999 -dev "$dev" -t 8 -tb 8 -fa on -ctk q8_0 -ctv q8_0 --parallel 1 --jinja
+  -ngl 999 -t 8 -tb 8 -fa on -ctk q8_0 -ctv q8_0 --parallel 1 --jinja
   --reasoning-format deepseek --reasoning-budget "$budget" --fit off --sleep-idle-seconds "$sleep_sec" "${spec[@]}" "$@")
-restarts=${SERVE_RESTARTS:-0}
-(( restarts > 0 )) || exec "$ENGINE/llama-server" "${args[@]}"
 child=
 trap '[[ -n $child ]] && kill "$child" 2>/dev/null; wait; exit 143' TERM INT
+
+if [[ $dev == auto ]]; then
+    command -v nvidia-smi > /dev/null || { echo "SERVE_DEV=auto needs nvidia-smi" >&2; exit 1; }
+    need=$(( $(stat -c %s "$model") / 1048576 + ${SERVE_EXTRA_MB:-2560} ))
+    check=${SERVE_CHECK_SEC:-30}
+    free_mb() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i "$1"; }
+    # the GPU index with the most free MiB if at least $1, else nothing
+    pick() { nvidia-smi --query-gpu=index,memory.free --format=csv,noheader,nounits |
+        awk -F', ' -v n="$1" '$2 >= n && $2 > best { best = $2; i = $1 } END { if (i != "") print i }'; }
+    asleep() { curl -sf -m 5 "http://127.0.0.1:$port/props" | grep -q '"is_sleeping": *true'; }
+    while true; do
+        gpu=$(pick "$need")
+        if [[ -z $gpu ]]; then
+            [[ -n ${waiting:-} ]] || echo "--- $(date -Is) no GPU has $need MiB free; checking every ${check}s"
+            waiting=1
+            sleep "$check" & child=$!; wait "$child"; child=; continue
+        fi
+        waiting=
+        echo "--- $(date -Is) llama-server on GPU $gpu ($(free_mb "$gpu") MiB free, needs $need)"
+        "$ENGINE/llama-server" -dev "CUDA$gpu" "${args[@]}" &
+        child=$!
+        while kill -0 "$child" 2>/dev/null; do
+            sleep "$check" & wait $! || true
+            kill -0 "$child" 2>/dev/null && asleep || continue
+            # asleep it still holds ~0.4 GB of its own GPU, so that GPU needs that much less
+            (( $(free_mb "$gpu") + 512 >= need )) && continue
+            other=$(pick "$need")
+            [[ -n $other && $other != "$gpu" ]] || continue
+            echo "--- $(date -Is) GPU $gpu has $(free_mb "$gpu") MiB free while asleep, GPU $other has room; moving"
+            kill "$child"
+        done
+        rc=0
+        wait "$child" || rc=$?
+        child=
+        echo "--- $(date -Is) llama-server exited (rc $rc)"
+        sleep 5
+    done
+fi
+
+args=(-dev "$dev" "${args[@]}")
+restarts=${SERVE_RESTARTS:-0}
+(( restarts > 0 )) || exec "$ENGINE/llama-server" "${args[@]}"
 for (( i = 0; ; i++ )); do
     "$ENGINE/llama-server" "${args[@]}" &
     child=$!

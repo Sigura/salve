@@ -6,6 +6,8 @@ Env: SALVE_HOST (127.0.0.1), SALVE_PORT (8766), SALVE_SOCKET (optional Unix sock
 SALVE_TOKEN_FILE (required when SALVE_HOST is not loopback: every request needs `Authorization: Bearer <token>`
 or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_CTX, SALVE_MAX_TOKENS,
 SALVE_TTL_SEC, SALVE_SAMPLING, SALVE_LOAD_TIMEOUT_SEC (600: how long to wait for a loading model),
+SALVE_WAIT_RESTART (1: a request the model server drops or refuses waits for it to come back, up to that long,
+and goes once more; for scripts/serve.sh with SERVE_DEV=auto),
 and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC,
 SALVE_CONSILIUM (1: with SALVE_PANEL set, /consult asks the loaded panel too, as /consilium does;

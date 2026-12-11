@@ -44,6 +44,7 @@ class Settings:
     panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
     research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
+    wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
 
     @property
     def key(self) -> str | None:
@@ -88,6 +89,41 @@ def trim(messages: list[dict], budget_chars: int) -> list[dict]:
     return kept
 
 
+class WaitRestart(httpx.BaseTransport):
+    """A request to the model server that it drops or refuses waits for /health, then goes once more: serve.sh with
+    SERVE_DEV=auto starts llama-server again on a GPU with room when a wake from sleep fails for lack of memory."""
+
+    def __init__(self, inner: httpx.BaseTransport, model_url: str, timeout_sec: float):
+        self.inner, self.timeout_sec = inner, timeout_sec
+        self.base = model_url.rstrip("/").removesuffix("/v1")
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        try:
+            return self.inner.handle_request(request)
+        except (httpx.ConnectError, httpx.RemoteProtocolError) as e:
+            if not str(request.url).startswith(self.base):
+                raise
+            log.warning("model server %s: %s; waiting for it to come back", type(e).__name__, str(e)[:200])
+            t0 = time.monotonic()
+            while True:
+                try:
+                    r = self.inner.handle_request(httpx.Request("GET", self.base + "/health",
+                                                                 extensions={"timeout": httpx.Timeout(10).as_dict()}))
+                    r.read()
+                    if r.status_code in (200, 404):
+                        break
+                except (httpx.ConnectError, httpx.RemoteProtocolError):
+                    pass
+                if time.monotonic() - t0 > self.timeout_sec:
+                    raise
+                time.sleep(LOAD_POLL_SEC)
+            log.info("model server back after %.0f s; sending the request again", time.monotonic() - t0)
+            return self.inner.handle_request(request)
+
+    def close(self) -> None:
+        self.inner.close()
+
+
 class Pipeline:
     def __init__(self, settings: Settings | None = None):
         self.s = settings or Settings()
@@ -95,7 +131,9 @@ class Pipeline:
         self.conversations: dict[str, Conversation] = {}
         self.last_load_sec: float | None = None
         self.lock = threading.Lock()
-        self.client = httpx.Client(timeout=httpx.Timeout(self.s.timeout_sec, connect=10),
+        transport = WaitRestart(httpx.HTTPTransport(), self.s.model_url, self.s.load_timeout_sec) \
+            if self.s.wait_restart else None
+        self.client = httpx.Client(timeout=httpx.Timeout(self.s.timeout_sec, connect=10), transport=transport,
                                    headers={"Authorization": f"Bearer {self.s.key}"} if self.s.key else {})
         self.consilium = Consilium(self.client, self.s.model_url, self.s.merge_url,
                                    load_calibration(self.s.calibration_file), parse_members(self.s.panel),
