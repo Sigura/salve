@@ -139,6 +139,18 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
 - Answers are formatted: the model's Markdown (bold, italic, code, links, headings, lists) is sent as Telegram HTML,
   and as plain text when Telegram rejects it. While the model loads, the message shows a progress bar; the answer
   then comes as a new message, so the chat notifies.
+- A question gets 👀 when it arrives and 👌 when it is answered; "typing…" stays on meanwhile. In a private chat the
+  answer streams as a Telegram draft (`sendMessageDraft`) and is sent as a message when done; in a group it streams
+  by edits of its message.
+- Under each answer: 🇷🇺 Русский (the doctor translates that message), 🗑 Remove (takes the exchange out of the saved
+  chat and the context) and, on an answer cut at the length limit, ▶️ Continue (the doctor goes on from its end).
+- Reply to a message, or quote part of it, to ask about exactly that: the quoted text goes in front of the question
+  (plain questions and `/consilium`; not `/research` or `/polish`, which need a question that stands alone).
+- 👍 or 👎 on an answer is saved as its `rating` in the chat file; taking the reaction back removes it.
+- A `.md` or `.txt` file sent in a topic is added to that project's documents, as with ＋ on the page.
+- Research answers carry their sources in a collapsed quote, without link previews.
+- The page's project panel links to the bot (`t.me/<bot>?start=<project>`): it posts in that project's topic, or
+  opens one.
 - A message mostly in Cyrillic (Russian) is translated by the doctor model first and shown in English with
   📋 Copy (Telegram's copy button, up to 256 characters; longer text copies by tapping it), ▶️ Run (asks the doctor
   with the English text, in the same topic) and ✖️ Close (deletes the preview). Previews live in memory: after a
@@ -152,7 +164,11 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
 | `/resume`, `/resume N` | list the project's last 10 chats; continue chat N of that list |
 | `/consilium QUESTION` | answer with second opinions from the panel (`SALVE_PANEL`) |
 | `/research QUESTION` | an answer from the medical literature (Europe PMC, openFDA) with its sources, as `POST /research`; takes minutes, not saved in the chat |
+| `/polish QUESTION`, `/po` | the doctor rewrites the question for a clearer answer; then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close |
 | `/help`, `/start` | the same overview in the chat |
+
+The bot sets this list as its command menu at start (`setMyCommands`, also in Russian, and with `/users` in the
+admin's chat), so typing `/` shows the commands with their descriptions.
 
 ## Choosing and building the model
 

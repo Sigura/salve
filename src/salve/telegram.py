@@ -3,7 +3,8 @@
 A forum topic is a project of the library, as on the chat page: the topic's name picks the project (made when there is
 none), its documents go into the context and its chats are saved there (<data>/telegram.json keeps which project and
 chat each topic is on). Messages outside topics (General, or a chat without Threaded Mode) go to the "general" project.
-The answer streams into one message by throttled edits and continues in new messages past Telegram's limit.
+The answer streams as a draft in a private chat, elsewhere into one message by throttled edits, and continues
+in new messages past Telegram's limit.
 Logs carry ids and sizes only.
 """
 import html
