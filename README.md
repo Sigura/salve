@@ -148,7 +148,7 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
   (plain questions and `/consilium`; not `/research` or `/polish`, which need a question that stands alone).
 - 👍 or 👎 on an answer is saved as its `rating` in the chat file; taking the reaction back removes it.
 - A `.md` or `.txt` file sent in a topic is added to that project's documents, as with ＋ on the page.
-- Research answers carry their sources in a collapsed quote, without link previews.
+- Research answers are rich messages too, with their sources in a collapsed "Sources" block.
 - The page's project panel links to the bot (`t.me/<bot>?start=<project>`): it posts in that project's topic, or
   opens one.
 - A message mostly in Cyrillic (Russian) is translated by the doctor model first and shown in English with

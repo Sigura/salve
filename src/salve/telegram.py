@@ -47,15 +47,6 @@ COMMANDS = [  # (command, English, Russian): the menu shown when typing "/"
 ADMIN_COMMANDS = [("users", "Users let in with Allow; remove them", "Допущенные пользователи; удалить")]
 CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
 LETTER_RE = re.compile(r"[^\W\d_]")
-CODE_BLOCK_RE = re.compile(r"```[\w+-]*\n?(.*?)```", re.S)
-INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
-HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*$", re.M)
-BULLET_RE = re.compile(r"^(\s*)[*+-]\s+", re.M)
-BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
-ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])")
-TABLE_RE = re.compile(r"^[ \t]*\|(.+)\|[ \t]*\n[ \t]*\|[ \t:|-]*-[ \t:|-]*\|[ \t]*\n((?:[ \t]*\|.*\|[ \t]*(?:\n|$))+)",
-                      re.M)
-LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
 CONTINUE_BUTTON = {"text": "▶️ Continue", "callback_data": "go-on"}
@@ -120,45 +111,6 @@ def answer_keys(chat_id: str, cut: bool) -> dict:
     return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [remove]]}
 
 
-def cells(row: str) -> list[str]:
-    return [c.strip() for c in row.strip().strip("|").split("|")]
-
-
-def table_list(m: re.Match) -> str:
-    """A Markdown table, which Telegram cannot show, as a list: each row's first cell in bold, then its other cells
-    under their headers."""
-    heads = cells(m[1])
-    rows = []
-    for line in m[2].strip("\n").split("\n"):
-        first, *rest = cells(line)
-        rows.append(f"- **{first.replace('**', '')}**" + "".join(
-            f"\n  {h}: {c}" if h else f"\n  {c}" for h, c in zip(heads[1:], rest) if c))
-    return "\n".join(rows) + ("\n" if m[2].endswith("\n") else "")
-
-
-def md_html(text: str) -> str:
-    """The model's Markdown as Telegram HTML: bold, italic, code, links, headings in bold, list bullets as •, tables
-    as lists. Unclosed markers (a streamed answer cut mid-way) stay as text."""
-    held: list[str] = []
-
-    def hold(tag: str):
-        def f(m: re.Match) -> str:
-            held.append(f"<{tag}>{html.escape(m[1], quote=False)}</{tag}>")
-            return f"\x00{len(held) - 1}\x00"
-        return f
-    text = INLINE_CODE_RE.sub(hold("code"), CODE_BLOCK_RE.sub(hold("pre"), text))
-
-    def link(m: re.Match) -> str:
-        held.append(f'<a href="{html.escape(m[2])}">{html.escape(m[1], quote=False)}</a>')
-        return f"\x00{len(held) - 1}\x00"
-    text = html.escape(LINK_RE.sub(link, TABLE_RE.sub(table_list, text)), quote=False)
-    text = HEADING_RE.sub(lambda m: "<b>" + m[1].replace("**", "") + "</b>", text)
-    text = BULLET_RE.sub(lambda m: m[1] + "• ", text)
-    text = BOLD_RE.sub(lambda m: f"<b>{m[1] or m[2]}</b>", text)
-    text = ITALIC_RE.sub(lambda m: f"<i>{m[1] or m[2]}</i>", text)
-    return re.sub(r"\x00(\d+)\x00", lambda m: held[int(m[1])], text)
-
-
 def rich_text(rich: dict | list | str | None) -> str:
     """A rich message as Telegram hands it back (blocks, no text), as Markdown-like text: headings, paragraphs, lists
     and tables; inline formatting is dropped."""
@@ -175,6 +127,8 @@ def rich_text(rich: dict | list | str | None) -> str:
         return "#" * rich.get("size", 1) + " " + rich_text(rich.get("text"))
     if kind == "list":
         return "\n".join("- " + "\n".join(rich_text(b) for b in item.get("blocks", [])) for item in rich["items"])
+    if kind == "details":
+        return f"{rich_text(rich.get('summary'))}:\n\n" + "\n\n".join(rich_text(b) for b in rich.get("blocks", []))
     if kind == "table":
         rows = ["| " + " | ".join(rich_text(c.get("text")) for c in row) + " |" for row in rich["cells"]]
         if rich["cells"] and any(c.get("is_header") for c in rich["cells"][0]):
@@ -202,26 +156,17 @@ def about_text(msg: dict) -> str:
     return f'About this earlier text:\n"""\n{quoted}\n"""\n\n'
 
 
-def research_pieces(text: str, writer: str) -> list[tuple[str, str]]:
-    """A research answer as (HTML, plain text) messages: the sources in a collapsed quote, then who wrote it."""
+def research_markdown(text: str, writer: str) -> list[str]:
+    """A research answer as rich messages' Markdown: the sources in a collapsed details block, then who wrote it."""
     body, _, listing = text.partition("\n\nSources:\n")
     tail = ""
     if listing.endswith("\n\n" + OWN_KNOWLEDGE):
         listing, tail = listing.removesuffix("\n\n" + OWN_KNOWLEDGE), OWN_KNOWLEDGE + "\n\n"
     elif not listing and body.endswith("\n\n" + OWN_KNOWLEDGE):
         body, tail = body.removesuffix("\n\n" + OWN_KNOWLEDGE), OWN_KNOWLEDGE + "\n\n"
-    tail += f"(Written by {writer}.)"
-    out = [(md_html(piece), piece) for piece in split(body)]
-    quotes = split(listing, MSG_CHARS - 100) if listing else []
-    blocks = [(f"<b>Sources:</b>\n<blockquote expandable>{html.escape(q, quote=False)}</blockquote>",
-               f"Sources:\n{q}") for q in quotes]
-    blocks.append((html.escape(tail, quote=False), tail))
-    for h, t in blocks:
-        if len(out[-1][0]) + len(h) + 2 <= MSG_CHARS:
-            out[-1] = (out[-1][0] + "\n\n" + h, out[-1][1] + "\n\n" + t)
-        else:
-            out.append((h, t))
-    return out
+    sources = "\n\n".join(line for line in listing.split("\n") if line.strip())
+    md = body + (f"\n\n<details>\n<summary>Sources</summary>\n\n{sources}\n\n</details>" if sources else "")
+    return split(md + f"\n\n{tail}(Written by {writer}.)", RICH_CHARS)
 
 
 def split(text: str, size: int = MSG_CHARS) -> list[str]:
@@ -892,15 +837,8 @@ class Bot:
                 elif "answer" in ev:
                     a = ev["answer"]
                     progress(f"Done in {a['seconds']:.0f} s.", True, True)
-                    no_preview = {"link_preview_options": {"is_disabled": True}}
-                    for h, plain in research_pieces(a["text"], a["writer"] or "the doctor"):
-                        try:
-                            self.call("sendMessage", **where, text=h, parse_mode="HTML", reply_markup=RESEARCH_KEYS,
-                                      **no_preview)
-                        except TelegramError as e:
-                            if "parse entities" not in str(e):
-                                raise
-                            self.call("sendMessage", **where, text=plain, reply_markup=RESEARCH_KEYS, **no_preview)
+                    for piece in research_markdown(a["text"], a["writer"] or "the doctor"):
+                        self.call("sendRichMessage", **where, rich_message={"markdown": piece}, reply_markup=RESEARCH_KEYS)
                     self.react(where["chat_id"], mid, DONE)
                     log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],
                              a["writer"] or "doctor")

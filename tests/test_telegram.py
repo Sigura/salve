@@ -8,7 +8,7 @@ from fake_server import FakeLLM
 from salve.library import Library
 from salve.pipeline import POLISH_PROMPT, Pipeline
 from salve.server import create_app
-from salve.telegram import RICH_CHARS, Bot, md_html, rich_text, split
+from salve.telegram import RICH_CHARS, Bot, rich_text, split
 from test_salve import settings
 
 
@@ -306,31 +306,6 @@ def test_model_loading_is_shown_then_the_answer_comes_in_a_new_message(tmp_path,
     assert tg.messages[tg.next_id] == "the answer" and tg.next_id != first
 
 
-def test_markdown_answer_becomes_telegram_html():
-    md = ("Metformin is **generally safe** in *Stage 3* CKD.\n\n## 1. Define the **Stage 3** Subgroup\n"
-          "*   **Stage 3a (eGFR 45–59):** safe; a<b & c\n- use `eGFR` and [KDIGO](https://kdigo.org/a?b=1&c=2)\n"
-          "```\nx < 2 **not bold**\n```\nsnake_case_name and 2*3*4 stay; **unclosed")
-    assert md_html(md) == (
-        "Metformin is <b>generally safe</b> in <i>Stage 3</i> CKD.\n\n<b>1. Define the Stage 3 Subgroup</b>\n"
-        "• <b>Stage 3a (eGFR 45–59):</b> safe; a&lt;b &amp; c\n• use <code>eGFR</code> and "
-        '<a href="https://kdigo.org/a?b=1&amp;c=2">KDIGO</a>\n'
-        "<pre>x &lt; 2 **not bold**\n</pre>\nsnake_case_name and 2*3*4 stay; **unclosed")
-    assert md_html("[guide](https://x.org/**a**/_b_)") == '<a href="https://x.org/**a**/_b_">guide</a>'
-
-
-def test_markdown_table_becomes_a_list_of_rows_with_their_headers():
-    md = ("Check every 3 months initially, then annually if stable.\n\n"
-          "| Parameter | Why It Matters | Action if Abnormal |\n| :--- | :--- | :--- |\n"
-          "| Hematocrit (Hct) | TRT increases red blood cell mass. | Hold TRT if Hct > 54% |\n"
-          "| **PSA** | Prostate safety | Refer to urology |\n\nDone.\n```\n| a | b |\n|---|---|\n```")
-    assert md_html(md) == (
-        "Check every 3 months initially, then annually if stable.\n\n"
-        "• <b>Hematocrit (Hct)</b>\n  Why It Matters: TRT increases red blood cell mass.\n"
-        "  Action if Abnormal: Hold TRT if Hct &gt; 54%\n"
-        "• <b>PSA</b>\n  Why It Matters: Prostate safety\n  Action if Abnormal: Refer to urology\n\n"
-        "Done.\n<pre>| a | b |\n|---|---|\n</pre>")
-
-
 def test_answer_is_sent_as_a_rich_message_with_its_markdown_tables_included(tmp_path):
     md = "Take **500 mg**.\n\n| Test | When |\n| :--- | :--- |\n| Hct | 3 months |"
     tg = FakeTelegram()
@@ -349,9 +324,11 @@ def test_rich_message_blocks_read_back_as_text():
                        {"type": "table", "cells": [[{"text": "Parameter", "is_header": True}, {"text": "Why", "is_header": True}],
                                                    [{"text": "Hct"}, {"text": "a<b & c"}]]},
                        {"type": "list", "items": [{"label": "•", "blocks": [{"type": "paragraph", "text": "one"}]},
-                                                  {"label": "•", "blocks": [{"type": "paragraph", "text": "two"}]}]}]}
+                                                  {"label": "•", "blocks": [{"type": "paragraph", "text": "two"}]}]},
+                       {"type": "details", "summary": "Sources", "blocks": [{"type": "paragraph", "text": [
+                           "[1] A trial. ", {"type": "url", "text": "https://e.org/1", "url": "https://e.org/1"}]}]}]}
     assert rich_text(rich) == ("## Probe heading\n\nSome bold and code.\n\n| Parameter | Why |\n|---|---|\n| Hct | a<b & c |"
-                               "\n\n- one\n- two")
+                               "\n\n- one\n- two\n\nSources:\n\n[1] A trial. https://e.org/1")
 
 
 def test_start_and_clear_show_the_usage_examples(tmp_path):
@@ -401,7 +378,7 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     assert "Searching with 2 queries and following citations…" in texts and "Done in 42 s." in texts
     assert "Read 1 of 2 sources…\n▓▓▓▓▓░░░░░" in texts
     answers = [t for t in texts if t.startswith("Reduce the dose")]
-    sent = [p for meth, p in tg.calls if meth == "sendMessage" and p["text"].startswith("Reduce the dose")]
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage" and shown(p).startswith("Reduce the dose")]
     assert all(p["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "tl-ru" for p in sent)
     assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
     assert answers[1].endswith("(Written by the doctor.)")
@@ -584,16 +561,16 @@ def test_a_reply_or_a_quote_goes_in_front_of_the_question(tmp_path):
                      "'About this earlier text:\\n\"\"\"\\ntwice a day\\n\"\"\"\\n\\nand this?']")
 
 
-def test_research_sources_are_collapsed_and_links_have_no_preview(tmp_path):
+def test_research_answer_is_a_rich_message_with_its_sources_collapsed(tmp_path):
     tg = FakeTelegram()
     with FakeLLM(seen) as m:
         b = bot(m, tg, tmp_path)
         b.research = lambda: FakeResearch([], "deepseek")
         b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
-    sent = [p for meth, p in tg.calls if meth == "sendMessage" and p["text"].startswith("Reduce the dose")]
-    assert [p["text"] for p in sent] == ["Reduce the dose [1].\n\n<b>Sources:</b>\n<blockquote expandable>[1] A trial"
-                                         "</blockquote>\n\n(Written by deepseek.)"]
-    assert sent[0]["link_preview_options"] == {"is_disabled": True}
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage"]
+    assert [shown(p) for p in sent] == ["Reduce the dose [1].\n\n<details>\n<summary>Sources</summary>\n\n[1] A trial"
+                                        "\n\n</details>\n\n(Written by deepseek.)"]
+    assert [b["text"] for b in sent[0]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
 
 
 def test_thumbs_on_an_answer_is_saved_as_its_rating_and_taking_it_back_removes_it(tmp_path):
