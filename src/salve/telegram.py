@@ -28,6 +28,7 @@ from salve.research import GATE_TURNS, OWN_KNOWLEDGE, Research
 log = logging.getLogger("salve")
 API = "https://api.telegram.org"
 MSG_CHARS = 4000  # Telegram caps a message at 4096
+RICH_CHARS = 16000  # a rich message holds 32768 UTF-8 characters: room for 2-byte (Cyrillic) letters
 RESUME_LIST = 10
 COPY_MAX = 256  # Telegram's limit for a copy_text button
 TYPING_SEC = 4  # Telegram shows "typing…" for about 5 s
@@ -158,12 +159,42 @@ def md_html(text: str) -> str:
     return re.sub(r"\x00(\d+)\x00", lambda m: held[int(m[1])], text)
 
 
+def rich_text(rich: dict | list | str | None) -> str:
+    """A rich message as Telegram hands it back (blocks, no text), as Markdown-like text: headings, paragraphs, lists
+    and tables; inline formatting is dropped."""
+    if rich is None:
+        return ""
+    if isinstance(rich, str):
+        return rich
+    if isinstance(rich, list):
+        return "".join(rich_text(x) for x in rich)
+    if "blocks" in rich and "type" not in rich:
+        return "\n\n".join(filter(None, (rich_text(b) for b in rich["blocks"])))
+    kind = rich.get("type")
+    if kind == "heading":
+        return "#" * rich.get("size", 1) + " " + rich_text(rich.get("text"))
+    if kind == "list":
+        return "\n".join("- " + "\n".join(rich_text(b) for b in item.get("blocks", [])) for item in rich["items"])
+    if kind == "table":
+        rows = ["| " + " | ".join(rich_text(c.get("text")) for c in row) + " |" for row in rich["cells"]]
+        if rich["cells"] and any(c.get("is_header") for c in rich["cells"][0]):
+            rows.insert(1, "|" + "---|" * len(rich["cells"][0]))
+        return "\n".join(rows)
+    if "blocks" in rich:
+        return "\n\n".join(filter(None, (rich_text(b) for b in rich["blocks"])))
+    return rich_text(rich.get("text"))
+
+
+def message_text(msg: dict) -> str:
+    return msg.get("text") or rich_text(msg.get("rich_message"))
+
+
 def about_text(msg: dict) -> str:
     """The quoted part, or the whole message replied to, put in front of the question ("" for none). In a topic every
     message replies to the topic's creation: that is no reply."""
     reply = msg.get("reply_to_message") or {}
     quoted = ((msg.get("quote") or {}).get("text") or ("" if reply.get("forum_topic_created") else
-                                                         reply.get("text") or reply.get("caption") or "")).strip()
+                                                         message_text(reply) or reply.get("caption") or "")).strip()
     if not quoted:
         return ""
     if len(quoted) > ABOUT_CHARS:
@@ -612,13 +643,13 @@ class Bot:
         where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
         try:
             with self.typing(where):
-                text = self.pipe.translate(msg.get("text") or "", language)
+                text = self.pipe.translate(message_text(msg), language)
         except (httpx.HTTPError, KeyError, IndexError) as e:
             self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
             return
         for piece in split(text or "(empty translation)"):
             self.call("sendMessage", **where, text=piece, reply_parameters={"message_id": msg["message_id"]})
-        log.info("telegram: translated into %s in=%d out=%d", language, len(msg.get("text") or ""), len(text))
+        log.info("telegram: translated into %s in=%d out=%d", language, len(message_text(msg)), len(text))
 
     def continue_answer(self, cq: dict, msg: dict) -> None:
         """Ask the doctor to go on with the cut answer the button is on. A cut answer is not kept in the history, so
@@ -635,7 +666,7 @@ class Bot:
         if slug is None:
             self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
             return
-        tail = (msg.get("text") or "").removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
+        tail = message_text(msg).removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
         self.answer(where, key, slug, "Your previous answer was cut at the length limit. It ended with:\n\n"
                     f"{tail}\n\nContinue it from exactly there, without repeating what is already written.", None)
 
@@ -733,8 +764,9 @@ class Bot:
 
     def answer(self, where: dict, key: str, slug: str, text: str, mode: str | None, mid: int | None = None,
                about: str = "") -> None:
-        """`about` (the quoted text) goes in front of the question. Streams the answer: in a private chat as a draft (sendMessageDraft), elsewhere by edits of its messages;
-        past Telegram's length limit it goes on in new messages."""
+        """`about` (the quoted text) goes in front of the question. Streams the answer as rich messages (Telegram
+        renders its Markdown, tables included): in a private chat as a draft (sendRichMessageDraft), elsewhere by edits
+        of its messages; past the length limit it goes on in new messages."""
         with self.typing(where):
             self._answer(where, key, slug, text, mode, mid, about)
 
@@ -753,21 +785,14 @@ class Bot:
         draft = secrets.randbelow(2**31 - 1) + 1
 
         def send(method: str, piece: str, **params) -> dict:
-            """As HTML from the answer's Markdown; as plain text when Telegram cannot parse that HTML. No buttons while
-            it streams: they are set when it ends."""
-            if method != "sendMessageDraft":
+            """No buttons while it streams: they are set when it ends."""
+            if method == "editMessageText":
                 params["reply_markup"] = NO_KEYS
-            try:
-                return self.call(method, **params, text=md_html(piece), parse_mode="HTML")
-            except TelegramError as e:
-                if "parse entities" not in str(e):
-                    raise
-                log.warning("telegram: HTML rejected, sent as plain text: %s", str(e)[:200])
-                return self.call(method, **params, text=piece)
+            return self.call(method, **params, rich_message={"markdown": piece})
 
         def show(full: str, final: bool = True) -> None:
             """`final` False in a private chat: the last piece is a draft, not a message yet."""
-            pieces = split(full)
+            pieces = split(full, RICH_CHARS)
             drafting = private and not final
             for i, piece in enumerate(pieces[:-1] if drafting else pieces):
                 if i < len(shown):
@@ -775,9 +800,9 @@ class Bot:
                         send("editMessageText", piece, chat_id=where["chat_id"], message_id=shown[i][0])
                         shown[i] = (shown[i][0], piece)
                 else:
-                    shown.append((send("sendMessage", piece, **where)["message_id"], piece))
+                    shown.append((send("sendRichMessage", piece, **where)["message_id"], piece))
             if drafting:
-                send("sendMessageDraft", pieces[-1], **where, draft_id=draft)
+                send("sendRichMessageDraft", pieces[-1], **where, draft_id=draft)
 
         parts: list[str] = []
         last = time.monotonic()

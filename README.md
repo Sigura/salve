@@ -140,8 +140,8 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
   and as plain text when Telegram rejects it. While the model loads, the message shows a progress bar; the answer
   then comes as a new message, so the chat notifies.
 - A question gets 👀 when it arrives and 👌 when it is answered; "typing…" stays on meanwhile. In a private chat the
-  answer streams as a Telegram draft (`sendMessageDraft`) and is sent as a message when done; in a group it streams
-  by edits of its message.
+  answer streams as a Telegram draft (`sendRichMessageDraft`) and is sent as a message when done; in a group it streams
+  by edits of its message. Answers are rich messages, so Telegram renders their Markdown: headings, lists, tables.
 - Under each answer: 🇷🇺 Русский (the doctor translates that message), 🗑 Remove (takes the exchange out of the saved
   chat and the context) and, on an answer cut at the length limit, ▶️ Continue (the doctor goes on from its end).
 - Reply to a message, or quote part of it, to ask about exactly that: the quoted text goes in front of the question
