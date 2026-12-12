@@ -52,6 +52,8 @@ HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*$", re.M)
 BULLET_RE = re.compile(r"^(\s*)[*+-]\s+", re.M)
 BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
 ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])")
+TABLE_RE = re.compile(r"^[ \t]*\|(.+)\|[ \t]*\n[ \t]*\|[ \t:|-]*-[ \t:|-]*\|[ \t]*\n((?:[ \t]*\|.*\|[ \t]*(?:\n|$))+)",
+                      re.M)
 LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
@@ -117,9 +119,25 @@ def answer_keys(chat_id: str, cut: bool) -> dict:
     return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [remove]]}
 
 
+def cells(row: str) -> list[str]:
+    return [c.strip() for c in row.strip().strip("|").split("|")]
+
+
+def table_list(m: re.Match) -> str:
+    """A Markdown table, which Telegram cannot show, as a list: each row's first cell in bold, then its other cells
+    under their headers."""
+    heads = cells(m[1])
+    rows = []
+    for line in m[2].strip("\n").split("\n"):
+        first, *rest = cells(line)
+        rows.append(f"- **{first.replace('**', '')}**" + "".join(
+            f"\n  {h}: {c}" if h else f"\n  {c}" for h, c in zip(heads[1:], rest) if c))
+    return "\n".join(rows) + ("\n" if m[2].endswith("\n") else "")
+
+
 def md_html(text: str) -> str:
-    """The model's Markdown as Telegram HTML: bold, italic, code, links, headings in bold, list bullets as •.
-    Unclosed markers (a streamed answer cut mid-way) stay as text."""
+    """The model's Markdown as Telegram HTML: bold, italic, code, links, headings in bold, list bullets as •, tables
+    as lists. Unclosed markers (a streamed answer cut mid-way) stay as text."""
     held: list[str] = []
 
     def hold(tag: str):
@@ -132,7 +150,7 @@ def md_html(text: str) -> str:
     def link(m: re.Match) -> str:
         held.append(f'<a href="{html.escape(m[2])}">{html.escape(m[1], quote=False)}</a>')
         return f"\x00{len(held) - 1}\x00"
-    text = html.escape(LINK_RE.sub(link, text), quote=False)
+    text = html.escape(LINK_RE.sub(link, TABLE_RE.sub(table_list, text)), quote=False)
     text = HEADING_RE.sub(lambda m: "<b>" + m[1].replace("**", "") + "</b>", text)
     text = BULLET_RE.sub(lambda m: m[1] + "• ", text)
     text = BOLD_RE.sub(lambda m: f"<b>{m[1] or m[2]}</b>", text)

@@ -314,6 +314,19 @@ def test_markdown_answer_becomes_telegram_html():
     assert md_html("[guide](https://x.org/**a**/_b_)") == '<a href="https://x.org/**a**/_b_">guide</a>'
 
 
+def test_markdown_table_becomes_a_list_of_rows_with_their_headers():
+    md = ("Check every 3 months initially, then annually if stable.\n\n"
+          "| Parameter | Why It Matters | Action if Abnormal |\n| :--- | :--- | :--- |\n"
+          "| Hematocrit (Hct) | TRT increases red blood cell mass. | Hold TRT if Hct > 54% |\n"
+          "| **PSA** | Prostate safety | Refer to urology |\n\nDone.\n```\n| a | b |\n|---|---|\n```")
+    assert md_html(md) == (
+        "Check every 3 months initially, then annually if stable.\n\n"
+        "• <b>Hematocrit (Hct)</b>\n  Why It Matters: TRT increases red blood cell mass.\n"
+        "  Action if Abnormal: Hold TRT if Hct &gt; 54%\n"
+        "• <b>PSA</b>\n  Why It Matters: Prostate safety\n  Action if Abnormal: Refer to urology\n\n"
+        "Done.\n<pre>| a | b |\n|---|---|\n</pre>")
+
+
 def test_answer_is_sent_as_html_and_as_text_when_telegram_rejects_it(tmp_path):
     tg = FakeTelegram()
     with FakeLLM(lambda ms, b: "Take **500 mg**.") as m:
