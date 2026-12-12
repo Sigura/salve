@@ -180,7 +180,7 @@ def test_start_is_reported_to_the_admin_users_topic(tmp_path):
     assert reports[0]["text"] == "/start from Ann (@ann), user id 8: not allowed."
     assert reports[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "ua-8"
     assert reports[1]["text"] == "/start from someone, user id 7: allowed."
-    assert "reply_markup" not in reports[1]
+    assert reports[1]["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
     assert not any("Not allowed" in t for t in tg.texts())
     to_ann = [p["text"] for meth, p in tg.calls if meth == "sendMessage" and p["chat_id"] == 8]
     assert to_ann == ["Your request went to the owner of this bot. You will get a message here when you are let in.",
@@ -412,6 +412,34 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
     assert out["reply_parameters"] == {"message_id": mid}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
     assert toasts == ["Translating into Russian…"]
+
+
+def test_every_bot_message_can_be_removed_and_remove_on_a_reply_deletes_it(tmp_path):
+    def reply(messages, body):
+        if messages[-1]["content"].startswith("Translate this message into Russian"):
+            return "Головная боль"
+        return seen(messages, body)
+
+    tg = FakeTelegram()
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/help", topic=5))
+        b.handle(message("headache", topic=5))
+        mid = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["message_id"]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid]}})
+        out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        assert out["text"] == "Головная боль"
+        assert out["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+        b.on_button({"id": "c2", "from": {"id": 7}, "data": "del",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": out["text"]}})
+    help_msg = [p for meth, p in tg.calls if meth == "sendMessage"][0]
+    assert help_msg["text"].startswith("salve: a local medical assistant")
+    assert help_msg["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+    assert ("deleteMessage", {"chat_id": -100, "message_id": tg.next_id}) in tg.calls
+    assert len(b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])["messages"]) == 2
 
 
 def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):

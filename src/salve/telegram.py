@@ -56,6 +56,9 @@ LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
 CONTINUE_BUTTON = {"text": "▶️ Continue", "callback_data": "go-on"}
+DELETE_KEYS = {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+NO_KEYS = {"inline_keyboard": []}
+RESEARCH_KEYS = {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + DELETE_KEYS["inline_keyboard"][0]]}
 CUT_NOTE = "\n\n[cut at the answer length limit]"
 CONTINUE_TAIL = 1500
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
@@ -206,6 +209,9 @@ class Bot:
         self.users |= set((self.topics.get("users") or {}).get("approved", []))
 
     def call(self, method: str, **params):
+        """A sent or edited message without buttons of its own gets 🗑 Remove."""
+        if method in ("sendMessage", "editMessageText") and "reply_markup" not in params:
+            params["reply_markup"] = DELETE_KEYS
         d = self.client.post(f"{self.base}/{method}", json=params).json()
         wait = (d.get("parameters") or {}).get("retry_after")
         if d.get("error_code") == 429 and wait:
@@ -368,7 +374,7 @@ class Bot:
         note = " They stay allowed by SALVE_TG_USERS in .env." if not allow and uid in self.env_users else ""
         self.call("answerCallbackQuery", callback_query_id=cq["id"], text=label[2:] + ".")
         self.call("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
-                  text=f"{msg.get('text', '')}\n{label}.{note}", reply_markup={"inline_keyboard": []})
+                  text=f"{msg.get('text', '')}\n{label}.{note}")
         if allow:
             try:
                 self.call("sendMessage", chat_id=uid, text=f"You can use salve now.\n\n{HELP}")
@@ -564,6 +570,9 @@ class Bot:
         if action.startswith("rm-"):
             self.remove_answer(cq, msg, action[3:])
             return
+        if action == "del":
+            self.delete_message(cq, msg)
+            return
         chat, mid = msg["chat"]["id"], msg["message_id"]
         p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
         self.call("answerCallbackQuery", callback_query_id=cq["id"],
@@ -571,7 +580,7 @@ class Bot:
         if action == "tr-close":
             self.call("deleteMessage", chat_id=chat, message_id=mid)
             return
-        self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup={"inline_keyboard": []})
+        self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup=DELETE_KEYS)
         if p and action == "tr-run":
             self.answer(p["where"], p["key"], p["slug"], p["text"], None, p["mid"], p["about"])
         elif p and action == "pl-research":
@@ -621,9 +630,7 @@ class Bot:
         c = self.lib.chat(slug, cid) if slug and self.chat_exists(slug, cid) else {"messages": []}
         found = [i for i, m in enumerate(c["messages"]) if msg["message_id"] in m.get("telegram", [])]
         if not found:
-            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is not in a saved chat.")
-            self.call("editMessageReplyMarkup", chat_id=chat, message_id=msg["message_id"],
-                      reply_markup={"inline_keyboard": []})
+            self.delete_message(cq, msg)
             return
         mids = c["messages"][found[0]]["telegram"]
         self.lib.remove_turn(slug, cid, found[0])
@@ -639,6 +646,20 @@ class Bot:
                   text="Removed from the chat and its context." + (" Telegram kept the message: delete it by hand."
                                                                    if kept else ""))
         log.info("telegram: removed an answer from %s/%s", slug, cid)
+
+    def delete_message(self, cq: dict, msg: dict) -> None:
+        """Delete the message the button is on; nothing saved refers to it."""
+        try:
+            self.call("deleteMessage", chat_id=msg["chat"]["id"], message_id=msg["message_id"])
+            note = ""
+        except TelegramError as e:
+            log.warning("telegram: could not delete message %s: %s", msg["message_id"], str(e)[:200])
+            note = "Telegram kept the message: delete it by hand."
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=note)
+
+    def removable(self, chat: int, mids: list[int]) -> None:
+        for mid in mids:
+            self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup=DELETE_KEYS)
 
     def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
         if not name:
@@ -714,7 +735,10 @@ class Bot:
         draft = secrets.randbelow(2**31 - 1) + 1
 
         def send(method: str, piece: str, **params) -> dict:
-            """As HTML from the answer's Markdown; as plain text when Telegram cannot parse that HTML."""
+            """As HTML from the answer's Markdown; as plain text when Telegram cannot parse that HTML. No buttons while
+            it streams: they are set when it ends."""
+            if method != "sendMessageDraft":
+                params["reply_markup"] = NO_KEYS
             try:
                 return self.call(method, **params, text=md_html(piece), parse_mode="HTML")
             except TelegramError as e:
@@ -746,6 +770,7 @@ class Bot:
             nonlocal load_t0
             if load_t0 is not None:
                 show(f"Model loaded in {time.monotonic() - load_t0:.0f} s.")
+                self.removable(where["chat_id"], [m for m, _ in shown])
                 shown.clear()
                 load_t0 = None
         try:
@@ -787,6 +812,7 @@ class Bot:
         except (httpx.HTTPError, RuntimeError) as e:
             log.warning("telegram answer failed: %s", type(e).__name__)
             show(("".join(parts).strip() + "\n\n" if parts else "") + f"Error: {str(e)[:300]}")
+            self.removable(where["chat_id"], [m for m, _ in shown])
 
     def research_answer(self, where: dict, text: str, mid: int | None = None) -> None:
         """Progress in one message edited per stage, then the answer with its sources (collapsed) and who wrote it."""
@@ -794,13 +820,15 @@ class Bot:
             self._research_answer(where, text, mid)
 
     def _research_answer(self, where: dict, text: str, mid: int | None) -> None:
-        status = self.call("sendMessage", **where, text="Planning the search…")["message_id"]
+        status = self.call("sendMessage", **where, text="Planning the search…", reply_markup=NO_KEYS)["message_id"]
         last, read, total = time.monotonic(), 0, 0
 
-        def progress(line: str, force: bool = False) -> None:
+        def progress(line: str, force: bool = False, done: bool = False) -> None:
+            """Removable only when done: an edit of a deleted message would fail the research."""
             nonlocal last
             if force or time.monotonic() - last >= self.edit_sec:
-                self.call("editMessageText", chat_id=where["chat_id"], message_id=status, text=line)
+                self.call("editMessageText", chat_id=where["chat_id"], message_id=status, text=line,
+                          reply_markup=DELETE_KEYS if done else NO_KEYS)
                 last = time.monotonic()
         try:
             for ev in self.research().run(text):
@@ -820,22 +848,22 @@ class Bot:
                              f"{GATE_TURNS + 1})…", True)
                 elif "answer" in ev:
                     a = ev["answer"]
-                    progress(f"Done in {a['seconds']:.0f} s.", True)
+                    progress(f"Done in {a['seconds']:.0f} s.", True, True)
                     no_preview = {"link_preview_options": {"is_disabled": True}}
                     for h, plain in research_pieces(a["text"], a["writer"] or "the doctor"):
                         try:
-                            self.call("sendMessage", **where, text=h, parse_mode="HTML", reply_markup=TRANSLATE_KEYS,
+                            self.call("sendMessage", **where, text=h, parse_mode="HTML", reply_markup=RESEARCH_KEYS,
                                       **no_preview)
                         except TelegramError as e:
                             if "parse entities" not in str(e):
                                 raise
-                            self.call("sendMessage", **where, text=plain, reply_markup=TRANSLATE_KEYS, **no_preview)
+                            self.call("sendMessage", **where, text=plain, reply_markup=RESEARCH_KEYS, **no_preview)
                     self.react(where["chat_id"], mid, DONE)
                     log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],
                              a["writer"] or "doctor")
         except (httpx.HTTPError, RuntimeError) as e:
             log.warning("telegram research failed: %s", type(e).__name__)
-            progress(f"Research failed: {str(e)[:300]}", True)
+            progress(f"Research failed: {str(e)[:300]}", True, True)
 
     def on_reaction(self, r: dict) -> None:
         """👍 or 👎 on an answer is saved on that answer in its chat; taking it back removes it."""
