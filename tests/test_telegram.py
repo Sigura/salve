@@ -5,7 +5,7 @@ import httpx
 
 from fake_server import FakeLLM
 from salve.library import Library
-from salve.pipeline import Pipeline
+from salve.pipeline import POLISH_PROMPT, Pipeline
 from salve.telegram import Bot, md_html, split
 from test_salve import settings
 
@@ -395,7 +395,7 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
                                  "is_topic_message": True, "text": tg.messages[mid]}})
-    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский"]
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
     assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
     assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
     out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
@@ -403,3 +403,85 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
     assert out["reply_parameters"] == {"message_id": mid}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
     assert toasts == ["Translating into Russian…"]
+
+
+def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
+    def reply(messages, body):
+        if "Name this conversation" in messages[-1]["content"]:
+            return "A title"
+        if messages[-1]["content"].startswith("Your previous answer was cut"):
+            return "the rest."
+        return "Take ibuprofen and", "length"
+
+    tg = FakeTelegram()
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("headache", topic=5))
+        marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+        mid = marks[-1]["message_id"]
+        assert tg.messages[mid] == "Take ibuprofen and\n\n[cut at the answer length limit]"
+        keys = marks[-1]["reply_markup"]
+        assert [btn["text"] for btn in keys["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue", "🗑 Remove"]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "go-on",
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
+    asked = [r for r in m.requests if r["messages"][-1]["content"].startswith("Your previous answer was cut")]
+    assert len(asked) == 1 and "ended with:\n\nTake ibuprofen and\n\nContinue" in asked[0]["messages"][-1]["content"]
+    marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+    assert any(p["message_id"] == mid and [btn["text"] for btn in p["reply_markup"]["inline_keyboard"][0]]
+               == ["🇷🇺 Русский", "🗑 Remove"] for p in marks)
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+    assert tg.messages[marks[-1]["message_id"]] == "the rest."
+    assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == ["Continuing…"]
+
+
+def test_remove_deletes_the_answer_and_takes_its_exchange_out_of_the_saved_chat_and_the_context(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("cough", topic=5))
+        mid = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["message_id"]
+        b.handle(message("fever", topic=5))
+        keys = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-2]["reply_markup"]
+        rm = keys["inline_keyboard"][0][-1]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": rm["callback_data"],
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
+        b.handle(message("rash", topic=5))
+    assert ("deleteMessage", {"chat_id": -100, "message_id": mid}) in tg.calls
+    assert tg.messages[tg.next_id] == "seen ['fever', 'rash']"
+    chat = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
+    assert [x["content"] for x in chat["messages"] if x["role"] == "user"] == ["fever", "rash"]
+    assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == [
+        "Removed from the chat and its context."]
+
+
+def test_polish_rewrites_the_question_then_research_or_ask_runs_the_rewrite(tmp_path):
+    polished = "Which factors lower mood, and which raise it? Rank them by the strength of the evidence."
+
+    def reply(messages, body):
+        if messages[-1]["content"].startswith(POLISH_PROMPT):
+            return polished
+        return seen(messages, body)
+
+    tg = FakeTelegram()
+    asked: list[str] = []
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.research = lambda: FakeResearch(asked, None)
+        b.handle(message("/polish the most effective way to decrease mood", topic=5))
+        first = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "pl-research",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
+        b.handle(message("/po the most effective way to decrease mood", topic=5))
+        b.on_button({"id": "c2", "from": {"id": 7}, "data": "tr-run",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id}})
+        b.handle(message("/polish", topic=5))
+    assert m.requests[0]["messages"][-1]["content"].endswith("\n\nthe most effective way to decrease mood")
+    assert sum(r["messages"][-1]["content"].startswith(POLISH_PROMPT) for r in m.requests) == 2
+    assert first["text"] == f"Polished:\n<code>{polished}</code>"
+    assert [btn["text"] for btn in first["reply_markup"]["inline_keyboard"][0]] == [
+        "📋 Copy", "🔬 Research", "▶️ Ask", "✖️ Close"]
+    assert asked == [polished]
+    assert f"seen [{polished!r}]" in tg.texts()
+    assert "Usage: /polish <question>" in tg.texts()

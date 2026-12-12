@@ -261,14 +261,26 @@ class Library:
             write_json(p, c)
         return {"project": slug, **c}
 
-    def append_turn(self, slug: str, chat_id: str, text: str, panel: bool, done: dict, sources: list[dict]) -> dict:
-        """Save one question and the pipeline's {"done"} answer to a chat."""
+    def append_turn(self, slug: str, chat_id: str, text: str, panel: bool, done: dict, sources: list[dict],
+                    **extra) -> dict:
+        """Save one question and the pipeline's {"done"} answer to a chat; `extra` goes on the answer."""
         now = time.time()
         return self.update_chat(slug, chat_id, append=[
             {"role": "user", "content": text, "ts": now, "panel": panel},
             {"role": "assistant", "content": done["answer"], "ts": now, "model": done["model"],
              "seconds": done["seconds"], "tps": done["tps"], "issues": done["issues"], "ddx": done["ddx"],
-             "sources": sources}])
+             "sources": sources, **extra}])
+
+    def remove_turn(self, slug: str, chat_id: str, answer: int) -> None:
+        """Remove the answer at index `answer` of a chat's messages, with its question."""
+        with self.lock:
+            p = self.chat_path(slug, chat_id)
+            c = json.loads(p.read_text())
+            m = c["messages"]
+            start = answer - 1 if answer and m[answer - 1]["role"] == "user" else answer
+            del m[start:answer + 1]
+            c["updated"] = time.time()
+            write_json(p, c)
 
     def delete_chat(self, slug: str, chat_id: str) -> None:
         with self.lock:
