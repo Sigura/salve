@@ -2,10 +2,12 @@ import json
 import time
 
 import httpx
+from fastapi.testclient import TestClient
 
 from fake_server import FakeLLM
 from salve.library import Library
 from salve.pipeline import POLISH_PROMPT, Pipeline
+from salve.server import create_app
 from salve.telegram import Bot, md_html, split
 from test_salve import settings
 
@@ -18,8 +20,11 @@ class FakeTelegram:
         self.updates = list(updates)
         self.next_id = 100
         self.messages: dict[int, str] = {}  # what the chat shows now
+        self.files: dict[str, bytes] = {}  # file_id -> content, served by getFile and the file URL
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/file/botT/"):
+            return httpx.Response(200, content=self.files[request.url.path.rsplit("/", 1)[1]])
         method = request.url.path.rsplit("/", 1)[1]
         params = json.loads(request.content)
         self.calls.append((method, params))
@@ -32,6 +37,10 @@ class FakeTelegram:
         elif method == "createForumTopic":
             self.next_id += 1
             result = {"message_thread_id": self.next_id, "name": params["name"]}
+        elif method == "getFile":
+            result = {"file_id": params["file_id"], "file_path": f"documents/{params['file_id']}"}
+        elif method == "getMe":
+            result = {"id": 1, "is_bot": True, "username": "salve_bot"}
         elif method == "getChat":
             result = {"id": params["chat_id"], "first_name": "Ann", "username": "ann"}
         elif method == "editMessageText":
@@ -485,3 +494,105 @@ def test_polish_rewrites_the_question_then_research_or_ask_runs_the_rewrite(tmp_
     assert asked == [polished]
     assert f"seen [{polished!r}]" in tg.texts()
     assert "Usage: /polish <question>" in tg.texts()
+
+
+def test_setup_sets_the_command_menu_in_english_russian_and_with_users_for_the_admin(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path, admin=-100)
+        b.setup()
+    sets = [p for meth, p in tg.calls if meth == "setMyCommands"]
+    assert b.username == "salve_bot"
+    assert [(p.get("language_code"), "scope" in p) for p in sets] == [(None, False), (None, True), ("ru", False), ("ru", True)]
+    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "help"]
+    assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and sets[1]["commands"][-1]["command"] == "users"
+    assert sets[2]["commands"][-1]["description"] == "Как пользоваться salve"
+
+
+def test_private_chat_streams_a_draft_then_sends_the_answer_with_seen_and_done_reactions(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(lambda ms, b: "A long enough answer to stream in pieces.") as m:
+        bot(m, tg, tmp_path).handle(message("cough", chat=7) | {"message_id": 55})
+    methods = [meth for meth, _ in tg.calls]
+    drafts = [p for meth, p in tg.calls if meth == "sendMessageDraft"]
+    reactions = [(p["message_id"], p["reaction"][0]["emoji"]) for meth, p in tg.calls if meth == "setMessageReaction"]
+    assert drafts and all(p["chat_id"] == 7 and p["draft_id"] == drafts[0]["draft_id"] for p in drafts)
+    assert "Thinking…" not in tg.texts() and "editMessageText" not in methods
+    assert list(tg.messages.values()) == ["A long enough answer to stream in pieces."]
+    assert reactions == [(55, "👀"), (55, "👌")]
+    assert "sendChatAction" in methods
+
+
+def test_a_reply_or_a_quote_goes_in_front_of_the_question(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/new", topic=5))
+        b.handle(message("why?", topic=5) | {"reply_to_message": {"text": "Take 500 mg twice a day."}})
+        b.handle(message("and this?", topic=5) | {"reply_to_message": {"text": "Take 500 mg twice a day."},
+                                                   "quote": {"text": "twice a day", "position": 12}})
+    asked = [p["text"] for meth, p in tg.calls if meth == "editMessageText" or meth == "sendMessage"][-1]
+    assert asked == ("seen ['About this earlier text:\\n\"\"\"\\nTake 500 mg twice a day.\\n\"\"\"\\n\\nwhy?', "
+                     "'About this earlier text:\\n\"\"\"\\ntwice a day\\n\"\"\"\\n\\nand this?']")
+
+
+def test_research_sources_are_collapsed_and_links_have_no_preview(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.research = lambda: FakeResearch([], "deepseek")
+        b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
+    sent = [p for meth, p in tg.calls if meth == "sendMessage" and p["text"].startswith("Reduce the dose")]
+    assert [p["text"] for p in sent] == ["Reduce the dose [1].\n\n<b>Sources:</b>\n<blockquote expandable>[1] A trial"
+                                         "</blockquote>\n\n(Written by deepseek.)"]
+    assert sent[0]["link_preview_options"] == {"is_disabled": True}
+
+
+def test_thumbs_on_an_answer_is_saved_as_its_rating_and_taking_it_back_removes_it(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("cough", topic=5))
+        mid = tg.next_id
+        rate = {"chat": {"id": -100}, "message_id": mid, "user": {"id": 7}, "date": 0, "old_reaction": []}
+        b.on_reaction(rate | {"user": {"id": 8}, "new_reaction": [{"type": "emoji", "emoji": "👎"}]})
+        b.on_reaction(rate | {"new_reaction": [{"type": "emoji", "emoji": "👍"}]})
+        c = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
+        assert c["messages"][1]["rating"] == "👍"
+        b.on_reaction(rate | {"new_reaction": []})
+        c = b.lib.chat("topic-5", c["id"])
+    assert "rating" not in c["messages"][1]
+
+
+def test_a_text_file_sent_in_a_topic_is_added_to_the_project_documents(tmp_path):
+    tg = FakeTelegram()
+    tg.files = {"f1": "Creatinine 1.4 mg/dL".encode(), "f2": b"%PDF"}
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("", topic=5) | {"document": {"file_id": "f1", "file_name": "labs.md"}})
+        b.handle(message("", topic=5) | {"document": {"file_id": "f2", "file_name": "scan.pdf"}})
+    assert [d["name"] for d in b.lib.docs("topic-5")] == ["labs.md"]
+    assert b.lib.doc_path("topic-5", "labs.md").read_text() == "Creatinine 1.4 mg/dL"
+    assert tg.texts() == ["Added labs.md (0.0 KB) to the documents of project Topic 5: it goes into the context of its chats.",
+                          "Only .md and .txt files are read, as on the page."]
+
+
+def test_start_with_a_project_opens_its_topic_once_then_posts_in_it(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.lib.create_project("Mom - cardiology")
+        b.handle(message("/start mom-cardiology", chat=7))
+        thread = tg.next_id - 1
+        b.handle(message("/start mom-cardiology", chat=7))
+        b.handle(message("/start nope", chat=7))
+    assert [p["name"] for meth, p in tg.calls if meth == "createForumTopic"] == ["Mom - cardiology"]
+    posts = [p for meth, p in tg.calls if meth == "sendMessage"]
+    assert [p.get("message_thread_id") for p in posts[:2]] == [thread, thread]
+    assert posts[1]["text"] == "This topic is project Mom - cardiology. Ask a question here."
+    assert posts[2]["text"] == "No project nope here. /help for more."
+
+
+def test_page_gets_the_bot_name_for_its_telegram_link():
+    assert TestClient(create_app(telegram=lambda: "salve_bot")).get("/api/telegram").json() == {"bot": "salve_bot"}
+    assert TestClient(create_app()).get("/api/telegram").json() == {"bot": None}

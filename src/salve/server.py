@@ -67,7 +67,8 @@ def research_maker(pipe: Pipeline) -> Callable[[], Research]:
 
 
 def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None,
-               research: Research | None = None) -> FastAPI:
+               research: Research | None = None, telegram: Callable[[], str | None] | None = None) -> FastAPI:
+    """`telegram` gives the bot's username once it is known (None without a bot)."""
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
     lib = library
@@ -166,6 +167,10 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
     @app.exception_handler(RuntimeError)
     async def unavailable(request: Request, e: RuntimeError):
         return JSONResponse({"detail": str(e)}, status_code=503)
+
+    @app.get("/api/telegram")
+    def telegram_bot():
+        return {"bot": telegram() if telegram else None}
 
     @app.get("/api/projects")
     def projects():
@@ -286,13 +291,15 @@ def main() -> int:
     embed_url = os.environ.get("SALVE_EMBED_URL")
     library = Library(data_dir, Embedder(embed_url) if embed_url else None)
     pipeline = Pipeline(settings)
-    app = create_app(pipeline, token, library)
     tg_token = env("TG_BOT_TOKEN")
+    bot = None
     if tg_token:
         ids = [int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u]
         admin = int(env("SALVE_TG_ADMIN")) if env("SALVE_TG_ADMIN") else (ids[0] if ids else None)
-        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin,
-                                    research=research_maker(pipeline)).run, daemon=True).start()
+        bot = Bot(tg_token, pipeline, set(ids), library, admin, research=research_maker(pipeline))
+        threading.Thread(target=bot.run, daemon=True).start()
+    app = create_app(pipeline, token, library, telegram=(lambda: bot.username) if bot else None)
+    if bot:
         print(f"salve-server: telegram bot on, {len(ids)} allowed user(s) (SALVE_TG_USERS), /start reported to "
               f"{admin if admin is not None else 'nobody (no SALVE_TG_ADMIN)'}")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "
