@@ -293,10 +293,11 @@
   $('openDocs').onclick = $('docsTop').onclick = () => $('drawer').classList.contains('open') ? $('drawer').classList.remove('open') : openDrawer();
   async function drawDrawer() {
     await loadProjects();
-    const p = projects.find(x => x.slug === project), d = $('drawer');
+    const p = projects.find(x => x.slug === project), d = $('drawer'), tg = (await api('GET', '/api/telegram')).bot;
     const linked = (slug, doc) => p.links.some(l => l.project === slug && (doc ? l.doc === doc : !l.doc));
     let h = `<h3><span>${esc(p.name)}</span><span><button class="icon" id="renP" title="Rename project" type="button">✎</button><button class="icon" id="closeD" title="Close" type="button">✕</button></span></h3>`
-      + `<div class="hint" style="padding:0">Folder: projects/${esc(p.slug)}/ · documents go into every chat of this project (whole when short, the closest parts otherwise)</div>`
+      + `<div class="hint" style="padding:0">Folder: projects/${esc(p.slug)}/ · documents go into every chat of this project (whole when short, the closest parts otherwise)`
+      + (tg ? ` · <a href="https://t.me/${encodeURIComponent(tg)}?start=${encodeURIComponent(p.slug)}" target="_blank" rel="noopener">Open in Telegram</a>` : '') + '</div>'
       + '<h4>Documents</h4>';
     h += p.docs.length ? p.docs.map(x => `<div class="doc"><span class="t" title="${esc(x.name)}">📄 ${esc(x.name)}</span><span class="small">${(x.size / 1024).toFixed(1)} KB</span><button class="icon" data-del="${esc(x.name)}" title="Delete" type="button">🗑</button></div>`).join('')
       : '<div class="hint" style="padding:0">None yet.</div>';
