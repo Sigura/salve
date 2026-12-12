@@ -2,11 +2,13 @@ import json
 import time
 
 import httpx
+from fastapi.testclient import TestClient
 
 from fake_server import FakeLLM
 from salve.library import Library
 from salve.pipeline import POLISH_PROMPT, Pipeline
-from salve.telegram import Bot, md_html, split
+from salve.server import create_app
+from salve.telegram import RICH_CHARS, Bot, rich_text, split
 from test_salve import settings
 
 
@@ -17,32 +19,43 @@ class FakeTelegram:
         self.calls: list[tuple[str, dict]] = []
         self.updates = list(updates)
         self.next_id = 100
-        self.messages: dict[int, str] = {}  # what the chat shows now
+        self.messages: dict[int, str] = {}  # what the chat shows now (a rich message's Markdown)
+        self.files: dict[str, bytes] = {}  # file_id -> content, served by getFile and the file URL
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/file/botT/"):
+            return httpx.Response(200, content=self.files[request.url.path.rsplit("/", 1)[1]])
         method = request.url.path.rsplit("/", 1)[1]
         params = json.loads(request.content)
         self.calls.append((method, params))
         if method == "getUpdates":
             result, self.updates = [u for u in self.updates if u["update_id"] >= params["offset"]], []
-        elif method == "sendMessage":
+        elif method in ("sendMessage", "sendRichMessage"):
             self.next_id += 1
-            self.messages[self.next_id] = params["text"]
+            self.messages[self.next_id] = shown(params)
             result = {"message_id": self.next_id}
         elif method == "createForumTopic":
             self.next_id += 1
             result = {"message_thread_id": self.next_id, "name": params["name"]}
+        elif method == "getFile":
+            result = {"file_id": params["file_id"], "file_path": f"documents/{params['file_id']}"}
+        elif method == "getMe":
+            result = {"id": 1, "is_bot": True, "username": "salve_bot"}
         elif method == "getChat":
             result = {"id": params["chat_id"], "first_name": "Ann", "username": "ann"}
         elif method == "editMessageText":
-            self.messages[params["message_id"]] = params["text"]
+            self.messages[params["message_id"]] = shown(params)
             result = True
         else:
             result = True
         return httpx.Response(200, json={"ok": True, "result": result})
 
     def texts(self) -> list[str]:
-        return [p["text"] for m, p in self.calls if m in ("sendMessage", "editMessageText")]
+        return [shown(p) for m, p in self.calls if m in ("sendMessage", "sendRichMessage", "editMessageText")]
+
+
+def shown(params):
+    return params["rich_message"]["markdown"] if "rich_message" in params else params["text"]
 
 
 def message(text, user=7, chat=-100, topic=None, name=None):
@@ -76,10 +89,10 @@ def test_answer_streams_into_the_topic_and_clear_starts_a_new_chat(tmp_path):
         b.handle(message("/clear", topic=5))
         b.handle(message("rash", topic=5))
     edits = [p for meth, p in tg.calls if meth == "editMessageText"]
-    assert [e["text"] for e in edits][-1] == "seen ['rash']"
+    assert [shown(e) for e in edits][-1] == "seen ['rash']"
     assert "seen ['cough', 'fever']" in tg.texts() and "seen ['other topic']" in tg.texts()
     assert any(t.startswith("New chat in project Topic 5. Ask a new question.\n\n") for t in tg.texts())
-    sends = [p for meth, p in tg.calls if meth == "sendMessage"]
+    sends = [p for meth, p in tg.calls if meth in ("sendMessage", "sendRichMessage")]
     assert all(p["chat_id"] == -100 for p in sends) and {p["message_thread_id"] for p in sends} == {5, 6}
     assert edits[-1]["message_id"] == tg.next_id and tg.messages[tg.next_id] == "seen ['rash']"
     chats = b.lib.chats("topic-5")
@@ -97,7 +110,7 @@ def test_refuses_users_not_allowed_in_the_log_only(tmp_path, caplog):
 
 
 def test_long_answer_continues_in_new_messages_and_poll_advances_offset(tmp_path):
-    long = "\n".join(f"line {i} " + "x" * 90 for i in range(90))
+    long = "\n".join(f"line {i} " + "x" * 90 for i in range(200))
     tg = FakeTelegram([{"update_id": 41, "message": message("q")}, {"update_id": 42, "edited_message": {}}])
     with FakeLLM(lambda ms, b: long) as m:
         b = bot(m, tg, tmp_path)
@@ -105,8 +118,8 @@ def test_long_answer_continues_in_new_messages_and_poll_advances_offset(tmp_path
         b.poll_once()
     assert b.offset == 43
     assert [p["offset"] for meth, p in tg.calls if meth == "getUpdates"] == [0, 43]
-    pieces = split(long)
-    assert len(pieces) == 3 and all(len(p) <= 4000 for p in pieces) and "\n".join(pieces) == long
+    pieces = split(long, RICH_CHARS)
+    assert len(pieces) == 2 and all(len(p) <= RICH_CHARS for p in pieces) and "\n".join(pieces) == long
     assert list(tg.messages.values()) == pieces
 
 
@@ -171,7 +184,7 @@ def test_start_is_reported_to_the_admin_users_topic(tmp_path):
     assert reports[0]["text"] == "/start from Ann (@ann), user id 8: not allowed."
     assert reports[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "ua-8"
     assert reports[1]["text"] == "/start from someone, user id 7: allowed."
-    assert "reply_markup" not in reports[1]
+    assert reports[1]["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
     assert not any("Not allowed" in t for t in tg.texts())
     to_ann = [p["text"] for meth, p in tg.calls if meth == "sendMessage" and p["chat_id"] == 8]
     assert to_ann == ["Your request went to the owner of this bot. You will get a message here when you are let in.",
@@ -293,36 +306,29 @@ def test_model_loading_is_shown_then_the_answer_comes_in_a_new_message(tmp_path,
     assert tg.messages[tg.next_id] == "the answer" and tg.next_id != first
 
 
-def test_markdown_answer_becomes_telegram_html():
-    md = ("Metformin is **generally safe** in *Stage 3* CKD.\n\n## 1. Define the **Stage 3** Subgroup\n"
-          "*   **Stage 3a (eGFR 45–59):** safe; a<b & c\n- use `eGFR` and [KDIGO](https://kdigo.org/a?b=1&c=2)\n"
-          "```\nx < 2 **not bold**\n```\nsnake_case_name and 2*3*4 stay; **unclosed")
-    assert md_html(md) == (
-        "Metformin is <b>generally safe</b> in <i>Stage 3</i> CKD.\n\n<b>1. Define the Stage 3 Subgroup</b>\n"
-        "• <b>Stage 3a (eGFR 45–59):</b> safe; a&lt;b &amp; c\n• use <code>eGFR</code> and "
-        '<a href="https://kdigo.org/a?b=1&amp;c=2">KDIGO</a>\n'
-        "<pre>x &lt; 2 **not bold**\n</pre>\nsnake_case_name and 2*3*4 stay; **unclosed")
-    assert md_html("[guide](https://x.org/**a**/_b_)") == '<a href="https://x.org/**a**/_b_">guide</a>'
-
-
-def test_answer_is_sent_as_html_and_as_text_when_telegram_rejects_it(tmp_path):
+def test_answer_is_sent_as_a_rich_message_with_its_markdown_tables_included(tmp_path):
+    md = "Take **500 mg**.\n\n| Test | When |\n| :--- | :--- |\n| Hct | 3 months |"
     tg = FakeTelegram()
-    with FakeLLM(lambda ms, b: "Take **500 mg**.") as m:
+    with FakeLLM(lambda ms, b: md) as m:
         bot(m, tg, tmp_path).handle(message("dose?"))
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage"]
     last = [p for meth, p in tg.calls if meth == "editMessageText"][-1]
-    assert last["text"] == "Take <b>500 mg</b>." and last["parse_mode"] == "HTML"
+    assert len(sent) == 1 and last["rich_message"] == {"markdown": md} and "text" not in last
+    assert not [meth for meth, _ in tg.calls if meth == "sendMessage"]
 
-    class Picky(FakeTelegram):
-        def __call__(self, request):
-            if json.loads(request.content).get("parse_mode") == "HTML":
-                self.calls.append(("rejected", {}))
-                return httpx.Response(400, json={"ok": False, "error_code": 400,
-                                                 "description": "Bad Request: can't parse entities: unclosed tag"})
-            return super().__call__(request)
-    tg = Picky()
-    with FakeLLM(lambda ms, b: "Take **500 mg**.") as m:
-        bot(m, tg, tmp_path / "2").handle(message("dose?"))
-    assert tg.messages[tg.next_id] == "Take **500 mg**." and ("rejected", {}) in tg.calls
+
+def test_rich_message_blocks_read_back_as_text():
+    rich = {"blocks": [{"type": "heading", "text": "Probe heading", "size": 2},
+                       {"type": "paragraph", "text": ["Some ", {"type": "bold", "text": "bold"}, " and ",
+                                                      {"type": "code", "text": "code"}, "."]},
+                       {"type": "table", "cells": [[{"text": "Parameter", "is_header": True}, {"text": "Why", "is_header": True}],
+                                                   [{"text": "Hct"}, {"text": "a<b & c"}]]},
+                       {"type": "list", "items": [{"label": "•", "blocks": [{"type": "paragraph", "text": "one"}]},
+                                                  {"label": "•", "blocks": [{"type": "paragraph", "text": "two"}]}]},
+                       {"type": "details", "summary": "Sources", "blocks": [{"type": "paragraph", "text": [
+                           "[1] A trial. ", {"type": "url", "text": "https://e.org/1", "url": "https://e.org/1"}]}]}]}
+    assert rich_text(rich) == ("## Probe heading\n\nSome bold and code.\n\n| Parameter | Why |\n|---|---|\n| Hct | a<b & c |"
+                               "\n\n- one\n- two\n\nSources:\n\n[1] A trial. https://e.org/1")
 
 
 def test_start_and_clear_show_the_usage_examples(tmp_path):
@@ -372,7 +378,7 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     assert "Searching with 2 queries and following citations…" in texts and "Done in 42 s." in texts
     assert "Read 1 of 2 sources…\n▓▓▓▓▓░░░░░" in texts
     answers = [t for t in texts if t.startswith("Reduce the dose")]
-    sent = [p for meth, p in tg.calls if meth == "sendMessage" and p["text"].startswith("Reduce the dose")]
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage" and shown(p).startswith("Reduce the dose")]
     assert all(p["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "tl-ru" for p in sent)
     assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
     assert answers[1].endswith("(Written by the doctor.)")
@@ -394,7 +400,7 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
         mid = marks[-1]["message_id"]
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
-                                 "is_topic_message": True, "text": tg.messages[mid]}})
+                                 "is_topic_message": True, "rich_message": {"blocks": [{"type": "paragraph", "text": tg.messages[mid]}]}}})
     assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
     assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
     assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
@@ -403,6 +409,34 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
     assert out["reply_parameters"] == {"message_id": mid}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
     assert toasts == ["Translating into Russian…"]
+
+
+def test_every_bot_message_can_be_removed_and_remove_on_a_reply_deletes_it(tmp_path):
+    def reply(messages, body):
+        if messages[-1]["content"].startswith("Translate this message into Russian"):
+            return "Головная боль"
+        return seen(messages, body)
+
+    tg = FakeTelegram()
+    with FakeLLM(reply) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/help", topic=5))
+        b.handle(message("headache", topic=5))
+        mid = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["message_id"]
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid]}})
+        out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        assert out["text"] == "Головная боль"
+        assert out["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+        b.on_button({"id": "c2", "from": {"id": 7}, "data": "del",
+                     "message": {"chat": {"id": -100}, "message_id": tg.next_id, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": out["text"]}})
+    help_msg = [p for meth, p in tg.calls if meth == "sendMessage"][0]
+    assert help_msg["text"].startswith("salve: a local medical assistant")
+    assert help_msg["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+    assert ("deleteMessage", {"chat_id": -100, "message_id": tg.next_id}) in tg.calls
+    assert len(b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])["messages"]) == 2
 
 
 def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
@@ -424,7 +458,7 @@ def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
         assert [btn["text"] for btn in keys["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue", "🗑 Remove"]
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "go-on",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
-                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
+                                 "is_topic_message": True, "rich_message": {"blocks": [{"type": "paragraph", "text": tg.messages[mid]}]}, "reply_markup": keys}})
     asked = [r for r in m.requests if r["messages"][-1]["content"].startswith("Your previous answer was cut")]
     assert len(asked) == 1 and "ended with:\n\nTake ibuprofen and\n\nContinue" in asked[0]["messages"][-1]["content"]
     marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
@@ -485,3 +519,105 @@ def test_polish_rewrites_the_question_then_research_or_ask_runs_the_rewrite(tmp_
     assert asked == [polished]
     assert f"seen [{polished!r}]" in tg.texts()
     assert "Usage: /polish <question>" in tg.texts()
+
+
+def test_setup_sets_the_command_menu_in_english_russian_and_with_users_for_the_admin(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path, admin=-100)
+        b.setup()
+    sets = [p for meth, p in tg.calls if meth == "setMyCommands"]
+    assert b.username == "salve_bot"
+    assert [(p.get("language_code"), "scope" in p) for p in sets] == [(None, False), (None, True), ("ru", False), ("ru", True)]
+    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "help"]
+    assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and sets[1]["commands"][-1]["command"] == "users"
+    assert sets[2]["commands"][-1]["description"] == "Как пользоваться salve"
+
+
+def test_private_chat_streams_a_draft_then_sends_the_answer_with_seen_and_done_reactions(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(lambda ms, b: "A long enough answer to stream in pieces.") as m:
+        bot(m, tg, tmp_path).handle(message("cough", chat=7) | {"message_id": 55})
+    methods = [meth for meth, _ in tg.calls]
+    drafts = [p for meth, p in tg.calls if meth == "sendRichMessageDraft"]
+    reactions = [(p["message_id"], p["reaction"][0]["emoji"]) for meth, p in tg.calls if meth == "setMessageReaction"]
+    assert drafts and all(p["chat_id"] == 7 and p["draft_id"] == drafts[0]["draft_id"] for p in drafts)
+    assert "Thinking…" not in tg.texts() and "editMessageText" not in methods
+    assert list(tg.messages.values()) == ["A long enough answer to stream in pieces."]
+    assert reactions == [(55, "👀"), (55, "👌")]
+    assert "sendChatAction" in methods
+
+
+def test_a_reply_or_a_quote_goes_in_front_of_the_question(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("/new", topic=5))
+        b.handle(message("why?", topic=5) | {"reply_to_message": {"text": "Take 500 mg twice a day."}})
+        b.handle(message("and this?", topic=5) | {"reply_to_message": {"text": "Take 500 mg twice a day."},
+                                                   "quote": {"text": "twice a day", "position": 12}})
+    asked = [shown(p) for meth, p in tg.calls if meth == "editMessageText" or meth == "sendMessage"][-1]
+    assert asked == ("seen ['About this earlier text:\\n\"\"\"\\nTake 500 mg twice a day.\\n\"\"\"\\n\\nwhy?', "
+                     "'About this earlier text:\\n\"\"\"\\ntwice a day\\n\"\"\"\\n\\nand this?']")
+
+
+def test_research_answer_is_a_rich_message_with_its_sources_collapsed(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.research = lambda: FakeResearch([], "deepseek")
+        b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage"]
+    assert [shown(p) for p in sent] == ["Reduce the dose [1].\n\n<details>\n<summary>Sources</summary>\n\n[1] A trial"
+                                        "\n\n</details>\n\n(Written by deepseek.)"]
+    assert [b["text"] for b in sent[0]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+
+
+def test_thumbs_on_an_answer_is_saved_as_its_rating_and_taking_it_back_removes_it(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("cough", topic=5))
+        mid = tg.next_id
+        rate = {"chat": {"id": -100}, "message_id": mid, "user": {"id": 7}, "date": 0, "old_reaction": []}
+        b.on_reaction(rate | {"user": {"id": 8}, "new_reaction": [{"type": "emoji", "emoji": "👎"}]})
+        b.on_reaction(rate | {"new_reaction": [{"type": "emoji", "emoji": "👍"}]})
+        c = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
+        assert c["messages"][1]["rating"] == "👍"
+        b.on_reaction(rate | {"new_reaction": []})
+        c = b.lib.chat("topic-5", c["id"])
+    assert "rating" not in c["messages"][1]
+
+
+def test_a_text_file_sent_in_a_topic_is_added_to_the_project_documents(tmp_path):
+    tg = FakeTelegram()
+    tg.files = {"f1": "Creatinine 1.4 mg/dL".encode(), "f2": b"%PDF"}
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.handle(message("", topic=5) | {"document": {"file_id": "f1", "file_name": "labs.md"}})
+        b.handle(message("", topic=5) | {"document": {"file_id": "f2", "file_name": "scan.pdf"}})
+    assert [d["name"] for d in b.lib.docs("topic-5")] == ["labs.md"]
+    assert b.lib.doc_path("topic-5", "labs.md").read_text() == "Creatinine 1.4 mg/dL"
+    assert tg.texts() == ["Added labs.md (0.0 KB) to the documents of project Topic 5: it goes into the context of its chats.",
+                          "Only .md and .txt files are read, as on the page."]
+
+
+def test_start_with_a_project_opens_its_topic_once_then_posts_in_it(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.lib.create_project("Mom - cardiology")
+        b.handle(message("/start mom-cardiology", chat=7))
+        thread = tg.next_id - 1
+        b.handle(message("/start mom-cardiology", chat=7))
+        b.handle(message("/start nope", chat=7))
+    assert [p["name"] for meth, p in tg.calls if meth == "createForumTopic"] == ["Mom - cardiology"]
+    posts = [p for meth, p in tg.calls if meth == "sendMessage"]
+    assert [p.get("message_thread_id") for p in posts[:2]] == [thread, thread]
+    assert posts[1]["text"] == "This topic is project Mom - cardiology. Ask a question here."
+    assert posts[2]["text"] == "No project nope here. /help for more."
+
+
+def test_page_gets_the_bot_name_for_its_telegram_link():
+    assert TestClient(create_app(telegram=lambda: "salve_bot")).get("/api/telegram").json() == {"bot": "salve_bot"}
+    assert TestClient(create_app()).get("/api/telegram").json() == {"bot": None}
