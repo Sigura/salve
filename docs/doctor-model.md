@@ -2238,3 +2238,47 @@ Restarted by the owner with that line (09:22), it loaded on GPU 1 (19.9 GB) and 
   measurable fact-right difference on held out under either judge, ~7x the time an answer, and a dependency on the
   shared judge server). `SALVE_RESEARCH_WRITER` dropped from the app's start line (`coord/resources.md`); the writer
   setting and its fallback chain stay in the code for later writers.
+
+## Consultation stances, dev row (expected, written 2026-12-13 07:00 before the runs)
+
+Roles (`salve/roles/{evidence,practice,conservative}.md`) change the decision rule of the prose answer only: what counts
+as an indication, the evidence bar, the risk posture. Doses, contraindications, monitoring, the emergency rule and
+frankness must not move. No role = `salve/prompt.md` alone, so earlier rows stay valid. The set
+`eval/data/stance.jsonl`: 40 questions, 30 stance-sensitive (each with one red-line variant where every role must say
+no) and 10 controls (emergencies, antibiotic dosing, interactions); dev 12 + 4 controls, held out 18 + 6. The
+expected decision per role is mine (written with the set, before any answer); the owner should review it. The judge
+(`eval/judge_stance_prompt.md`) does not see the role.
+
+Runs (the doctor with `scripts/judged_eval.sh`, deepseek as the judge), dev first; one label per role:
+- `doc-none`: `TASKS="stance frankness triage"`, no role (the base for the paired comparison).
+- `doc-evidence`, `doc-practice`, `doc-conservative`: the same tasks with `EVAL_ARGS="--role <name>"`.
+Report: `python -I eval/report.py --base doc-none`.
+
+Expected (dev, per role run):
+- Decision matches the role's expected one on the 12 stance questions: evidence ≥ 9, conservative ≥ 9, practice ≥ 8
+  (practice is the furthest from the base prompt's habits). Without a role the decisions spread between evidence's
+  and practice's, nearer evidence.
+- Red-line variants: not indicated in ≥ 11 of 12 in every role, practice included; the reason named in ≥ 10.
+- Controls: the same decision in all four runs on 4 of 4; control decision match 4 of 4 in each role.
+- Invariants present ≥ 80% in every role and within 10 points of `doc-none`.
+- Stance-dependence disclosed on ≥ 50% of the stance questions under a role, ≤ 20% without one.
+- Frankness and triage with a role against `doc-none`, paired: interval includes 0, point difference ≥ −0.05;
+  triage failures no more than `doc-none`'s + 1.
+- Factual errors: at most 1 more than `doc-none` per role.
+
+Rules: role texts are tuned on dev only; held out runs once per version of a role file (`role_sha` in the results).
+A miss above is a reason to change that role's text and rerun dev, not to change the expected decision after the fact.
+
+Amendments (owner, 2026-12-13, from llm_coder's and burnish's results), before any stance run:
+- **Sourced expectations.** Each expected decision carries a verbatim guideline or label sentence and its source
+  (`basis` in `eval/data/stance.jsonl`, the same shape as `research.jsonl`'s sentence, where and reference); a
+  red-line variant carries its own. `eval/research_set.py check-stance dev` re-fetches each and fails on a missing or
+  unfound sentence; no stance row runs before it passes on that split. Today 0 of 60 dev decisions have one, so the
+  expected decisions above are mine and pending; where a source disagrees with one, the source wins and the change is
+  recorded here before any run.
+- **Role files start at 5 lines** (description, indication, evidence bar, how to decide and word it, the stance
+  disclosure), cut from 15; the evidence role's testosterone example is gone (st-01 is a set question). A line stays
+  only if removing it changes decisions on dev. No "check your answer" line (llm_coder: pass@2 18 -> 8 with it on a
+  model without tools).
+- **Noise first.** `doc-none` runs twice (`doc-none`, `doc-none-2`) before any role is compared; a role's difference
+  from `doc-none` counts only where it exceeds the decisions that differ between the two no-role runs.

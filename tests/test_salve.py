@@ -156,3 +156,34 @@ def test_page_and_readme_carry_the_usage_examples():
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
     for e in EXAMPLES:
         assert e["text"] in readme and e.get("then", "") in readme
+
+
+def test_no_role_is_the_prompt_alone_and_a_role_adds_its_stance():
+    with FakeLLM(lambda m, b: "ok") as m:
+        p = Pipeline(settings(m.url))
+        p.consult("a", "q")
+        p.consult("b", "q", role="evidence")
+    prompt = (ROOT / "salve" / "prompt.md").read_text().strip()
+    assert m.requests[0]["messages"][0]["content"] == prompt
+    stance = (ROOT / "salve" / "roles" / "evidence.md").read_text().strip()
+    assert m.requests[1]["messages"][0]["content"] == prompt + "\n\n## Consultation stance\n" + stance
+    with pytest.raises(ValueError, match="evidence, practice"):
+        Pipeline(settings(m.url)).consult("c", "q", role="nope")
+
+
+def test_role_reaches_the_prose_answer_only(tmp_path):
+    from test_consilium import doctor
+    with FakeLLM(doctor()) as m:
+        p = Pipeline(settings(m.url, ddx=True))
+        assert p.consult("c", "toe", role="conservative")["ddx"] is not None
+    with_stance = [r for r in m.requests if any("Consultation stance" in x["content"] for x in r["messages"])]
+    assert len(m.requests) > 1 and with_stance == [m.requests[-1]] and not m.requests[-1].get("response_format")
+
+
+def test_consult_takes_a_role_and_refuses_an_unknown_one():
+    with FakeLLM(lambda m, b: "ok") as m:
+        c = TestClient(create_app(Pipeline(settings(m.url))))
+        assert c.post("/consult", json={"conversation": "x", "text": "q", "role": "practice"}).status_code == 200
+        r = c.post("/consilium", json={"conversation": "x", "text": "q", "role": "nope"})
+    assert r.status_code == 400 and "conservative, evidence, practice" in r.json()["detail"]
+    assert "Consultation stance\nPractice:" in m.requests[0]["messages"][0]["content"]

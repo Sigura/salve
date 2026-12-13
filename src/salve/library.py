@@ -282,6 +282,18 @@ class Library:
             c["updated"] = time.time()
             write_json(p, c)
 
+    def rate_answer(self, slug: str, chat_id: str, answer: int, rating: str | None) -> None:
+        """Set the user's rating (👍 or 👎) on the answer at index `answer`; None takes it off."""
+        with self.lock:
+            p = self.chat_path(slug, chat_id)
+            c = json.loads(p.read_text())
+            m = c["messages"][answer]
+            if rating:
+                m["rating"] = rating
+            else:
+                m.pop("rating", None)
+            write_json(p, c)
+
     def delete_chat(self, slug: str, chat_id: str) -> None:
         with self.lock:
             self.chat_path(slug, chat_id).unlink()

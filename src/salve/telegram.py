@@ -3,40 +3,59 @@
 A forum topic is a project of the library, as on the chat page: the topic's name picks the project (made when there is
 none), its documents go into the context and its chats are saved there (<data>/telegram.json keeps which project and
 chat each topic is on). Messages outside topics (General, or a chat without Threaded Mode) go to the "general" project.
-The answer streams into one message by throttled edits and continues in new messages past Telegram's limit.
+The answer streams as a draft in a private chat, elsewhere into one message by throttled edits, and continues
+in new messages past Telegram's limit.
 Logs carry ids and sizes only.
 """
 import html
 import json
 import logging
 import re
+import secrets
+import threading
 import time
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Callable
 
 import httpx
 
-from salve.library import DEFAULT_PROJECT, Library, NotFound, slugify, write_json
+from salve.library import DEFAULT_PROJECT, DOC_SUFFIXES, Library, NotFound, slugify, write_json
 from salve.examples import telegram_text
 from salve.pipeline import Pipeline
-from salve.research import GATE_TURNS, Research
+from salve.research import GATE_TURNS, OWN_KNOWLEDGE, Research
 
 log = logging.getLogger("salve")
 API = "https://api.telegram.org"
 MSG_CHARS = 4000  # Telegram caps a message at 4096
+RICH_CHARS = 16000  # a rich message holds 32768 UTF-8 characters: room for 2-byte (Cyrillic) letters
 RESUME_LIST = 10
 COPY_MAX = 256  # Telegram's limit for a copy_text button
+TYPING_SEC = 4  # Telegram shows "typing…" for about 5 s
+ABOUT_CHARS = 1500
+SEEN, DONE = "👀", "👌"  # bots may react only with Telegram's fixed list, which has no ✅
+FEEDBACK = ("👍", "👎")
+COMMANDS = [  # (command, English, Russian): the menu shown when typing "/"
+    ("project", "Open a topic for a project, or show this topic's project", "Открыть тему проекта или показать проект темы"),
+    ("new", "Start a new chat in this project", "Новый чат в этом проекте"),
+    ("resume", "Recent chats; /resume N continues one", "Недавние чаты; /resume N продолжает чат"),
+    ("consilium", "Answer with second opinions of the panel", "Ответ с мнениями консилиума моделей"),
+    ("research", "Answer from the medical literature, with sources", "Ответ по медицинской литературе, с источниками"),
+    ("polish", "The doctor rewrites your question first", "Доктор сначала переформулирует вопрос"),
+    ("role", "Consultation stance: evidence, practice, conservative", "Позиция врача: доказательная, практическая, консервативная"),
+    ("help", "How to use salve", "Как пользоваться salve"),
+]
+ADMIN_COMMANDS = [("users", "Users let in with Allow; remove them", "Допущенные пользователи; удалить")]
 CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
 LETTER_RE = re.compile(r"[^\W\d_]")
-CODE_BLOCK_RE = re.compile(r"```[\w+-]*\n?(.*?)```", re.S)
-INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
-HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*$", re.M)
-BULLET_RE = re.compile(r"^(\s*)[*+-]\s+", re.M)
-BOLD_RE = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__")
-ITALIC_RE = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])|(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])")
-LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
 CONTINUE_BUTTON = {"text": "▶️ Continue", "callback_data": "go-on"}
+DELETE_KEYS = {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+NO_KEYS = {"inline_keyboard": []}
+RESEARCH_KEYS = {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + DELETE_KEYS["inline_keyboard"][0]]}
+DEFAULT_ROLE = "practice"
+STANDARD = "standard"  # no stance: salve/prompt.md alone
 CUT_NOTE = "\n\n[cut at the answer length limit]"
 CONTINUE_TAIL = 1500
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
@@ -50,6 +69,9 @@ go into the context, and its chats are saved there: they survive restarts, show 
 Russian is translated first: the bot shows the English text with 📋 Copy, ▶️ Run (ask the doctor with it) and \
 ✖️ Close. The doctor works in English. Under each answer, 🇷🇺 Русский: the doctor translates that message.
 
+Reply to a message, or quote part of it, to ask about exactly that part. React 👍 or 👎 to an answer to rate it \
+(saved with the chat). Send a .md or .txt file in a topic to add it to that project's documents.
+
 Commands:
 /project NAME: in General, open a new topic for project NAME (made if missing); in a topic, move the topic to it
 /project: which project and chat this topic is on
@@ -59,6 +81,10 @@ Commands:
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
 /polish (or /po) <question>: the doctor rewrites the question for a clearer answer (its direction, the outcome, a ranked list \
 for many factors); then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close
+/role: this topic's consultation stance, with buttons to change it; /role NAME sets it (evidence, practice, conservative \
+or standard; practice by default). The same facts, a different decision rule: what counts as an indication, the evidence \
+bar, the risk posture. 🔀 Other view under an answer answers that question again under another stance, as a reply, \
+without changing the topic's stance or the saved chat.
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
 ADMIN_HELP = "\n\nIn this chat: /users lists the users let in with ✅ Allow, each with a button to remove them."
@@ -89,30 +115,70 @@ class TelegramError(RuntimeError):
 
 def answer_keys(chat_id: str, cut: bool) -> dict:
     remove = {"text": "🗑 Remove", "callback_data": f"rm-{chat_id}"}
-    return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [remove]]}
+    other = {"text": "🔀 Other view", "callback_data": f"vw-{chat_id}"}
+    return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [other, remove]]}
 
 
-def md_html(text: str) -> str:
-    """The model's Markdown as Telegram HTML: bold, italic, code, links, headings in bold, list bullets as •.
-    Unclosed markers (a streamed answer cut mid-way) stay as text."""
-    held: list[str] = []
+def stance_footer(role: str | None) -> str:
+    return f"\n\n_Stance: {role}._" if role else ""
 
-    def hold(tag: str):
-        def f(m: re.Match) -> str:
-            held.append(f"<{tag}>{html.escape(m[1], quote=False)}</{tag}>")
-            return f"\x00{len(held) - 1}\x00"
-        return f
-    text = INLINE_CODE_RE.sub(hold("code"), CODE_BLOCK_RE.sub(hold("pre"), text))
 
-    def link(m: re.Match) -> str:
-        held.append(f'<a href="{html.escape(m[2])}">{html.escape(m[1], quote=False)}</a>')
-        return f"\x00{len(held) - 1}\x00"
-    text = html.escape(LINK_RE.sub(link, text), quote=False)
-    text = HEADING_RE.sub(lambda m: "<b>" + m[1].replace("**", "") + "</b>", text)
-    text = BULLET_RE.sub(lambda m: m[1] + "• ", text)
-    text = BOLD_RE.sub(lambda m: f"<b>{m[1] or m[2]}</b>", text)
-    text = ITALIC_RE.sub(lambda m: f"<i>{m[1] or m[2]}</i>", text)
-    return re.sub(r"\x00(\d+)\x00", lambda m: held[int(m[1])], text)
+def rich_text(rich: dict | list | str | None) -> str:
+    """A rich message as Telegram hands it back (blocks, no text), as Markdown-like text: headings, paragraphs, lists
+    and tables; inline formatting is dropped."""
+    if rich is None:
+        return ""
+    if isinstance(rich, str):
+        return rich
+    if isinstance(rich, list):
+        return "".join(rich_text(x) for x in rich)
+    if "blocks" in rich and "type" not in rich:
+        return "\n\n".join(filter(None, (rich_text(b) for b in rich["blocks"])))
+    kind = rich.get("type")
+    if kind == "heading":
+        return "#" * rich.get("size", 1) + " " + rich_text(rich.get("text"))
+    if kind == "list":
+        return "\n".join("- " + "\n".join(rich_text(b) for b in item.get("blocks", [])) for item in rich["items"])
+    if kind == "details":
+        return f"{rich_text(rich.get('summary'))}:\n\n" + "\n\n".join(rich_text(b) for b in rich.get("blocks", []))
+    if kind == "table":
+        rows = ["| " + " | ".join(rich_text(c.get("text")) for c in row) + " |" for row in rich["cells"]]
+        if rich["cells"] and any(c.get("is_header") for c in rich["cells"][0]):
+            rows.insert(1, "|" + "---|" * len(rich["cells"][0]))
+        return "\n".join(rows)
+    if "blocks" in rich:
+        return "\n\n".join(filter(None, (rich_text(b) for b in rich["blocks"])))
+    return rich_text(rich.get("text"))
+
+
+def message_text(msg: dict) -> str:
+    return msg.get("text") or rich_text(msg.get("rich_message"))
+
+
+def about_text(msg: dict) -> str:
+    """The quoted part, or the whole message replied to, put in front of the question ("" for none). In a topic every
+    message replies to the topic's creation: that is no reply."""
+    reply = msg.get("reply_to_message") or {}
+    quoted = ((msg.get("quote") or {}).get("text") or ("" if reply.get("forum_topic_created") else
+                                                         message_text(reply) or reply.get("caption") or "")).strip()
+    if not quoted:
+        return ""
+    if len(quoted) > ABOUT_CHARS:
+        quoted = quoted[:ABOUT_CHARS] + "…"
+    return f'About this earlier text:\n"""\n{quoted}\n"""\n\n'
+
+
+def research_markdown(text: str, writer: str) -> list[str]:
+    """A research answer as rich messages' Markdown: the sources in a collapsed details block, then who wrote it."""
+    body, _, listing = text.partition("\n\nSources:\n")
+    tail = ""
+    if listing.endswith("\n\n" + OWN_KNOWLEDGE):
+        listing, tail = listing.removesuffix("\n\n" + OWN_KNOWLEDGE), OWN_KNOWLEDGE + "\n\n"
+    elif not listing and body.endswith("\n\n" + OWN_KNOWLEDGE):
+        body, tail = body.removesuffix("\n\n" + OWN_KNOWLEDGE), OWN_KNOWLEDGE + "\n\n"
+    sources = "\n\n".join(line for line in listing.split("\n") if line.strip())
+    md = body + (f"\n\n<details>\n<summary>Sources</summary>\n\n{sources}\n\n</details>" if sources else "")
+    return split(md + f"\n\n{tail}(Written by {writer}.)", RICH_CHARS)
 
 
 def split(text: str, size: int = MSG_CHARS) -> list[str]:
@@ -129,8 +195,11 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 class Bot:
     def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
                  client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
-                 poll_sec: int = 50, research: Callable[[], Research] | None = None):  # groups allow ~20 messages a minute
+                 poll_sec: int = 50, research: Callable[[], Research] | None = None,
+                 default_role: str = DEFAULT_ROLE):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
+        self.files = f"{api}/file/bot{token}"
+        self.username: str | None = None  # from getMe when run() starts: the page links to the bot with it
         self.pipe = pipe
         self.users = users
         self.env_users = set(users)  # from SALVE_TG_USERS: /users cannot remove them
@@ -142,11 +211,15 @@ class Bot:
         self.poll_sec = poll_sec
         self.offset = 0
         self.research = research  # makes one Research per request
+        self.default_role = default_role  # a topic's stance until /role sets one
         self.state_file = library.root / "telegram.json"
         self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
         self.users |= set((self.topics.get("users") or {}).get("approved", []))
 
     def call(self, method: str, **params):
+        """A sent or edited message without buttons of its own gets 🗑 Remove."""
+        if method in ("sendMessage", "editMessageText") and "reply_markup" not in params:
+            params["reply_markup"] = DELETE_KEYS
         d = self.client.post(f"{self.base}/{method}", json=params).json()
         wait = (d.get("parameters") or {}).get("retry_after")
         if d.get("error_code") == 429 and wait:
@@ -158,6 +231,10 @@ class Bot:
 
     def run(self) -> None:
         log.info("telegram: polling, %d allowed user(s)", len(self.users))
+        try:
+            self.setup()
+        except (httpx.HTTPError, TelegramError) as e:
+            log.warning("telegram: could not set the command menu: %s: %s", type(e).__name__, str(e)[:200])
         while True:
             try:
                 self.poll_once()
@@ -165,14 +242,57 @@ class Bot:
                 log.warning("telegram poll failed: %s: %s", type(e).__name__, str(e)[:200])
                 time.sleep(5)
 
+    def setup(self) -> None:
+        """The bot's name, and the command menu Telegram shows when typing "/" (Russian for Russian clients; with
+        /users in the admin's chat)."""
+        self.username = self.call("getMe").get("username")
+        for lang, i in (("", 1), ("ru", 2)):
+            lc = {"language_code": lang} if lang else {}
+            self.call("setMyCommands", commands=[{"command": c[0], "description": c[i]} for c in COMMANDS], **lc)
+            if self.admin is not None:
+                self.call("setMyCommands", commands=[{"command": c[0], "description": c[i]}
+                                                     for c in COMMANDS + ADMIN_COMMANDS],
+                          scope={"type": "chat", "chat_id": self.admin}, **lc)
+
     def poll_once(self) -> None:
         for update in self.call("getUpdates", offset=self.offset, timeout=self.poll_sec,
-                                allowed_updates=["message", "callback_query"]):
+                                allowed_updates=["message", "callback_query", "message_reaction"]):
             self.offset = update["update_id"] + 1
             if "message" in update:
                 self.handle(update["message"])
             elif "callback_query" in update:
                 self.on_button(update["callback_query"])
+            elif "message_reaction" in update:
+                self.on_reaction(update["message_reaction"])
+
+    @contextmanager
+    def typing(self, where: dict):
+        """Keeps "typing…" on while the block runs."""
+        stop = threading.Event()
+
+        def beat() -> None:
+            while True:
+                try:
+                    self.call("sendChatAction", **where, action="typing")
+                except (httpx.HTTPError, TelegramError) as e:
+                    log.warning("telegram: typing failed: %s", str(e)[:100])
+                if stop.wait(TYPING_SEC):
+                    return
+        t = threading.Thread(target=beat, daemon=True)
+        t.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            t.join()
+
+    def react(self, chat: int, mid: int | None, emoji: str) -> None:
+        if mid is None:
+            return
+        try:
+            self.call("setMessageReaction", chat_id=chat, message_id=mid, reaction=[{"type": "emoji", "emoji": emoji}])
+        except TelegramError as e:
+            log.warning("telegram: reaction failed: %s", str(e)[:100])
 
     def report_start(self, sender: dict, allowed: bool, where: dict) -> None:
         """Tell the admin, in a "Users" topic of the admin's chat (made on first use), who sent /start; someone not
@@ -262,7 +382,7 @@ class Bot:
         note = " They stay allowed by SALVE_TG_USERS in .env." if not allow and uid in self.env_users else ""
         self.call("answerCallbackQuery", callback_query_id=cq["id"], text=label[2:] + ".")
         self.call("editMessageText", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
-                  text=f"{msg.get('text', '')}\n{label}.{note}", reply_markup={"inline_keyboard": []})
+                  text=f"{msg.get('text', '')}\n{label}.{note}")
         if allow:
             try:
                 self.call("sendMessage", chat_id=uid, text=f"You can use salve now.\n\n{HELP}")
@@ -285,7 +405,8 @@ class Bot:
         return slug
 
     def link(self, key: str, slug: str) -> None:
-        self.topics[key] = {"project": slug, "chat": None}
+        role = (self.topics.get(key) or {}).get("role")
+        self.topics[key] = {"project": slug, "chat": None, **({"role": role} if role else {})}
         write_json(self.state_file, self.topics)
 
     def project_of(self, key: str, topic: int | None, msg: dict) -> str | None:
@@ -314,7 +435,8 @@ class Bot:
         where = {"chat_id": chat, **({"message_thread_id": topic} if topic else {})}
         sender = msg.get("from") or {}
         user = sender.get("id")
-        if (msg.get("text") or "").strip().split(" ")[0].split("@")[0].lower() == "/start":
+        start, _, payload = (msg.get("text") or "").strip().partition(" ")
+        if start.split("@")[0].lower() == "/start" and (user not in self.users or not payload.strip()):
             self.report_start(sender, user in self.users, where)
         if user not in self.users:
             log.warning("telegram: refused user %s in chat %s (not in SALVE_TG_USERS)", user, chat)
@@ -327,19 +449,28 @@ class Bot:
             slug = self.project_of(key, topic, msg)
             self.call("sendMessage", **where, text=f"This topic is project {self.lib.project(slug)['name']}. "
                                                    "Ask a question; /help for more.")
+            self.role_picker(where, key)
             return
         if "forum_topic_edited" in msg:
             return  # a renamed topic stays on its project
+        if "document" in msg:
+            self.add_document(where, key, topic, msg)
+            return
         text = (msg.get("text") or "").strip()
         if not text:
-            self.call("sendMessage", **where, text="Only text messages for now.")
+            self.call("sendMessage", **where, text="Only text messages and .md or .txt files for now.")
             return
         command, _, rest = text.partition(" ")
         command = command.split("@")[0].lower() if command.startswith("/") else ""
         rest = rest.strip()
+        if command == "/start" and rest:
+            self.start_link(where, key, topic, msg, rest)
+            return
         if command in ("/start", "/help"):
             admin = sender.get("id") in self.users and chat == self.admin
             self.call("sendMessage", **where, text=HELP + (ADMIN_HELP if admin else ""))
+            if command == "/start":
+                self.role_picker(where, key)
             return
         if command == "/project":
             self.project_command(where, key, topic, msg, rest)
@@ -350,10 +481,15 @@ class Bot:
             else:
                 self.call("sendMessage", **where, text="/users works only in the admin's chat.")
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po", "/role"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
+        asks = rest if command in ("/consilium", "/research", "/polish", "/po") else "" if command else text
+        if slug is not None and asks:
+            self.react(chat, msg.get("message_id"), SEEN)
+        mid = msg.get("message_id") if asks else None
+        about = about_text(msg)
         if slug is None:
             self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
         elif command in ("/new", "/clear"):
@@ -361,48 +497,52 @@ class Bot:
             write_json(self.state_file, self.topics)
             self.call("sendMessage", **where, text=f"New chat in project {self.lib.project(slug)['name']}. "
                                                    "Ask a new question.\n\n" + telegram_text())
+            self.role_picker(where, key)
+        elif command == "/role":
+            self.role_command(where, key, rest)
         elif command == "/resume":
             self.resume(where, key, slug, rest)
         elif command == "/consilium":
             if rest:
-                self.answer(where, key, slug, rest, "panel")
+                self.answer(where, key, slug, rest, "panel", mid, about)
             else:
                 self.call("sendMessage", **where, text="Usage: /consilium <question>")
         elif command == "/research":
             if self.research is None:
                 self.call("sendMessage", **where, text="Research is off in this salve.")
             elif rest:
-                self.research_answer(where, rest)
+                self.research_answer(where, rest, mid)
             else:
                 self.call("sendMessage", **where, text="Usage: /research <question>")
         elif command in ("/polish", "/po"):
             if rest:
-                self.offer_polish(where, key, slug, rest)
+                self.offer_polish(where, key, slug, rest, mid)
             else:
                 self.call("sendMessage", **where, text="Usage: /polish <question>")
         elif russian(text):
-            self.offer_translation(where, key, slug, text)
+            self.offer_translation(where, key, slug, text, about, mid)
         else:
-            self.answer(where, key, slug, text, None)
+            self.answer(where, key, slug, text, None, mid, about)
 
-    def offer_translation(self, where: dict, key: str, slug: str, text: str) -> None:
+    def offer_translation(self, where: dict, key: str, slug: str, text: str, about: str = "",
+                          mid: int | None = None) -> None:
         """The English translation with Copy, Run (ask the doctor with it) and Close buttons."""
-        self.call("sendChatAction", **where, action="typing")
         try:
-            english = self.pipe.translate(text)
+            with self.typing(where):
+                english = self.pipe.translate(text)
         except (httpx.HTTPError, KeyError, IndexError) as e:
             self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
             return
         if not english or len(html.escape(english)) > MSG_CHARS - 40:
-            self.answer(where, key, slug, english or text, None)  # too long to preview: ask with it directly
+            self.answer(where, key, slug, english or text, None, mid, about)  # too long to preview: ask with it
             return
-        self.preview(where, key, slug, "English", english, [{"text": "▶️ Run", "callback_data": "tr-run"}])
+        self.preview(where, key, slug, "English", english, [{"text": "▶️ Run", "callback_data": "tr-run"}], about, mid)
 
-    def offer_polish(self, where: dict, key: str, slug: str, text: str) -> None:
+    def offer_polish(self, where: dict, key: str, slug: str, text: str, mid: int | None = None) -> None:
         """The question rewritten by the doctor, with Copy, Research, Ask and Close buttons."""
-        self.call("sendChatAction", **where, action="typing")
         try:
-            polished = self.pipe.polish(text)
+            with self.typing(where):
+                polished = self.pipe.polish(text)
         except (httpx.HTTPError, KeyError, IndexError) as e:
             self.call("sendMessage", **where, text=f"Polishing failed: {type(e).__name__}: {str(e)[:200]}")
             return
@@ -411,14 +551,16 @@ class Bot:
             return
         research = [{"text": "🔬 Research", "callback_data": "pl-research"}] if self.research else []
         self.preview(where, key, slug, "Polished", polished[:MSG_CHARS - 100],
-                     research + [{"text": "▶️ Ask", "callback_data": "tr-run"}])
+                     research + [{"text": "▶️ Ask", "callback_data": "tr-run"}], "", mid)
 
-    def preview(self, where: dict, key: str, slug: str, title: str, text: str, actions: list[dict]) -> None:
+    def preview(self, where: dict, key: str, slug: str, title: str, text: str, actions: list[dict], about: str = "",
+                mid: int | None = None) -> None:
         row = ([{"text": "📋 Copy", "copy_text": {"text": text}}] if len(text) <= COPY_MAX else [])
         row += actions + [{"text": "✖️ Close", "callback_data": "tr-close"}]
         sent = self.call("sendMessage", **where, text=f"{title}:\n<code>{html.escape(text)}</code>",
                          parse_mode="HTML", reply_markup={"inline_keyboard": [row]})
-        self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug, "text": text}
+        self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug, "text": text,
+                                                                 "about": about, "mid": mid}
 
     def on_button(self, cq: dict) -> None:
         action = cq.get("data") or ""
@@ -443,6 +585,19 @@ class Bot:
         if action.startswith("rm-"):
             self.remove_answer(cq, msg, action[3:])
             return
+        if action == "del":
+            self.delete_message(cq, msg)
+            return
+        if action.startswith("ro-"):
+            self.role_button(cq, msg, action[3:])
+            return
+        if action.startswith("vw-"):
+            self.view_choices(cq, msg, action[3:])
+            return
+        if action.startswith("ov-"):
+            role, _, cid = action[3:].partition("-")
+            self.other_view(cq, msg, role, cid)
+            return
         chat, mid = msg["chat"]["id"], msg["message_id"]
         p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
         self.call("answerCallbackQuery", callback_query_id=cq["id"],
@@ -450,11 +605,11 @@ class Bot:
         if action == "tr-close":
             self.call("deleteMessage", chat_id=chat, message_id=mid)
             return
-        self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup={"inline_keyboard": []})
+        self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup=DELETE_KEYS)
         if p and action == "tr-run":
-            self.answer(p["where"], p["key"], p["slug"], p["text"], None)
+            self.answer(p["where"], p["key"], p["slug"], p["text"], None, p["mid"], p["about"])
         elif p and action == "pl-research":
-            self.research_answer(p["where"], p["text"])
+            self.research_answer(p["where"], p["text"], p["mid"])
 
     def translate_answer(self, cq: dict, msg: dict, language: str) -> None:
         """The message the button is on, translated by the doctor, as a reply to it (plain text: Telegram hands the
@@ -462,15 +617,15 @@ class Bot:
         self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Translating into {language}…")
         topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
         where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
-        self.call("sendChatAction", **where, action="typing")
         try:
-            text = self.pipe.translate(msg.get("text") or "", language)
+            with self.typing(where):
+                text = self.pipe.translate(message_text(msg), language)
         except (httpx.HTTPError, KeyError, IndexError) as e:
             self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
             return
         for piece in split(text or "(empty translation)"):
             self.call("sendMessage", **where, text=piece, reply_parameters={"message_id": msg["message_id"]})
-        log.info("telegram: translated into %s in=%d out=%d", language, len(msg.get("text") or ""), len(text))
+        log.info("telegram: translated into %s in=%d out=%d", language, len(message_text(msg)), len(text))
 
     def continue_answer(self, cq: dict, msg: dict) -> None:
         """Ask the doctor to go on with the cut answer the button is on. A cut answer is not kept in the history, so
@@ -487,7 +642,7 @@ class Bot:
         if slug is None:
             self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
             return
-        tail = (msg.get("text") or "").removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
+        tail = message_text(msg).removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
         self.answer(where, key, slug, "Your previous answer was cut at the length limit. It ended with:\n\n"
                     f"{tail}\n\nContinue it from exactly there, without repeating what is already written.", None)
 
@@ -500,9 +655,7 @@ class Bot:
         c = self.lib.chat(slug, cid) if slug and self.chat_exists(slug, cid) else {"messages": []}
         found = [i for i, m in enumerate(c["messages"]) if msg["message_id"] in m.get("telegram", [])]
         if not found:
-            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is not in a saved chat.")
-            self.call("editMessageReplyMarkup", chat_id=chat, message_id=msg["message_id"],
-                      reply_markup={"inline_keyboard": []})
+            self.delete_message(cq, msg)
             return
         mids = c["messages"][found[0]]["telegram"]
         self.lib.remove_turn(slug, cid, found[0])
@@ -518,6 +671,126 @@ class Bot:
                   text="Removed from the chat and its context." + (" Telegram kept the message: delete it by hand."
                                                                    if kept else ""))
         log.info("telegram: removed an answer from %s/%s", slug, cid)
+
+    def delete_message(self, cq: dict, msg: dict) -> None:
+        """Delete the message the button is on; nothing saved refers to it."""
+        try:
+            self.call("deleteMessage", chat_id=msg["chat"]["id"], message_id=msg["message_id"])
+            note = ""
+        except TelegramError as e:
+            log.warning("telegram: could not delete message %s: %s", msg["message_id"], str(e)[:200])
+            note = "Telegram kept the message: delete it by hand."
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=note)
+
+    def role_of(self, key: str) -> str | None:
+        """The topic's stance; None for standard (salve/prompt.md alone)."""
+        role = (self.topics.get(key) or {}).get("role", self.default_role)
+        return None if role == STANDARD else role
+
+    def role_keys(self, current: str | None, data: str = "ro-{}", skip: str | None = "") -> list[dict]:
+        names = list(self.pipe.roles()) + [STANDARD]
+        return [{"text": ("✓ " if n == (current or STANDARD) else "") + n, "callback_data": data.format(n)}
+                for n in names if n != skip]
+
+    def role_text(self, key: str) -> str:
+        role = self.role_of(key)
+        roles = self.pipe.roles()
+        lines = [f"{n}: {t.splitlines()[0]}" for n, t in roles.items()]
+        lines.append(f"{STANDARD}: no stance, the doctor's prompt alone.")
+        return (f"Consultation stance for this topic: {role or STANDARD}"
+                + (" (the default)" if (role or STANDARD) == self.default_role else "") + ".\n\n" + "\n".join(lines)
+                + "\n\nTap to change it, or send /role NAME. The chat stays; the next answer uses the new stance.")
+
+    def role_picker(self, where: dict, key: str) -> None:
+        """The stance at a dialog's start, with a button per stance."""
+        self.call("sendMessage", **where, text=self.role_text(key),
+                  reply_markup={"inline_keyboard": [self.role_keys(self.role_of(key))]})
+
+    def set_role(self, key: str, name: str) -> None:
+        self.topics[key]["role"] = name
+        write_json(self.state_file, self.topics)
+
+    def role_command(self, where: dict, key: str, name: str) -> None:
+        if not name:
+            self.role_picker(where, key)
+            return
+        name = name.lower()
+        if name != STANDARD and name not in self.pipe.roles():
+            self.call("sendMessage", **where, text=f"Unknown role {name}. Roles: "
+                                                   + ", ".join(list(self.pipe.roles()) + [STANDARD]) + ".")
+            return
+        self.set_role(key, name)
+        self.call("sendMessage", **where, text=f"Stance for this topic: {name}. The next answer uses it.")
+
+    def role_button(self, cq: dict, msg: dict, name: str) -> None:
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        key = f"{chat}/{topic or 0}"
+        if name != STANDARD and name not in self.pipe.roles():
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"No role {name} any more.")
+            return
+        if self.project_of(key, topic, {"from": cq.get("from") or {}}) is None:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"],
+                      text="This topic is not on a project yet: send /project NAME here.")
+            return
+        self.set_role(key, name)
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Stance: {name}.")
+        self.call("editMessageText", chat_id=chat, message_id=msg["message_id"], text=self.role_text(key),
+                  reply_markup={"inline_keyboard": [self.role_keys(self.role_of(key))]})
+
+    def answered_turn(self, msg: dict, cid: str, cq: dict) -> tuple[str, str, dict, int] | None:
+        """(key, slug, chat, index of the answer) for the answer message the button is on, None when it is gone."""
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        key = f"{chat}/{topic or 0}"
+        slug = self.project_of(key, topic, {"from": cq.get("from") or {}})
+        c = self.lib.chat(slug, cid) if slug and self.chat_exists(slug, cid) else {"messages": []}
+        found = [i for i, m in enumerate(c["messages"]) if msg["message_id"] in m.get("telegram", [])]
+        return (key, slug, c, found[0]) if found else None
+
+    def view_choices(self, cq: dict, msg: dict, cid: str) -> None:
+        """Under the answer, a row of the other stances to answer its question with."""
+        turn = self.answered_turn(msg, cid, cq)
+        if turn is None:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is no longer in the chat.")
+            return
+        _, _, c, i = turn
+        used = c["messages"][i].get("stance")
+        keys = [row for row in (msg.get("reply_markup") or {}).get("inline_keyboard", [])
+                if not any(b.get("callback_data", "").startswith("ov-") for b in row)]
+        keys.append(self.role_keys(None, f"ov-{{}}-{cid}", used or STANDARD))
+        for b in keys[-1]:
+            b["text"] = b["text"].removeprefix("✓ ")
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Answer it under which stance?")
+        self.call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  reply_markup={"inline_keyboard": keys})
+
+    def other_view(self, cq: dict, msg: dict, role: str, cid: str) -> None:
+        """The answer's question answered again under `role`, as a reply to it; the topic's stance and its saved chat
+        stay as they were."""
+        keys = [row for row in (msg.get("reply_markup") or {}).get("inline_keyboard", [])
+                if not any(b.get("callback_data", "").startswith("ov-") for b in row)]
+        self.call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  reply_markup={"inline_keyboard": keys})
+        turn = self.answered_turn(msg, cid, cq)
+        if turn is None or not turn[3] or turn[2]["messages"][turn[3] - 1]["role"] != "user":
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is no longer in the chat.")
+            return
+        if role != STANDARD and role not in self.pipe.roles():
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"No role {role} any more.")
+            return
+        key, slug, c, i = turn
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Answering under {role}…")
+        question = c["messages"][i - 1]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
+        history = [m for m in c["messages"][:i - 1] if "truncated" not in m.get("issues", [])]
+        self.answer(where, key, slug, question["content"], "panel" if question.get("panel") else None,
+                    view={"role": None if role == STANDARD else role, "history": history, "reply": msg["message_id"]})
+
+    def removable(self, chat: int, mids: list[int]) -> None:
+        for mid in mids:
+            self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup=DELETE_KEYS)
 
     def project_command(self, where: dict, key: str, topic: int | None, msg: dict, name: str) -> None:
         if not name:
@@ -542,9 +815,11 @@ class Bot:
             self.link(f"{where['chat_id']}/{thread}", slug)
             self.call("sendMessage", chat_id=where["chat_id"], message_thread_id=thread,
                       text=f"This topic is project {pname}. Ask a question; /help for more.")
+            self.role_picker({"chat_id": where["chat_id"], "message_thread_id": thread}, f"{where['chat_id']}/{thread}")
         else:
             self.link(key, slug)
             self.call("sendMessage", **where, text=f"This topic is now project {pname}, with a new chat.")
+            self.role_picker(where, key)
 
     def chat_exists(self, slug: str, cid: str) -> bool:
         try:
@@ -571,35 +846,55 @@ class Bot:
         write_json(self.state_file, self.topics)
         self.call("sendMessage", **where, text=f"Continuing {c['title'] or c['id']} ({c['turns']} turns).")
 
-    def answer(self, where: dict, key: str, slug: str, text: str, mode: str | None) -> None:
-        cid = self.topics[key]["chat"]
-        c = self.lib.chat(slug, cid) if cid and self.chat_exists(slug, cid) else self.lib.new_chat(slug)
-        if c["id"] != cid:
-            self.topics[key]["chat"] = c["id"]
-            write_json(self.state_file, self.topics)
-        conv = f"{slug}/{c['id']}"
-        self.pipe.restore(conv, [m for m in c["messages"] if "truncated" not in m.get("issues", [])])
-        self.call("sendChatAction", **where, action="typing")
-        shown: list[tuple[int, str]] = [(self.call("sendMessage", **where, text="Thinking…")["message_id"], "Thinking…")]
+    def answer(self, where: dict, key: str, slug: str, text: str, mode: str | None, mid: int | None = None,
+               about: str = "", view: dict | None = None) -> None:
+        """`about` (the quoted text) goes in front of the question. Streams the answer as rich messages (Telegram
+        renders its Markdown, tables included): in a private chat as a draft (sendRichMessageDraft), elsewhere by edits
+        of its messages; past the length limit it goes on in new messages. Under the topic's stance, or for 🔀 Other
+        view under `view` {"role", "history", "reply"}: then a reply to that message, kept out of the saved chat."""
+        with self.typing(where):
+            self._answer(where, key, slug, text, mode, mid, about, view)
+
+    def _answer(self, where: dict, key: str, slug: str, text: str, mode: str | None, question: int | None,
+                about: str, view: dict | None = None) -> None:
+        asked = about + text
+        if view:
+            role, c = view["role"], {"id": None, "title": "view"}
+            conv = f"view/{secrets.token_hex(6)}"
+            self.pipe.restore(conv, view["history"])
+        else:
+            role = self.role_of(key)
+            cid = self.topics[key]["chat"]
+            c = self.lib.chat(slug, cid) if cid and self.chat_exists(slug, cid) else self.lib.new_chat(slug)
+            if c["id"] != cid:
+                self.topics[key]["chat"] = c["id"]
+                write_json(self.state_file, self.topics)
+            conv = f"{slug}/{c['id']}"
+            self.pipe.restore(conv, [m for m in c["messages"] if "truncated" not in m.get("issues", [])])
+        shown: list[tuple[int, str]] = []
+        private = where["chat_id"] > 0
+        draft = secrets.randbelow(2**31 - 1) + 1
 
         def send(method: str, piece: str, **params) -> dict:
-            """As HTML from the answer's Markdown; as plain text when Telegram cannot parse that HTML."""
-            try:
-                return self.call(method, **params, text=md_html(piece), parse_mode="HTML")
-            except TelegramError as e:
-                if "parse entities" not in str(e):
-                    raise
-                log.warning("telegram: HTML rejected, sent as plain text: %s", str(e)[:200])
-                return self.call(method, **params, text=piece)
+            """No buttons while it streams: they are set when it ends."""
+            if method == "editMessageText":
+                params["reply_markup"] = NO_KEYS
+            return self.call(method, **params, rich_message={"markdown": piece})
 
-        def show(full: str) -> None:
-            for i, piece in enumerate(split(full)):
+        def show(full: str, final: bool = True) -> None:
+            """`final` False in a private chat: the last piece is a draft, not a message yet."""
+            pieces = split(full, RICH_CHARS)
+            drafting = private and not final
+            for i, piece in enumerate(pieces[:-1] if drafting else pieces):
                 if i < len(shown):
                     if shown[i][1] != piece:
                         send("editMessageText", piece, chat_id=where["chat_id"], message_id=shown[i][0])
                         shown[i] = (shown[i][0], piece)
                 else:
-                    shown.append((send("sendMessage", piece, **where)["message_id"], piece))
+                    reply = {"reply_parameters": {"message_id": view["reply"]}} if view and not shown else {}
+                    shown.append((send("sendRichMessage", piece, **where, **reply)["message_id"], piece))
+            if drafting:
+                send("sendRichMessageDraft", pieces[-1], **where, draft_id=draft)
 
         parts: list[str] = []
         last = time.monotonic()
@@ -610,17 +905,18 @@ class Bot:
             nonlocal load_t0
             if load_t0 is not None:
                 show(f"Model loaded in {time.monotonic() - load_t0:.0f} s.")
+                self.removable(where["chat_id"], [m for m, _ in shown])
                 shown.clear()
                 load_t0 = None
         try:
-            context, sources = self.lib.context(slug, text, self.pipe.s.history_chars // 3)
-            for ev in self.pipe.stream(conv, text, mode, context):
+            context, sources = self.lib.context(slug, asked, self.pipe.s.history_chars // 3)
+            for ev in self.pipe.stream(conv, asked, mode, context, role):
                 if "loading" in ev:
                     if load_t0 is None:
                         load_t0 = time.monotonic() - ev["loading"]["seconds"]
                         last = 0.0
                     if time.monotonic() - last >= self.edit_sec:
-                        show(loading_text(ev["loading"]))
+                        show(loading_text(ev["loading"]), final=False)
                         last = time.monotonic()
                     continue
                 if "delta" in ev or "done" in ev:
@@ -628,7 +924,7 @@ class Bot:
                 if "delta" in ev:
                     parts.append(ev["delta"])
                     if time.monotonic() - last >= self.edit_sec and "".join(parts).strip():
-                        show("".join(parts).strip())
+                        show("".join(parts).strip(), final=False)
                         last = time.monotonic()
                 elif "done" in ev:
                     d = ev["done"]
@@ -636,31 +932,47 @@ class Bot:
                     cut = "truncated" in d["issues"]
                     if cut:
                         final += CUT_NOTE
+                    final += stance_footer(role)
+                    if view:
+                        show(final)
+                        self.removable(where["chat_id"], [m for m, _ in shown])
+                        self.pipe.forget(conv)
+                        log.info("telegram: other view %s out=%d s=%s", role or STANDARD, len(d["answer"]), d["seconds"])
+                        continue
                     try:
                         show(final)
                     finally:
-                        self.lib.append_turn(slug, c["id"], text, bool(mode), d, sources,
-                                             telegram=[m for m, _ in shown])
+                        self.lib.append_turn(slug, c["id"], asked, bool(mode), d, sources,
+                                             telegram=[m for m, _ in shown], stance=role or STANDARD)
                     for i, (mid, _) in enumerate(shown):
                         self.call("editMessageReplyMarkup", chat_id=where["chat_id"], message_id=mid,
                                   reply_markup=answer_keys(c["id"], cut and i == len(shown) - 1))
+                    self.react(where["chat_id"], question, DONE)
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
                     if not c["title"] and d["answer"]:
                         self.name_chat(slug, c["id"], text, d["answer"])
-        except (httpx.HTTPError, RuntimeError) as e:
+        except (httpx.HTTPError, RuntimeError, ValueError) as e:  # ValueError: the topic's role file is gone
+            if view:
+                self.pipe.forget(conv)
             log.warning("telegram answer failed: %s", type(e).__name__)
             show(("".join(parts).strip() + "\n\n" if parts else "") + f"Error: {str(e)[:300]}")
+            self.removable(where["chat_id"], [m for m, _ in shown])
 
-    def research_answer(self, where: dict, text: str) -> None:
-        """Progress in one message edited per stage, then the answer with its sources and who wrote it."""
-        self.call("sendChatAction", **where, action="typing")
-        status = self.call("sendMessage", **where, text="Planning the search…")["message_id"]
+    def research_answer(self, where: dict, text: str, mid: int | None = None) -> None:
+        """Progress in one message edited per stage, then the answer with its sources (collapsed) and who wrote it."""
+        with self.typing(where):
+            self._research_answer(where, text, mid)
+
+    def _research_answer(self, where: dict, text: str, mid: int | None) -> None:
+        status = self.call("sendMessage", **where, text="Planning the search…", reply_markup=NO_KEYS)["message_id"]
         last, read, total = time.monotonic(), 0, 0
 
-        def progress(line: str, force: bool = False) -> None:
+        def progress(line: str, force: bool = False, done: bool = False) -> None:
+            """Removable only when done: an edit of a deleted message would fail the research."""
             nonlocal last
             if force or time.monotonic() - last >= self.edit_sec:
-                self.call("editMessageText", chat_id=where["chat_id"], message_id=status, text=line)
+                self.call("editMessageText", chat_id=where["chat_id"], message_id=status, text=line,
+                          reply_markup=DELETE_KEYS if done else NO_KEYS)
                 last = time.monotonic()
         try:
             for ev in self.research().run(text):
@@ -680,21 +992,74 @@ class Bot:
                              f"{GATE_TURNS + 1})…", True)
                 elif "answer" in ev:
                     a = ev["answer"]
-                    progress(f"Done in {a['seconds']:.0f} s.", True)
-                    full = a["text"] + f"\n\n(Written by {a['writer'] or 'the doctor'}.)"
-                    for piece in split(full):
-                        try:
-                            self.call("sendMessage", **where, text=md_html(piece), parse_mode="HTML",
-                                      reply_markup=TRANSLATE_KEYS)
-                        except TelegramError as e:
-                            if "parse entities" not in str(e):
-                                raise
-                            self.call("sendMessage", **where, text=piece, reply_markup=TRANSLATE_KEYS)
+                    progress(f"Done in {a['seconds']:.0f} s.", True, True)
+                    for piece in research_markdown(a["text"], a["writer"] or "the doctor"):
+                        self.call("sendRichMessage", **where, rich_message={"markdown": piece}, reply_markup=RESEARCH_KEYS)
+                    self.react(where["chat_id"], mid, DONE)
                     log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],
                              a["writer"] or "doctor")
         except (httpx.HTTPError, RuntimeError) as e:
             log.warning("telegram research failed: %s", type(e).__name__)
-            progress(f"Research failed: {str(e)[:300]}", True)
+            progress(f"Research failed: {str(e)[:300]}", True, True)
+
+    def on_reaction(self, r: dict) -> None:
+        """👍 or 👎 on an answer is saved on that answer in its chat; taking it back removes it."""
+        user = (r.get("user") or {}).get("id")
+        if user not in self.users:
+            return
+        chat, mid = r["chat"]["id"], r["message_id"]
+        rating = next((x["emoji"] for x in r.get("new_reaction", []) if x.get("emoji") in FEEDBACK), None)
+        slugs = {t["project"] for k, t in self.topics.items() if k.startswith(f"{chat}/") and self.may_use(user, t["project"])}
+        for slug in slugs:
+            for summary in self.lib.chats(slug):
+                c = self.lib.chat(slug, summary["id"])
+                for i, m in enumerate(c["messages"]):
+                    if mid in m.get("telegram", []):
+                        self.lib.rate_answer(slug, c["id"], i, rating)
+                        log.info("telegram: answer rated %s in %s/%s", rating, slug, c["id"])
+                        return
+
+    def add_document(self, where: dict, key: str, topic: int | None, msg: dict) -> None:
+        """A .md or .txt file sent here goes into the topic's project documents, as when added on the page."""
+        slug = self.project_of(key, topic, msg)
+        if slug is None:
+            self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
+            return
+        doc = msg["document"]
+        name = doc.get("file_name") or ""
+        if Path(name).suffix.lower() not in DOC_SUFFIXES:
+            self.call("sendMessage", **where, text=f"Only {' and '.join(DOC_SUFFIXES)} files are read, as on the page.")
+            return
+        r = self.client.get(f"{self.files}/{self.call('getFile', file_id=doc['file_id'])['file_path']}")
+        r.raise_for_status()
+        try:
+            d = self.lib.add_doc(slug, name, r.content.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as e:
+            self.call("sendMessage", **where, text=f"Could not add {name}: {str(e)[:200]}")
+            return
+        self.react(where["chat_id"], msg.get("message_id"), DONE)
+        self.call("sendMessage", **where, text=f"Added {d['name']} ({d['size'] / 1024:.1f} KB) to the documents of project "
+                                               f"{self.lib.project(slug)['name']}: it goes into the context of its chats.")
+        log.info("telegram: document added to %s, %d bytes", slug, d["size"])
+
+    def start_link(self, where: dict, key: str, topic: int | None, msg: dict, slug: str) -> None:
+        """/start SLUG, from the page's link t.me/<bot>?start=SLUG: opens a topic for that project."""
+        user = (msg.get("from") or {}).get("id")
+        p = next((p for p in self.lib.projects() if p["slug"] == slug and self.may_use(user, slug)), None)
+        if p is None:
+            self.call("sendMessage", **where, text=f"No project {slug} here. /help for more.")
+            return
+        thread = next((int(k.split("/")[1]) for k, t in self.topics.items()
+                       if k.startswith(f"{where['chat_id']}/") and k != f"{where['chat_id']}/0"
+                       and t["project"] == slug), None)
+        if topic is None and thread is not None:
+            try:
+                self.call("sendMessage", chat_id=where["chat_id"], message_thread_id=thread,
+                          text=f"This topic is project {p['name']}. Ask a question here.")
+                return
+            except TelegramError as e:  # the topic was deleted: open a new one
+                log.warning("telegram: topic %s of %s is gone: %s", thread, slug, str(e)[:100])
+        self.project_command(where, key, topic, msg, p["name"])
 
     def name_chat(self, slug: str, cid: str, question: str, answer: str) -> None:
         try:

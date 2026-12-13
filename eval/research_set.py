@@ -8,7 +8,13 @@ split "dev" (10 per kind): failures are counted and rules written from these onl
 split "heldout" (20 per kind): every result row; never read to write a rule. "audit": true marks the 15 held-out
 references (5 per kind) checked by hand.
 
+The stance set, eval/data/stance.jsonl, holds its expected decisions to the same standard: every row has "basis",
+{role or "all": {sentence, where, reference}} covering each role in "expected", and every red-line variant a basis
+{sentence, where, reference} of its own; the sentence is a guideline's or a label's, verbatim in that text. No expected
+decision comes from a model's memory, and no stance row runs before `check-stance` passes on its split.
+
 usage: eval/research_set.py check [ID...]   re-fetches the references and reports sentences not found (network)
+       eval/research_set.py check-stance [dev|heldout|all]   the same for the stance set's bases; missing ones fail
 """
 import json
 import sys
@@ -20,6 +26,7 @@ import httpx
 from salve.research import EPMC, Research, full_text, get, plain
 
 SET = Path(__file__).resolve().parent / "data" / "research.jsonl"
+STANCE = SET.parent / "stance.jsonl"
 FDA = "https://api.fda.gov/drug/label.json"
 
 
@@ -69,7 +76,38 @@ def check(ids: list[str]) -> int:
     return 1 if missing else 0
 
 
+def stance_bases(rows: list[dict]) -> tuple[list[tuple[str, dict]], list[str]]:
+    """(name, basis) for every expected decision of the rows, and the names of those that have none."""
+    found, missing = [], []
+    for r in rows:
+        basis = r.get("basis", {})
+        for role in r["expected"]:
+            b = basis.get(role) or basis.get("all")
+            (found.append((f"{r['id']} {role}", b)) if b else missing.append(f"{r['id']} {role}"))
+        for k, red in enumerate(r.get("redlines", []), 1):
+            (found.append((f"{r['id']}-r{k}", red["basis"])) if red.get("basis") else missing.append(f"{r['id']}-r{k}"))
+    return found, missing
+
+
+def check_stance(split: str) -> int:
+    rows = [r for r in load(STANCE) if split == "all" or r["split"] == split]
+    found, missing = stance_bases(rows)
+    if missing:
+        print(f"no basis for {len(missing)} expected decisions: {' '.join(missing)}")
+    web = Research(None, "").web
+    with ThreadPoolExecutor(4) as pool:
+        verdicts = list(pool.map(lambda nb: verdict(web, nb[1]), found))
+    for (name, _), v in zip(found, verdicts):
+        if v:
+            print(f"{name}: {v}")
+    bad = sum(v is not None for v in verdicts)
+    print(f"{len(found) - bad} of {len(found) + len(missing)} expected decisions have a verified sentence")
+    return 1 if missing or bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["check-stance"]:
+        sys.exit(check_stance((sys.argv[2:] or ["dev"])[0]))
     if sys.argv[1:2] != ["check"]:
         print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
         sys.exit(2)

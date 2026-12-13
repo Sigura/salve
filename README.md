@@ -46,7 +46,11 @@ The page then opens at `http://127.0.0.1:8766/?token=<the token>`. Without `--po
 `SALVE_TOKEN_FILE` settings, only the bot and the container itself reach the service.
 
 `POST /consult` takes `{"conversation": "<id>", "text": "...", "stream": false}` and returns the answer; with
-`"stream": true` it sends server-sent events. `POST /forget` with `{"conversation": "<id>"}` drops a conversation.
+`"stream": true` it sends server-sent events. An optional `"role"` names a consultation stance, a file of
+`salve/roles/` (`evidence`, `practice`, `conservative`; a new file is a new stance): the same facts and safety rules,
+a different decision rule (what counts as an indication, the evidence bar, the risk posture). It is added to the
+system prompt of the prose answer only; without it the prompt is `salve/prompt.md` alone. An unknown role is a 400
+that lists the valid ones. `POST /forget` with `{"conversation": "<id>"}` drops a conversation.
 Every consult first runs a short structured pass (a JSON differential with the separating question and an
 emergency flag) and the doctor's scoring pass (the candidates as lettered options, the answer letter's probability,
 averaged over rotated orders); the prose answer is then written from that differential. `POST /consilium` adds the
@@ -103,6 +107,12 @@ person takes, as the doctor asks; follow-ups stay in the same chat.
    > Going by her discharge letter, which of her drugs interact with clarithromycin, and what could be used instead?
 
    Her documents go into every chat of the project; `/resume` lists its earlier chats and `/resume N` continues one.
+5. **The same facts under another stance.** In Telegram, `/role evidence` (or pick it on the stance buttons), then:
+   > 46-year-old woman, healthy, non-smoker: LDL 3.1 mmol/L, triglycerides 1.4 mmol/L, blood pressure 122/78. Should I take omega-3 fish oil to protect my heart?
+
+   Then 🔀 Other view → practice under the answer: the same question answered under that stance, as a reply, without
+   changing the topic's stance or the saved chat. Each answer ends with the stance it used and says when its
+   recommendation follows from the stance rather than from the facts. Over HTTP it is `"role": "evidence"`.
 
 Over HTTP, the first example with its follow-up:
 
@@ -112,6 +122,8 @@ curl -s localhost:8766/consult -H 'Content-Type: application/json' \
 curl -s localhost:8766/consult -H 'Content-Type: application/json' \
   -d '{"conversation": "dad", "text": "Potassium came back 5.6 mmol/L. What now, and when to recheck?"}'
 curl -s localhost:8766/forget -H 'Content-Type: application/json' -d '{"conversation": "dad"}'
+curl -s localhost:8766/consult -H 'Content-Type: application/json' \
+  -d '{"conversation": "fish", "role": "evidence", "text": "46-year-old woman, healthy, non-smoker: LDL 3.1 mmol/L, triglycerides 1.4 mmol/L, blood pressure 122/78. Should I take omega-3 fish oil to protect my heart?"}'
 ```
 
 ## Telegram bot
@@ -139,6 +151,21 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
 - Answers are formatted: the model's Markdown (bold, italic, code, links, headings, lists) is sent as Telegram HTML,
   and as plain text when Telegram rejects it. While the model loads, the message shows a progress bar; the answer
   then comes as a new message, so the chat notifies.
+- A question gets 👀 when it arrives and 👌 when it is answered; "typing…" stays on meanwhile. In a private chat the
+  answer streams as a Telegram draft (`sendRichMessageDraft`) and is sent as a message when done; in a group it streams
+  by edits of its message. Answers are rich messages, so Telegram renders their Markdown: headings, lists, tables.
+- Under each answer: 🇷🇺 Русский (the doctor translates that message), 🔀 Other view (the same question answered
+  under another stance, as a reply, outside the saved chat), 🗑 Remove (takes the exchange out of the saved chat and
+  the context) and, on an answer cut at the length limit, ▶️ Continue (the doctor goes on from its end).
+- A new topic, `/start` and `/new` show the topic's stance with a button per stance. An answer under a stance ends
+  with a line naming it, and the stance is saved with the turn.
+- Reply to a message, or quote part of it, to ask about exactly that: the quoted text goes in front of the question
+  (plain questions and `/consilium`; not `/research` or `/polish`, which need a question that stands alone).
+- 👍 or 👎 on an answer is saved as its `rating` in the chat file; taking the reaction back removes it.
+- A `.md` or `.txt` file sent in a topic is added to that project's documents, as with ＋ on the page.
+- Research answers are rich messages too, with their sources in a collapsed "Sources" block.
+- The page's project panel links to the bot (`t.me/<bot>?start=<project>`): it posts in that project's topic, or
+  opens one.
 - A message mostly in Cyrillic (Russian) is translated by the doctor model first and shown in English with
   📋 Copy (Telegram's copy button, up to 256 characters; longer text copies by tapping it), ▶️ Run (asks the doctor
   with the English text, in the same topic) and ✖️ Close (deletes the preview). Previews live in memory: after a
@@ -152,7 +179,12 @@ bot, Bot Settings, Threaded Mode, Turn on. Then in the bot's chat:
 | `/resume`, `/resume N` | list the project's last 10 chats; continue chat N of that list |
 | `/consilium QUESTION` | answer with second opinions from the panel (`SALVE_PANEL`) |
 | `/research QUESTION` | an answer from the medical literature (Europe PMC, openFDA) with its sources, as `POST /research`; takes minutes, not saved in the chat |
+| `/polish QUESTION`, `/po` | the doctor rewrites the question for a clearer answer; then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close |
+| `/role`, `/role NAME` | the topic's consultation stance (`evidence`, `practice`, `conservative`, `standard`; `practice` by default), with a button per stance; kept per topic in `telegram.json` |
 | `/help`, `/start` | the same overview in the chat |
+
+The bot sets this list as its command menu at start (`setMyCommands`, also in Russian, and with `/users` in the
+admin's chat), so typing `/` shows the commands with their descriptions.
 
 ## Choosing and building the model
 
