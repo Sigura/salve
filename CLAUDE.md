@@ -34,9 +34,10 @@ Drawn from salve's results; sources in brackets (sections of docs/doctor-model.m
 ## Tried, no gain
 
 Planner rules A/B/C, writer rules for numbers and overclaims, keep 12, more hits per query, link-count citation hop,
-deepseek as reader and as writer, draft mode, the reviewer (balanced accuracy 0.500) and reviewer only on failure,
-four support judges, thinking for a checking role, token confidence as a flag or a hint (llm_coder AUC 0.55),
-more prompt rules for the doctor as planner or writer. Reopen only with a new idea.
+deepseek as reader and as writer, draft mode, a second planning round (r2 − r1 −0.011 found, 2 questions lost, +37 s),
+the reviewer (balanced accuracy 0.500) and reviewer only on failure, four support judges, thinking for a checking
+role, token confidence as a flag or a hint (llm_coder AUC 0.55), more prompt rules for the doctor as planner or
+writer. Reopen only with a new idea.
 
 ## Owner's rules
 

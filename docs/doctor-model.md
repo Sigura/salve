@@ -508,7 +508,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** runs (3/1, p 0.625) on **3 of 30 questions** (2/1): the writer-step floor, below the expectation. 0 of 90 answers identical |
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
 | `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100) | dev | pending | pending | – | – | – | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | pending |
-| `research-dev-r1` / `-r2` (search only, no hop, one / two planning rounds, same day) | dev | pending | – | – | – | pending | r1 0.28-0.38; r2 − r1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | pending |
+| `research-dev-r1` / `-r2` (search only, no hop, one / two planning rounds, same day) | dev | 0.344 / 0.333 | – | – | – | 55 / 99 (median) | r1 0.28-0.38; r2 − r1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | r1 in range; **−0.011** (3 better / 4 worse runs), gained 1, lost 2, +37 s: **bar not met**, second round closed |
 | `research-dev-hop-write-num` (the writer A's answers on 29 numeric facts, fact judge with the numeric rule) | dev | – | 0.506 (0.517, 0.517, 0.483) | – | 14/29 | – | 48 of 87 right before; flips yes→no 3-10, no→yes 0-3 | **4** yes→no on **2** questions (rs-rk-08 ×3, rs-rk-06 ×1), **0** no→yes: as expected; 48 → 44 of 87. Over 2 flips: the numeric prompt is judge 1's fact prompt for new rows |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
@@ -2581,3 +2581,29 @@ verdicts in `eval/results/research/` (not in the repo, kept until deleted by han
 Consequence for the full-loop A/A (not run yet): it is scored with `FACT_PROMPT=numeric` and paired with
 `research-dev-hop-num`, a copy of `research-dev-hop`'s 90 traces judged with the same prompt (judge only). The
 expectation for the A/A (item 1) stands; its base fact right moves by the rejudge, which is reported next to it.
+
+## Research loop: second planning round without the hop, result (`research-dev-r1` / `-r2`, 2026-12-14 00:27)
+
+Both arms ran search only (`SPLIT=dev SEARCH_ONLY=1`, no hop, 3 seeds), one after the other on GPU 1. r2 replanned
+in all 90 runs, and neither arm has a run error. Europe PMC search failures: r1 3 runs, r2 4 runs. None of them are on
+r2's lost questions.
+
+| | expected | result |
+|---|---|---|
+| r1 found | 0.28-0.38 | **0.344** (31/90): in range |
+| r2 − r1 found | +0.00 to +0.06 | **−0.011** (30 vs 31 of 90; runs 3 better / 4 worse): just below the range |
+| questions gained | 1-3 | **1**: rs-dx-01 (0 → 3 seeds) |
+| questions lost | 0-2 | **2**: rs-dx-10 (3 → 0), rs-dx-09 (1 → 0) |
+| seconds a run | +10-30 (~30-60 in all) | median 55 → 99, paired median **+37**, mean +44: above |
+| bar: +0.08 found, no question lost | | **not met** |
+
+Seed 0 of rs-dx-10 shows how a question is lost. The first-round plan is the same in both arms. Round two adds a
+`TABUL trial ...` query. The reference the first round found is then no longer in the merged hits. So the second round
+can push out what the first round found; it does not only add to it. That holds for this one run; the other losses
+were not read.
+
+**Decision, by the bar written before the runs:** the second planning round is closed and added to CLAUDE.md "Tried,
+no gain". `ROUNDS=2` / `--rounds 2` stays as an eval switch. The full row with the hop is not run.
+
+Labels `research-dev-r1`, `research-dev-r2`; traces in `eval/results/research/` (not in the repo). Pairing: reference
+found per (question, seed) with `research_eval.reference_found`, seconds from each trace.
