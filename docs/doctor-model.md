@@ -2582,6 +2582,14 @@ Consequence for the full-loop A/A (not run yet): it is scored with `FACT_PROMPT=
 `research-dev-hop-num`, a copy of `research-dev-hop`'s 90 traces judged with the same prompt (judge only). The
 expectation for the A/A (item 1) stands; its base fact right moves by the rejudge, which is reported next to it.
 
+**The A/A's base, rejudged (`research-dev-hop-num`, done 2026-12-14 00:45).** All 90 traces of `research-dev-hop` were
+judged with the numeric prompt. Two judge `ReadTimeout`s stopped it at 20 and 28; it finished after the judge
+client's timeout was raised to 1800 s (`3321e99`). On identical answers, 5 of 90 verdicts flip, all yes → no, on 3
+questions: rs-rk-08 (all 3 seeds), rs-rk-06, rs-dx-05. That is the same direction as on `research-dev-hop-write-num`.
+Fact right moves 0.578 → **0.522** (52 → 47 of 90); found 0.567 is unchanged. This 0.522 is the base the full-loop A/A
+is paired with. Recount: `PYTHONPATH=src python eval/research_eval.py same --label research-dev-hop-num --base
+research-dev-hop --split dev`.
+
 ## Research loop: second planning round without the hop, result (`research-dev-r1` / `-r2`, 2026-12-14 00:27)
 
 Both arms ran search only (`SPLIT=dev SEARCH_ONLY=1`, no hop, 3 seeds), one after the other on GPU 1. r2 replanned
