@@ -2517,7 +2517,7 @@ on another day than its base; for the split step and search changes, both arms r
    s1 found 0.50-0.62; s2 − s1 +0.00 to +0.06, questions gained 1-3, lost 0-2 (more queries in the same 8 slots can
    push the reference out), +10-30 s a run. **Bar**: +0.08 found with no question lost; then a full row. Otherwise
    it is closed in root `CLAUDE.md` ("Tried, no gain"). Most likely it is closed: 39 of 81 dev paper runs have the
-   reference in no query's top 100 (section "search rounds").
+   reference in no query's top 100 (the planner-prompt check, 2026-12-03).
 3. **Numeric facts**: 29 of the 30 dev facts carry a number. Judge 1's fact prompt gets a tolerance rule
    (`--fact-prompt numeric`: the same measure within two significant figures or an equivalent form such as RR 1.46 =
    46% increase; another value or another measure with a different value is wrong). Rejudged: `research-dev-hop-write`'s
