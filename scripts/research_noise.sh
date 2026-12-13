@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The noise floor of a writer replay (A/A): the doctor writes again from SOURCE's stored notes with every seed + OFFSET
 # (label AA), paired with FIRST, an earlier writer replay of the same notes; FIRST's seed 0 judged again under a new
-# label (no cached verdicts); and a probe: PROBE_IDS replayed twice with one seed, to see whether the replies repeat.
+# label (no cached verdicts); the fact before and after each gate rewrite of AA; and a probe: PROBE_IDS replayed twice with one seed, to see whether the replies repeat.
 # Judge 1 scores fact right only. Then idles:
 #   devbox serve research-noise --llm local -- env SERVE_DEV=CUDA2 scripts/research_noise.sh
 # Env: SOURCE (research-dev-hop), FIRST (research-dev-hop-write), AA (research-dev-hop-write-aa), OFFSET (100),
@@ -67,7 +67,8 @@ run() {
     [[ -n $judge_url ]] || { echo "no server URL for JUDGE_ID=$JUDGE_ID (not started with --llm?)" >&2; return 1; }
     judge_key=$(server_var "$JUDGE_ID" KEY)
     curl -sS -m 120 "${judge_url%/v1}/health" >/dev/null || { echo "judge does not answer /health" >&2; return 1; }
-    local judge=(--judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"} --fact-only)
+    local jargs=(--judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"})
+    local judge=("${jargs[@]}" --fact-only)
 
     replays || return 1
     echo "== $REJUDGE: $FIRST's seed 0 traces under a new label (no cached verdicts)"
@@ -76,6 +77,8 @@ run() {
     echo "== score $REJUDGE and $AA with $JUDGE_ID (fact only)"
     ev score --label "$REJUDGE" "${judge[@]}" || return 1
     ev score --label "$AA" "${judge[@]}" || return 1
+    echo "== $AA: fact before and after each gate rewrite"
+    ev gate-fact --label "$AA" "${jargs[@]}" || return 1
     echo "== judge again on identical answers"
     ev same --label "$REJUDGE" --base "$FIRST" || return 1
     echo "== report $AA vs $FIRST"

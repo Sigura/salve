@@ -2330,3 +2330,25 @@ changes); the date. Every score row carries `judge`, the same server record of t
 two labels' records (leaving out commit, date and the doctor's port) and refuses to pair them when they differ, printing
 each field that does; `--allow-diff` pairs them anyway. Labels written before today have no records: two of them still
 pair as before, a new label against an old one needs `--allow-diff`.
+
+## Research loop: gate rounds, count on dev and the rewrite check (2026-12-13 13:30; expectation for the check before its run)
+
+Owner's request: llm_coder's extra rounds with tool output paid off; here the gate's rewrites are those rounds. The gate
+event now carries the text each turn checked (`{"gate": {turn, failures, unchecked, text}}`), so a rewrite that drops
+the reference fact can be seen; `gate-fact --label L` judges the fact on the first checked text of each rewritten answer
+and compares it with the final answer's verdict.
+
+Count on stored dev traces (no model calls; sentences still failing after turn 2 are stripped):
+
+| label | gated answers | rewritten | answers with a stripped sentence | stripped sentences |
+|---|---|---|---|---|
+| `research-dev-hop` | 90 | 28 | 2 (2.2%) | 4 |
+| `research-dev-hop-write` | 90 | 28 | 2 (2.2%) | 4 |
+| `research-dev-hop-draft` | 90 | 30 | 5 (5.6%) | 9 |
+| `research-dev-retry` | 86 | 13 | 3 (3.5%) | 3 |
+
+Under the 10% bar on every dev label: **no `GATE_TURNS = 4` replay; it stays 2**.
+
+The before/after check needs gate texts, which only new traces carry: it runs on the A/A replay
+(`research-dev-hop-write-aa`, in `scripts/research_noise.sh`). Expected: ~25-32 rewritten answers; the reference fact
+lost by a rewrite in 0-2, gained in 0-2 (rewrites fix numbers and citations, they rarely touch the main claim).

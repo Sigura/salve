@@ -242,6 +242,23 @@ def test_traces_and_scores_record_their_servers_and_report_refuses_to_pair_diffe
     assert research_eval.report(args(label="w", base="base", fact_only=True, allow_diff=True)) == 0
 
 
+def test_gate_fact_counts_answers_whose_rewrite_lost_the_fact(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    (tmp_path / "g" / "seed0").mkdir(parents=True)
+    for qid, first in (("rs-tx-01", "It is rare [1]."), ("rs-tx-02", "It is common [1].")):
+        gates = [{"turn": 0, "failures": [{"sentence": "s", "problem": "p"}], "unchecked": [], "text": first},
+                 {"turn": 1, "failures": [], "unchecked": [], "text": "It happens [1]."}]
+        (tmp_path / "g" / "seed0" / f"{qid}.json").write_text(json.dumps(
+            {"id": qid, "seed": 0, "error": None, "seconds": 1.0,
+             "events": [{"gate": g} for g in gates] + [{"answer": {"text": "It happens [1]."}}]}))
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.score(args(label="g", judge_url=fake.url, fact_only=True)) == 0
+        assert research_eval.gate_fact(args(label="g", judge_url=fake.url)) == 0
+    out = capsys.readouterr().out
+    assert "rewritten answers judged before and after: 2; fact right before and after 0, lost by the rewrite 1, gained 0" in out
+    assert "lost: rs-tx-01 seed 0" in out
+
+
 def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     with FakeLLM(doctor_and_judge) as fake:

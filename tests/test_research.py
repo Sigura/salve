@@ -311,6 +311,8 @@ def test_gate_sends_failures_back_and_keeps_only_cited_sources():
     assert gates[0]["failures"] == [{"sentence": "Lactic acidosis occurs in 45% of users [1].",
                                      "problem": "45% is not in the text of [1]"}]
     assert gates[1]["failures"] == []
+    assert [g["text"] for g in gates] == ["Lactic acidosis occurs in 45% of users [1]. It is rare [2].",
+                                          "Lactic acidosis on metformin is rare [1]."]
     answer = evs[-1]["answer"]
     assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
     assert [s["pmid"] for s in answer["sources"]] == ["31618624"]

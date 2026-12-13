@@ -28,6 +28,7 @@ gate    replays the gate (salve.research.check) over a label's stored answers, w
 support-check  each support judge (SUPPORT_JUDGES) on a label's hand-labelled cited sentences
         (support_labels.jsonl): its "no" verdicts and the share the labels call supported. Into
         support_check-<judge>.jsonl.
+gate-fact  per answer the gate sent back: the fact verdict on the text before the rewrite against the final one.
 same    two labels' runs paired by id and seed: identical answers, and fact verdicts that differ on identical answers.
 hop-pick  the model picks papers from each dev run's citation-hop pool (hop.jsonl, links.jsonl from `retrieval`),
         into hop_pick.jsonl; the reference kept per run and question against the loop and the link-count cut.
@@ -45,6 +46,7 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py support-check --label NAME --judge-url URL [--judge-key-file F] [--variants base,quote,think]
        eval/research_eval.py hop-pick --label NAME [--url URL]
        eval/research_eval.py same --label NAME --base NAME
+       eval/research_eval.py gate-fact --label NAME --judge-url URL
 """
 import argparse
 import hashlib
@@ -987,10 +989,47 @@ def same(args) -> int:
     return 0
 
 
+def gate_fact(args) -> int:
+    """Answers the gate sent back for a rewrite: the fact verdict on the first checked text against the final answer's
+    (from facts.jsonl or scores.jsonl), so a rewrite that drops the reference fact shows. Needs traces whose gate events
+    carry their text; verdicts on the first texts go to gate_facts.jsonl."""
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    by_id = {it["id"]: it for it in load()}
+    final = {(r["id"], r["seed"]): r["fact_right"] for name in ("facts.jsonl", "scores.jsonl")
+             for r in read_jsonl(RESULTS / args.label / name)}
+    path = RESULTS / args.label / "gate_facts.jsonl"
+    done = {(r["id"], r["seed"]): r for r in read_jsonl(path)}
+    todo, untexted = [], 0
+    for p in sorted((RESULTS / args.label).glob("seed*/*.json")):
+        t = json.loads(p.read_text())
+        gates = [e["gate"] for e in t["events"] if "gate" in e]
+        if t["error"] is None and len(gates) > 1:
+            if "text" not in gates[0]:
+                untexted += 1
+            elif (t["id"], t["seed"]) not in done:
+                todo.append((t, gates[0]["text"]))
+    print(f"{len(todo)} first gate texts to judge for {args.label} ({untexted} rewritten answers carry no gate text)")
+    def one(job):
+        t, text = job
+        it = by_id[t["id"]]
+        v = judge(chat, FACT_PROMPT, f"Question: {it['question']}\n\nFact: {it['fact']}\n\nAnswer:\n{text}")
+        return {"id": t["id"], "seed": t["seed"], "fact_right": v["verdict"] == "yes", "fact_why": v.get("why", "")}
+    with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
+        for rec in pool.map(one, todo):
+            append_jsonl(f, rec)
+            done[(rec["id"], rec["seed"])] = rec
+    pairs = [(r["fact_right"], final[k]) for k, r in done.items() if k in final]
+    lost = sorted(f"{k[0]} seed {k[1]}" for k, r in done.items() if k in final and r["fact_right"] and not final[k])
+    print(f"rewritten answers judged before and after: {len(pairs)}; fact right before and after "
+          f"{sum(a and b for a, b in pairs)}, lost by the rewrite {len(lost)}, gained {sum(b and not a for a, b in pairs)}"
+          + "".join(f"\n  lost: {x}" for x in lost))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval",
-                                        "support-check", "hop-pick", "same"])
+                                        "support-check", "hop-pick", "same", "gate-fact"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -1051,7 +1090,7 @@ def main() -> int:
     ap.add_argument("--variants", default="base,quote,think",
                     help=f"support-check: support judges to check, of {', '.join(SUPPORT_JUDGES)}")
     args = ap.parse_args()
-    if args.command in ("score", "support-check") and not args.judge_url:
+    if args.command in ("score", "support-check", "gate-fact") and not args.judge_url:
         ap.error(f"{args.command} needs --judge-url")
     if args.command == "review" and not args.reviewer_url:
         ap.error("review needs --reviewer-url")
@@ -1059,7 +1098,7 @@ def main() -> int:
         ap.error("replay needs --role and --source")
     return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
             "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
-            "hop-pick": hop_pick, "same": same}[args.command](args)
+            "hop-pick": hop_pick, "same": same, "gate-fact": gate_fact}[args.command](args)
 
 
 if __name__ == "__main__":

@@ -586,13 +586,14 @@ class Research:
 
     def checked(self, question: str, notes: list[dict], sources: list[dict], text: str):
         """The gate: up to GATE_TURNS rewrites on its failures, then what still fails is stripped of citations and
-        marked; only cited sources stay. Yields {"gate": {turn, failures, unchecked}}; returns (text, sources)."""
+        marked; only cited sources stay. Yields {"gate": {turn, failures, unchecked, text}} (text: the answer that turn
+        checked); returns (text, sources)."""
         problems, unchecked = self.records(sources)
         for h, n in zip(sources, notes):
             n["preprint"] = h["preprint"]
         for turn in range(GATE_TURNS + 1):
             failures = check(text, sources, problems, question)
-            yield {"gate": {"turn": turn, "failures": failures, "unchecked": unchecked}}
+            yield {"gate": {"turn": turn, "failures": failures, "unchecked": unchecked, "text": text}}
             if not failures:
                 break
             if turn < GATE_TURNS:
