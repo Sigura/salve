@@ -77,3 +77,12 @@ def bootstrap(fn, n_items: int, reps: int = 2000, seed: int = 0) -> tuple[float,
         return None
     vals.sort()
     return vals[int(0.025 * len(vals))], vals[min(len(vals) - 1, int(0.975 * len(vals)))]
+
+
+def sign_test(wins: int, losses: int) -> float:
+    """Two-sided exact sign test p-value; ties are left out by the caller."""
+    n = wins + losses
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, k) for k in range(min(wins, losses) + 1)) / 2 ** n
+    return min(1.0, 2 * tail)

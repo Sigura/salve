@@ -2270,3 +2270,37 @@ automatic split.
 - **Bar** for on by default in the app's `/research`: split empty ≤ 1 of 8 and fewer than base, and the split fires
   on ≤ 2 of 30 narrow dev questions. If the narrow count fails, the split prompt is revised once on dev and the count
   rerun; the fact-right rows are not rerun (a question that does not split runs the same code as before).
+
+## Research loop: noise floor, A/A writer replay (expected, written 2026-12-13 12:30 before the run)
+
+Owner's request (2026-12-13): llm_coder found that seeds did not fix replies under load and that an effect needs two
+control samples; every later bar here is measured against this floor. Dev only.
+
+Already on disk (no model calls): `research-dev-hop-write` (writer replay, 2026-12-06) used the same seeds as
+`research-dev-hop`'s writer on the same notes, and **84 of 90 answers are identical**; the judge flipped 1 of the 84
+fact verdicts on identical answers (rs-dx-05 seed 1). So a same-seed replay on this one-slot server mostly reproduces
+the answer, and that pair is not an independent second sample: earlier "A vs A" readings understate the noise.
+
+Runs (`scripts/research_noise.sh`, one service, the doctor on its own card, judge 1 fact only):
+- Probe: 5 dev questions (rs-tx-01, rs-tx-05, rs-dx-01, rs-dx-05, rs-rk-01) x 3 seeds replayed twice with the same
+  seeds (+200) into `research-probe-1` / `-2`; `same` counts identical answers.
+- A/A: `research-dev-hop-write-aa`, the doctor writes again from `research-dev-hop`'s notes with seeds +100 (100-102),
+  gate on, current (empty) rules; paired with `research-dev-hop-write` by question and seed slot.
+- Rejudge: `research-dev-hop-write`'s seed 0 traces copied to `research-dev-hop-write-rj0` (no cached verdicts) and
+  judged again; `same` gives the flips on identical answers.
+
+What else differs between the two samples: day (2026-12-06 vs 12-13), card (GPU 3 / GPU 0 vs GPU 2, all RTX 4090),
+the judge server (restarted 2026-12-08 with KT_GPU_STREAM_PREFILL=2048 and KT_PREFILL_LEND_LONG_SEQ=16384, 2 slots).
+Same model file (Q5_K_M imat), llama.cpp b12247, `--parallel 1`, temperature 0.3, writer prompt and code path
+(the split step does not touch a narrow question's writer).
+
+Expected:
+- Probe: identical answers on 14-15 of 15 (one slot, no other load on that server).
+- A/A fact right 0.53-0.61 per seed (first sample 0.567, 0.567, 0.567); paired difference within ±0.04, interval
+  spanning 0; discordant runs 10-20 of 90, split about evenly (sign test p > 0.2).
+- Rejudge: 0-2 of 30 verdicts flipped on identical answers.
+- Time: replays ~30 min, judge ~120 calls ~1 h.
+
+Rule from here on: a paired result is called an effect only if its net discordant runs (right only in the new arm
+minus right only in the base) exceed the A/A's discordant runs scaled to the same number of runs, and its bootstrap
+interval excludes 0. Otherwise it is written as within noise.

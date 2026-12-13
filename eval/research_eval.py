@@ -26,6 +26,7 @@ gate    replays the gate (salve.research.check) over a label's stored answers, w
 support-check  each support judge (SUPPORT_JUDGES) on a label's hand-labelled cited sentences
         (support_labels.jsonl): its "no" verdicts and the share the labels call supported. Into
         support_check-<judge>.jsonl.
+same    two labels' runs paired by id and seed: identical answers, and fact verdicts that differ on identical answers.
 hop-pick  the model picks papers from each dev run's citation-hop pool (hop.jsonl, links.jsonl from `retrieval`),
         into hop_pick.jsonl; the reference kept per run and question against the loop and the link-count cut.
 
@@ -34,13 +35,14 @@ Eval questions are not anyone's health data, so their traces go to disk; real co
 usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate] [--rules DIR] [--no-research]
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
        eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
-       eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR]
+       eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR] [--ids A,B] [--seed-offset N]
            [--reader-url U | --writer-url U]
        eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL | --labels STEM]
        eval/research_eval.py failures --label NAME [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py gate --label NAME [--split heldout|dev|all] [--judge-url URL] [--judge-key-file F]
        eval/research_eval.py support-check --label NAME --judge-url URL [--judge-key-file F] [--variants base,quote,think]
        eval/research_eval.py hop-pick --label NAME [--url URL]
+       eval/research_eval.py same --label NAME --base NAME
 """
 import argparse
 import json
@@ -60,7 +62,7 @@ sys.path.insert(1, str(HERE.parent / "src"))  # this checkout's salve, not the i
 from llm import Chat, parse_json_object, read_key  # noqa: E402
 from research_set import load, source_text  # noqa: E402
 from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
-from stats import bootstrap  # noqa: E402
+from stats import bootstrap, sign_test  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
 from salve.consilium import Member  # noqa: E402
@@ -413,7 +415,7 @@ def support_check_row(label_name: str, variant: str) -> str:
 def replay(args) -> int:
     settings = Settings(model_url=args.url, key_file=args.key_file)
     pipe = Pipeline(settings)
-    want = {it["id"]: it for it in items(args.split)}
+    want = {it["id"]: it for it in items(args.split, args.ids)}
     sources = [json.loads(p.read_text()) for p in sorted((RESULTS / args.source).glob("seed*/*.json"))]
     todo = [t for t in sources if t["id"] in want and t["error"] is None
             and not (trace_path(args.label, t["seed"], t["id"]).exists()
@@ -431,8 +433,8 @@ def replay(args) -> int:
     for n, t in enumerate(todo, 1):
         draft = drafts.get((t["id"], t["seed"]))
         research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
-                            wait_loaded=pipe.wait_loaded, seed=t["seed"], gate=args.gate, rules=args.rules,
-                            reviewer=reviewer(args), reader=reader(args), writer=writer(args),
+                            wait_loaded=pipe.wait_loaded, seed=t["seed"] + args.seed_offset, gate=args.gate,
+                            rules=args.rules, reviewer=reviewer(args), reader=reader(args), writer=writer(args),
                             draft=(lambda q, d=draft: d) if draft else None)
         notes = {e["note"]["source"]: e["note"] for e in t["events"] if "note" in e}
         skipped = {e["skipped"]["source"]: e["skipped"]["read"] for e in t["events"] if "skipped" in e}
@@ -445,7 +447,8 @@ def replay(args) -> int:
             events += list(research.answer(want[t["id"]]["question"], hits, t0, trace=True,
                                            stored=notes if args.role == "writer" else None))
         error = attempt(one, events, f"{t['id']} seed {t['seed']}", settings.model_url)
-        rec = {"id": t["id"], "seed": t["seed"], "label": args.label, "url": args.url, "replay_of": args.source,
+        rec = {"id": t["id"], "seed": t["seed"], "sampling_seed": t["seed"] + args.seed_offset, "label": args.label,
+               "url": args.url, "replay_of": args.source,
                **({"reader": args.reader_model or args.reader_url} if args.reader_url else {}),
                **({"writer": args.writer_model or args.writer_url} if args.writer_url else {}), "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
@@ -861,14 +864,56 @@ def report(args) -> int:
             ci = bootstrap(lambda idx: sum(diffs[i] for i in idx) / len(idx), len(qs))
             wins, losses = sum(d > 0 for d in diffs), sum(d < 0 for d in diffs)
             print(f"\n{key}: {args.label} - {args.base} = {sum(diffs) / len(diffs):+.3f} over {len(qs)} questions, "
-                  f"95% bootstrap interval {ci[0]:+.3f} to {ci[1]:+.3f}; better on {wins}, worse on {losses}")
+                  f"95% bootstrap interval {ci[0]:+.3f} to {ci[1]:+.3f}; better on {wins}, worse on {losses} "
+                  f"(sign test p {sign_test(wins, losses):.3f})")
+            if key == "fact_right":
+                a_runs = {(r["id"], r["seed"]): r[key] for r in mine}
+                b_runs = {(r["id"], r["seed"]): r[key] for r in base}
+                both = sorted(set(a_runs) & set(b_runs))
+                only_a = [k for k in both if a_runs[k] and not b_runs[k]]
+                only_b = [k for k in both if b_runs[k] and not a_runs[k]]
+                print(f"fact_right runs paired by id and seed: {len(both)}, right only in {args.label} {len(only_a)}, "
+                      f"only in {args.base} {len(only_b)} (discordant {len(only_a) + len(only_b)}, sign test p "
+                      f"{sign_test(len(only_a), len(only_b)):.3f})")
+    return 0
+
+
+def answer_of(trace: dict) -> str | None:
+    return next((e["answer"]["text"] for e in trace["events"] if "answer" in e), None)
+
+
+def same(args) -> int:
+    """Runs of --label and --base paired by id and seed: how many answers are identical, and among those, the fact
+    verdicts that differ (the judge's own noise when the answers are the same)."""
+    def runs(label: str) -> dict:
+        return {(t["id"], t["seed"]): t for t in (json.loads(p.read_text()) for p in (RESULTS / label).glob("seed*/*.json"))
+                if t["error"] is None}
+    def verdicts(label: str) -> dict:
+        return {(r["id"], r["seed"]): r["fact_right"] for name in ("facts.jsonl", "scores.jsonl")
+                for r in read_jsonl(RESULTS / label / name)}
+    a, b = runs(args.label), runs(args.base)
+    both = sorted(set(a) & set(b))
+    if not both:
+        print(f"no runs of {args.label} and {args.base} share an id and seed", file=sys.stderr)
+        return 1
+    identical = [k for k in both if answer_of(a[k]) == answer_of(b[k])]
+    print(f"{args.label} vs {args.base}: {len(both)} paired runs, identical answers {len(identical)}")
+    for k in both:
+        if k not in identical:
+            print(f"  differs: {k[0]} seed {k[1]}")
+    va, vb = verdicts(args.label), verdicts(args.base)
+    judged = [k for k in identical if k in va and k in vb]
+    flipped = [k for k in judged if va[k] != vb[k]]
+    if judged:
+        print(f"fact verdicts on identical answers: {len(judged)} judged in both, flipped {len(flipped)}"
+              + "".join(f"\n  flipped: {k[0]} seed {k[1]} ({args.label} {va[k]}, {args.base} {vb[k]})" for k in flipped))
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["run", "score", "report", "replay", "review", "failures", "gate", "retrieval",
-                                        "support-check", "hop-pick"])
+                                        "support-check", "hop-pick", "same"])
     ap.add_argument("--label", required=True)
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
     ap.add_argument("--key-file")
@@ -878,7 +923,10 @@ def main() -> int:
     ap.add_argument("--judge-key-file")
     ap.add_argument("--judge-model")
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--ids", help="run: only these question ids (comma-separated)")
+    ap.add_argument("--ids", help="run, replay: only these question ids (comma-separated)")
+    ap.add_argument("--seed-offset", type=int, default=0,
+                    help="replay: sample with the stored seed plus this (a second sample of the same runs); the trace "
+                         "keeps the stored seed for pairing and records sampling_seed")
     ap.add_argument("--reverse", action="store_true",
                     help="run: the runs to do in reverse order, so a second process on the same label meets the first in "
                          "the middle (each skips runs the other has finished)")
@@ -932,7 +980,7 @@ def main() -> int:
         ap.error("replay needs --role and --source")
     return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
             "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
-            "hop-pick": hop_pick}[args.command](args)
+            "hop-pick": hop_pick, "same": same}[args.command](args)
 
 
 if __name__ == "__main__":

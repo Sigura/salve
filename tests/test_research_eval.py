@@ -44,7 +44,7 @@ def args(**kw):
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 writer_url=None, writer_model=None, writer_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, subs=False, questions=None, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0)
     return Namespace(**{**base, **kw})
 
 
@@ -192,6 +192,29 @@ def test_replay_reruns_one_role_on_stored_traces(monkeypatch, tmp_path, capsys):
     assert w["replay_of"] == "base" and w["error"] is None
     assert [e for e in w["events"] if "note" in e] == [e for e in base["events"] if "note" in e]
     assert w["events"][-1]["answer"]["text"] == base["events"][-1]["answer"]["text"]
+
+
+def test_second_sample_replay_offsets_the_seed_and_report_counts_discordant_runs(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=2)) == 0
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="aa", ids="rs-tx-01",
+                                         seed_offset=100)) == 0
+        assert {b["seed"] for b in fake.requests[before:]} == {100, 101}
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        assert research_eval.score(args(judge_url=fake.url, label="aa", fact_only=True)) == 0
+    aa = json.loads((tmp_path / "aa" / "seed1" / "rs-tx-01.json").read_text())
+    assert aa["seed"] == 1 and aa["sampling_seed"] == 101
+    assert not (tmp_path / "aa" / "seed0" / "rs-tx-02.json").exists()
+    facts = tmp_path / "aa" / "facts.jsonl"
+    rows = [json.loads(l) for l in facts.read_text().splitlines()]
+    facts.write_text("".join(json.dumps({**r, "fact_right": r["seed"] == 0}) + "\n" for r in rows))
+    capsys.readouterr()
+    assert research_eval.report(args(label="aa", base="base", fact_only=True)) == 0
+    assert "paired by id and seed: 2, right only in aa 0, only in base 1 (discordant 1, sign test p 1.000)" in capsys.readouterr().out
+    assert research_eval.same(args(label="aa", base="base")) == 0
+    assert "fact verdicts on identical answers: 2 judged in both, flipped 1" in capsys.readouterr().out
 
 
 def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(monkeypatch, tmp_path):
