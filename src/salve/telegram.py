@@ -53,6 +53,7 @@ LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, langu
 TRANSLATE_KEYS = {"inline_keyboard": [[{"text": b, "callback_data": f"tl-{c}"} for c, (b, _) in LANGS.items()]]}
 CONTINUE_BUTTON = {"text": "▶️ Continue", "callback_data": "go-on"}
 DELETE_KEYS = {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
+CONTEXT_KEYS = {"inline_keyboard": [[{"text": "🔄 Refresh", "callback_data": "ctx"}, {"text": "🗑 Remove", "callback_data": "del"}]]}
 NO_KEYS = {"inline_keyboard": []}
 RESEARCH_KEYS = {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + DELETE_KEYS["inline_keyboard"][0]]}
 DEFAULT_ROLE = "practice"
@@ -599,6 +600,9 @@ class Bot:
         if action == "del":
             self.delete_message(cq, msg)
             return
+        if action == "ctx":
+            self.context_refresh(cq, msg)
+            return
         if action.startswith("ro-"):
             self.role_button(cq, msg, action[3:])
             return
@@ -834,6 +838,27 @@ class Bot:
             self.role_picker(where, key)
 
     def context_command(self, where: dict, key: str, slug: str) -> None:
+        self.call("sendRichMessage", **where, rich_message={"markdown": self.context_markdown(key, slug)},
+                  reply_markup=CONTEXT_KEYS)
+
+    def context_refresh(self, cq: dict, msg: dict) -> None:
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        key = f"{chat}/{topic or 0}"
+        slug = self.project_of(key, topic, {"from": cq.get("from") or {}})
+        if slug is None:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"],
+                      text="This topic is not on a project yet: send /project NAME here.")
+            return
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Refreshed.")
+        try:
+            self.call("editMessageText", chat_id=chat, message_id=msg["message_id"],
+                      rich_message={"markdown": self.context_markdown(key, slug)}, reply_markup=CONTEXT_KEYS)
+        except TelegramError as e:
+            if "not modified" not in str(e):
+                raise
+
+    def context_markdown(self, key: str, slug: str) -> str:
         """What the next question is sent with, measured as `_answer` builds it, in characters and estimated tokens."""
         s = self.pipe.s
         role = self.role_of(key)
@@ -852,40 +877,40 @@ class Bot:
 
         def row(part: str, chars: int) -> str:
             return f"| {part} | {chars:,} | {round(chars / CHARS_PER_TOKEN):,} |"
-        notes = []
-        if not docs:
-            doc_part = "documents: none"
-        elif sum(docs) <= doc_budget:
-            doc_part = f"documents: {len(docs)}, whole"
-        else:
-            doc_part = f"documents: {len(docs)}, parts (at most)"
-            notes.append(f"The documents ({sum(docs):,} characters) are over their {doc_budget:,}-character budget: "
-                         "only the parts closest to the question go in.")
-        if c is None:
-            hist_part = "chat history: no chat yet"
-        else:
-            hist_part = f"chat history: {len(kept)} of {len(saved)} messages"
-            if len(saved) > len(kept):
-                notes.append(f"The oldest {len(saved) - len(kept)} messages of this chat no longer fit and are left out.")
-        notes.append(f"Tokens are estimated at {CHARS_PER_TOKEN} characters each. Not counted: the question itself "
-                     "and the differential brief.")
+        chunked = sum(docs) > doc_budget
+        left = len(saved) - len(kept)
+        pct = 100 * used / room
+        situation = []
+        if left:
+            situation.append(f"The oldest {left} messages of this chat no longer fit: the doctor does not see them. "
+                             "/new starts a fresh chat.")
+        if chunked:
+            situation.append(f"The documents ({sum(docs):,} characters) are over their {doc_budget:,}-character "
+                             "budget: only the parts closest to the question go in.")
+        if not situation:
+            situation.append("Close to full: the oldest messages will soon drop out." if pct >= 75 else
+                             "Plenty of room: the whole chat and the documents go in.")
+        doc_part = ("documents: none" if not docs else f"documents: {len(docs)}, parts (at most)" if chunked
+                    else f"documents: {len(docs)}, whole")
+        hist_part = "chat history: no chat yet" if c is None else f"chat history: {len(kept)} of {len(saved)} messages"
         chat = (c or {}).get("title") or (c or {}).get("id") or "(none)"
-        md = "\n".join([
-            "## Context of this topic",
+        return "\n".join([
+            f"## Context: ≈ {used:,} of {room:,} tokens ({pct:.0f}%)",
             "",
-            f"Project **{self.lib.project(slug)['name']}**, chat **{chat}**, stance **{role or STANDARD}**",
+            " ".join(situation),
             "",
-            f"Model window: {s.ctx_tokens:,} tokens, up to {s.max_tokens:,} of them for the answer.",
+            f"Project **{self.lib.project(slug)['name']}**, chat **{chat}**, stance **{role or STANDARD}**. "
+            f"Model window {s.ctx_tokens:,} tokens, up to {s.max_tokens:,} of them for the answer.",
             "",
             "| sent with the next question | characters | ≈ tokens |",
             "|---|---|---|",
             row("system prompt and stance", system),
             row(doc_part, doc_chars),
             row(hist_part, hist_chars),
-            f"| **total** | {system + doc_chars + hist_chars:,} | **{used:,} of {room:,} ({100 * used / room:.0f}%)** |",
+            f"| **total** | {system + doc_chars + hist_chars:,} | **{used:,}** |",
             "",
-            *notes])
-        self.call("sendRichMessage", **where, rich_message={"markdown": md})
+            f"Tokens are estimated at {CHARS_PER_TOKEN} characters each. Not counted: the question itself and the "
+            "differential brief."])
 
     def chat_exists(self, slug: str, cid: str) -> bool:
         try:
