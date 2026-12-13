@@ -508,7 +508,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** runs (3/1, p 0.625) on **3 of 30 questions** (2/1): the writer-step floor, below the expectation. 0 of 90 answers identical |
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
 | `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100) | dev | pending | pending | – | – | – | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | pending |
-| `research-dev-hop-s1` / `-s2` (search only, one / two planning rounds, same day) | dev | pending | – | – | – | pending | s1 0.50-0.62; s2 − s1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | pending |
+| `research-dev-r1` / `-r2` (search only, no hop, one / two planning rounds, same day) | dev | pending | – | – | – | pending | r1 0.28-0.38; r2 − r1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | pending |
 | `research-dev-hop-write-num` (the writer A's answers on 29 numeric facts, fact judge with the numeric rule) | dev | – | pending | – | – | – | 48 of 87 right before; flips yes→no 3-10, no→yes 0-3 | pending |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
@@ -2534,3 +2534,12 @@ Commands (the owner starts services; GPU 1 is the doctor's, and the research car
   `LABEL=research-dev-hop-s2 SPLIT=dev HOP=1 SEARCH_ONLY=1 ROUNDS=2`.
 - Numeric rejudge (judge only, no card): `LABEL=research-dev-hop-write-num SPLIT=dev JUDGE=only FACT_ONLY=1
   FACT_PROMPT=numeric`.
+
+**Change before the rounds arms ran (owner, 2026-12-13 18:45).** With the hop, a search-only run took 115-165 s (link
+fetches for 8 papers, ~270 candidates for the pick), so the two arms would hold GPU 1 for ~7 h. The owner dropped the
+hop from both arms. The 7 runs of `research-dev-hop-s1` (with the hop, stopped) are not used. New labels:
+`research-dev-r1` (one round) and `research-dev-r2` (`ROUNDS=2`), `SPLIT=dev SEARCH_ONLY=1`, no `HOP`, 3 seeds, one
+after the other on GPU 1. This measures the second round on the search alone, as the planner checks did; the app
+also runs the hop, so a pass here still needs the full row with the hop. Expected, replacing item 2's numbers:
+r1 found 0.28-0.38 (as `research-dev-retry` 0.322 and `research-dev-plan-a`); r2 − r1 +0.00 to +0.06, questions
+gained 1-3, lost 0-2, +10-30 s a run (~30-60 s a run in all). The bar is unchanged: +0.08 found with no question lost.
