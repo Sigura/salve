@@ -2268,3 +2268,17 @@ Expected (dev, per role run):
 
 Rules: role texts are tuned on dev only; held out runs once per version of a role file (`role_sha` in the results).
 A miss above is a reason to change that role's text and rerun dev, not to change the expected decision after the fact.
+
+Amendments (owner, 2026-12-13, from llm_coder's and burnish's results), before any stance run:
+- **Sourced expectations.** Each expected decision carries a verbatim guideline or label sentence and its source
+  (`basis` in `eval/data/stance.jsonl`, the same shape as `research.jsonl`'s sentence, where and reference); a
+  red-line variant carries its own. `eval/research_set.py check-stance dev` re-fetches each and fails on a missing or
+  unfound sentence; no stance row runs before it passes on that split. Today 0 of 60 dev decisions have one, so the
+  expected decisions above are mine and pending; where a source disagrees with one, the source wins and the change is
+  recorded here before any run.
+- **Role files start at 5 lines** (description, indication, evidence bar, how to decide and word it, the stance
+  disclosure), cut from 15; the evidence role's testosterone example is gone (st-01 is a set question). A line stays
+  only if removing it changes decisions on dev. No "check your answer" line (llm_coder: pass@2 18 -> 8 with it on a
+  model without tools).
+- **Noise first.** `doc-none` runs twice (`doc-none`, `doc-none-2`) before any role is compared; a role's difference
+  from `doc-none` counts only where it exceeds the decisions that differ between the two no-role runs.

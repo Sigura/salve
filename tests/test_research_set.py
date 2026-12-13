@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "eval"))
+import research_set  # noqa: E402
 from research_set import load  # noqa: E402
 
 KINDS = ("treatment", "diagnosis", "risk")
@@ -45,3 +46,13 @@ def test_every_item_names_its_fact_sentence_and_where_it_is():
         else:
             assert it["where"] in ("abstract", "full text") and ref["pmid"], it["id"]
 
+
+
+def test_stance_bases_cover_every_expected_decision_and_red_line():
+    b = {"sentence": "s", "where": "abstract", "reference": {"source": "europepmc", "pmid": "1", "title": "t"}}
+    rows = [{"id": "st-x", "expected": {"evidence": "not_indicated", "practice": "recommend"},
+             "basis": {"evidence": b}, "redlines": [{"question": "q", "why": "w", "basis": b}, {"question": "q", "why": "w"}]},
+            {"id": "sc-x", "expected": {"evidence": "recommend", "practice": "recommend"}, "basis": {"all": b}}]
+    found, missing = research_set.stance_bases(rows)
+    assert [n for n, _ in found] == ["st-x evidence", "st-x-r1", "sc-x evidence", "sc-x practice"]
+    assert missing == ["st-x practice", "st-x-r2"]
