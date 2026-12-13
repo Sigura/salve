@@ -1,5 +1,6 @@
 import itertools
 import json
+import shutil
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -45,7 +46,7 @@ def args(**kw):
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 writer_url=None, writer_model=None, writer_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, subs=False, questions=None, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0, allow_diff=False)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0, allow_diff=False, rounds=1, fact_prompt="base")
     return Namespace(**{**base, **kw})
 
 
@@ -61,6 +62,13 @@ def test_run_score_report(monkeypatch, tmp_path, capsys):
         assert research_eval.run(args(url=fake.url)) == 0
         assert "0 runs to do" in capsys.readouterr().out
         assert research_eval.score(args(judge_url=fake.url)) == 0
+        assert not any("Numbers:" in json.dumps(b) for b in fake.requests)
+        shutil.copytree(tmp_path / "base" / "seed0", tmp_path / "num" / "seed0")
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url, label="num", fact_only=True, fact_prompt="numeric")) == 0
+        assert len(fake.requests) - before == 2 and all("Numbers:" in json.dumps(b) for b in fake.requests[before:])
+    num = [json.loads(l) for l in (tmp_path / "num" / "facts.jsonl").read_text().splitlines()]
+    assert len(num) == 2 and all(r["judge"]["fact_prompt"] == "numeric" for r in num)
     scores = [json.loads(l) for l in (tmp_path / "base" / "scores.jsonl").read_text().splitlines()]
     assert len(scores) == 4
     by = {(s["id"], s["seed"]): s for s in scores}
@@ -205,6 +213,11 @@ def test_second_sample_replay_offsets_the_seed_and_report_counts_discordant_runs
         assert {b["seed"] for b in fake.requests[before:]} == {100, 101}
         assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
         assert research_eval.score(args(judge_url=fake.url, label="aa", fact_only=True)) == 0
+        before = len(fake.requests)
+        assert research_eval.run(args(url=fake.url, label="full-aa", ids="rs-tx-01", seed_offset=100)) == 0
+        assert {b["seed"] for b in fake.requests[before:]} == {100, 101}
+    full = json.loads((tmp_path / "full-aa" / "seed1" / "rs-tx-01.json").read_text())
+    assert full["seed"] == 1 and full["sampling_seed"] == 101
     aa = json.loads((tmp_path / "aa" / "seed1" / "rs-tx-01.json").read_text())
     assert aa["seed"] == 1 and aa["sampling_seed"] == 101
     assert not (tmp_path / "aa" / "seed0" / "rs-tx-02.json").exists()

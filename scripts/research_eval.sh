@@ -16,8 +16,11 @@
 #      the citation-hop pool of LABEL's stored dev runs, `research_eval.py hop-pick`; run `retrieval` first; no judge),
 #      HOP=1 (the loop with the citation hop: the model picks 2 papers the kept ones cite or are cited by),
 #      SUBS=1 (a broad question is split into sub-questions, each searched and read on its own),
+#      ROUNDS=2 (a second planning round: the planner sees its queries, their hit counts and the kept titles),
+#      FACT_ONLY=1 (the judge scores fact right only), FACT_PROMPT=numeric (the fact judge's tolerance rule for numbers),
 #      QUESTIONS (a jsonl of {id, question} run instead of the set: traces only, use with JUDGE=later),
 #      REVERSE=1 (the runs in reverse order: a second service on the same LABEL meets the first in the middle),
+#      SEED_OFFSET (each run samples with its seed plus this; the trace keeps the seed for pairing: an A/A row),
 #      ANSWER_ID (a provider server ID: that model answers instead of the served doctor; no doctor is served, use
 #      with NO_RESEARCH=1 for a model alone).
 set -euo pipefail
@@ -68,9 +71,11 @@ run() {
     if [[ $JUDGE != only ]]; then run_traces || return 1; fi
     [[ $JUDGE == later ]] && { [[ ${HOP_PICK:-0} == 1 ]] || echo "== traces done; score with JUDGE=only"; return 0; }
     echo "== score with $JUDGE_ID"
-    python -I eval/research_eval.py score --label "$LABEL" --judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"}
+    python -I eval/research_eval.py score --label "$LABEL" --judge-url "$judge_url" ${judge_key:+--judge-key-file "$judge_key"} \
+        $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only) ${FACT_PROMPT:+--fact-prompt "$FACT_PROMPT"}
     echo "== report"
-    python -I eval/research_eval.py report --label "$LABEL" --split "$SPLIT" ${BASE:+--base "$BASE"}
+    python -I eval/research_eval.py report --label "$LABEL" --split "$SPLIT" ${BASE:+--base "$BASE"} \
+        $([[ ${FACT_ONLY:-0} == 1 ]] && echo --fact-only)
 }
 
 run_traces() {
@@ -108,8 +113,8 @@ run_traces() {
         $([[ ${GATE:-0} == 1 ]] && echo --gate) $([[ ${NO_RESEARCH:-0} == 1 ]] && echo --no-research) \
         ${RULES:+--rules "$RULES"} ${KEEP:+--keep "$KEEP"} ${PLAN_PROMPT:+--plan-prompt "$PLAN_PROMPT"} \
         $([[ ${SEARCH_ONLY:-0} == 1 ]] && echo --search-only) $([[ ${HOP:-0} == 1 ]] && echo --hop) \
-        $([[ ${SUBS:-0} == 1 ]] && echo --subs) ${QUESTIONS:+--questions "$QUESTIONS"} \
-        $([[ ${REVERSE:-0} == 1 ]] && echo --reverse) \
+        $([[ ${SUBS:-0} == 1 ]] && echo --subs) ${ROUNDS:+--rounds "$ROUNDS"} ${QUESTIONS:+--questions "$QUESTIONS"} \
+        $([[ ${REVERSE:-0} == 1 ]] && echo --reverse) ${SEED_OFFSET:+--seed-offset "$SEED_OFFSET"} \
         "${reviewer[@]}" || return 1
 }
 

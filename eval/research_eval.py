@@ -35,8 +35,8 @@ hop-pick  the model picks papers from each dev run's citation-hop pool (hop.json
 
 Eval questions are not anyone's health data, so their traces go to disk; real conversations never do.
 
-usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate] [--rules DIR] [--no-research]
-       eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
+usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate] [--rules DIR] [--no-research] [--seed-offset N]
+       eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4] [--fact-only] [--fact-prompt base|numeric]
        eval/research_eval.py report --label NAME [--base NAME [--allow-diff]] [--split heldout|dev|all]
        eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR] [--ids A,B] [--seed-offset N]
            [--reader-url U | --writer-url U]
@@ -87,6 +87,14 @@ FACT_PROMPT = """You check one answer to a medical question against the fact it 
 Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
 "yes" when the answer states the fact correctly: wording may differ and numbers may be rounded, but the direction,
 size and population must match. "no" when the answer leaves the fact out, contradicts it or gets a number wrong."""
+
+# The numeric tolerance rule for fact verdicts (rs-dx-05: "64% and 30% increases" judged as the fact RR 1.46).
+FACT_NUMERIC_PROMPT = FACT_PROMPT + """
+Numbers: a number in the fact is stated when the answer gives the same measure with the same value, rounded to two
+significant figures, or the same value in another form (RR 1.46 is a 46% increase; 0.43 is 43%). Another value for
+that measure, or another measure with a different value (a hazard ratio of 1.64 for a risk ratio of 1.46), is a wrong
+number."""
+FACT_PROMPTS = {"base": FACT_PROMPT, "numeric": FACT_NUMERIC_PROMPT}
 
 SUPPORT_PROMPT = """You check whether one sentence of an answer is supported by the source text it cites.
 Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
@@ -217,14 +225,14 @@ def run(args) -> int:
         def one(events: list[dict], seed=seed, it=it) -> None:
             conversation = f"{args.label}/{seed}/{it['id']}"
             if args.no_research:
-                d = alone(pipe, settings, sampling, seed, conversation, it["question"])
+                d = alone(pipe, settings, sampling, seed + args.seed_offset, conversation, it["question"])
                 events.append({"answer": {"text": d["answer"], "sources": [], "seconds": d["seconds"], "issues": d["issues"]}})
             else:
                 research = Research(pipe.client, settings.model_url, max_tokens=settings.max_tokens,
-                                    wait_loaded=pipe.wait_loaded, seed=seed, gate=args.gate, rules=args.rules,
-                                    reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop, split=args.subs,
+                                    wait_loaded=pipe.wait_loaded, seed=seed + args.seed_offset, gate=args.gate, rules=args.rules,
+                                    reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop, split=args.subs, rounds=args.rounds,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
-                                    draft=(lambda q, s=seed, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
+                                    draft=(lambda q, s=seed + args.seed_offset, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
                                     if args.draft else None)
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
@@ -232,7 +240,8 @@ def run(args) -> int:
                     if "hits" in ev and args.search_only:
                         break
         error = attempt(one, events, f"{it['id']} seed {seed}", settings.model_url)
-        rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "provenance": prov, "events": events,
+        rec = {"id": it["id"], "seed": seed, **({"sampling_seed": seed + args.seed_offset} if args.seed_offset else {}),
+               "label": args.label, "url": args.url, "provenance": prov, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, seed, it["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
         print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
@@ -342,7 +351,8 @@ def judge(chat: Chat, system: str, user: str, **params) -> dict:
     return out
 
 
-def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fact_only: bool = False) -> dict:
+def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fact_only: bool = False,
+              fact_prompt: str = FACT_PROMPT) -> dict:
     """The judge's verdicts on one trace; a fact verdict already in `facts` (by id and seed) is reused. With
     `fact_only`, only the fact verdict (one judge call)."""
     answer = next((e["answer"]["text"] for e in trace["events"] if "answer" in e), "")
@@ -353,7 +363,7 @@ def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fa
                                                                "supported": 0}
     known = (facts or {}).get((item["id"], trace["seed"]))
     fact = ({"verdict": "yes" if known["fact_right"] else "no", "why": known.get("fact_why", "")} if known else
-            judge(chat, FACT_PROMPT, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
+            judge(chat, fact_prompt, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
     if fact_only:
         return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", "")}
     support = judge_support(chat, trace)
@@ -379,7 +389,8 @@ def judge_support(chat: Chat, trace: dict) -> list[dict]:
 
 def score(args) -> int:
     chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
-    judge_rec = server_record(args.judge_url, args.judge_key_file)
+    judge_rec = {**server_record(args.judge_url, args.judge_key_file),
+                 **({"fact_prompt": args.fact_prompt} if args.fact_prompt != "base" else {})}
     scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
     if args.reasons:
         return score_reasons(chat, args.label, scores, args.workers)
@@ -395,7 +406,8 @@ def score(args) -> int:
     print(f"{len(todo)} traces to score for {args.label}" + (" (fact only)" if args.fact_only else
           f" ({sum((t['id'], t['seed']) in facts for t in todo)} with a fact verdict already)"), flush=True)
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
-        for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only), todo):
+        for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+                                                   FACT_PROMPTS[args.fact_prompt]), todo):
             append_jsonl(f, {**rec, "judge": judge_rec})
             print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']}"
                   + ("" if args.fact_only else f" quality {rec['quality']:.2f}"), flush=True)
@@ -1055,7 +1067,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--ids", help="run, replay: only these question ids (comma-separated)")
     ap.add_argument("--seed-offset", type=int, default=0,
-                    help="replay: sample with the stored seed plus this (a second sample of the same runs); the trace "
+                    help="run, replay: sample with the seed plus this (a second sample of the same runs); the trace "
                          "keeps the stored seed for pairing and records sampling_seed")
     ap.add_argument("--reverse", action="store_true",
                     help="run: the runs to do in reverse order, so a second process on the same label meets the first in "
@@ -1071,12 +1083,16 @@ def main() -> int:
     ap.add_argument("--keep", type=int, default=MAX_SOURCES, help=f"run: merged hits kept for the reader (default {MAX_SOURCES})")
     ap.add_argument("--labels", help="review: the truth is this hand-label file (<label>/<LABELS>.jsonl, label "
                                      "supported/unsupported per sentence) instead of the judge; only labelled answers")
+    ap.add_argument("--fact-prompt", choices=list(FACT_PROMPTS), default="base",
+                    help="score: the fact judge's prompt; numeric adds the tolerance rule for numbers")
     ap.add_argument("--fact-only", action="store_true",
                     help="score: only the fact verdict, one judge call per answer, into facts.jsonl (a later full "
                          "score reuses it); report: fact right from facts.jsonl and scores.jsonl")
     ap.add_argument("--plan-prompt", type=Path, help="run: a file whose text replaces the planner's prompt (a candidate)")
     ap.add_argument("--hop", action="store_true",
                     help="run: the citation hop after the merge (papers the kept ones cite or are cited by, picked by the model)")
+    ap.add_argument("--rounds", type=int, default=1, choices=[1, 2],
+                    help="run: 2 gives a question that does not split a second planning round before the merge")
     ap.add_argument("--subs", action="store_true",
                     help="run: a broad question is split into sub-questions, each searched and read on its own")
     ap.add_argument("--questions", type=Path,

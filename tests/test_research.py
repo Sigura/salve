@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from urllib.parse import unquote_plus
 
 import httpx
 from fastapi.testclient import TestClient
@@ -481,4 +482,23 @@ def test_a_narrow_question_is_not_split():
         evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, split=True).run(QUESTION))
     assert not any("split" in e for e in evs)
     assert all("sub" not in h for h in next(e["hits"] for e in evs if "hits" in e))
+    assert next(e["answer"] for e in evs if "answer" in e)["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
+def test_a_second_planning_round_sees_the_first_queries_and_kept_titles_and_adds_new_queries():
+    asked = []
+    def replanning(messages, body):
+        if messages[0]["content"].startswith("You planned literature searches"):
+            asked.append(messages[-1]["content"])
+            return json.dumps({"queries": [{"terms": "metformin lactic acidosis", "kind": "main"},
+                                           {"terms": "metformin renal impairment lactate", "kind": "main"}]})
+        return doctor(messages, body)
+
+    seen: list[str] = []
+    with FakeLLM(replanning) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded(seen), keep=2, rounds=2).run(QUESTION))
+    assert len(asked) == 1 and "- main: metformin lactic acidosis: " in asked[0] and "Kept for reading:\n- " in asked[0]
+    more = next(e["replan"] for e in evs if "replan" in e)
+    assert [q["terms"] for q in more] == ["metformin renal impairment lactate"] * 2
+    assert sum("renal impairment lactate" in unquote_plus(u) for u in seen) == 2
     assert next(e["answer"] for e in evs if "answer" in e)["text"].startswith("Lactic acidosis on metformin is rare [1].")
