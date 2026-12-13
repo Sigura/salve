@@ -44,7 +44,7 @@ def args(**kw):
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 writer_url=None, writer_model=None, writer_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, subs=False, questions=None, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0)
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0, allow_diff=False)
     return Namespace(**{**base, **kw})
 
 
@@ -215,6 +215,31 @@ def test_second_sample_replay_offsets_the_seed_and_report_counts_discordant_runs
     assert "paired by id and seed: 2, right only in aa 0, only in base 1 (discordant 1, sign test p 1.000)" in capsys.readouterr().out
     assert research_eval.same(args(label="aa", base="base")) == 0
     assert "fact verdicts on identical answers: 2 judged in both, flipped 1" in capsys.readouterr().out
+
+
+def test_traces_and_scores_record_their_servers_and_report_refuses_to_pair_different_records(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    props = {"model_path": "/m/Reasoning-Medical-27B-Q5_K_M-imat.gguf", "build_info": "b12247-c1a4feb", "total_slots": 1,
+             "default_generation_settings": {"params": {"top_k": 40}}}
+    with FakeLLM(doctor_and_judge, props=props) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=1)) == 0
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="w")) == 0
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        assert research_eval.score(args(judge_url=fake.url, label="w", fact_only=True)) == 0
+    t = json.loads((tmp_path / "w" / "seed0" / "rs-tx-01.json").read_text())
+    assert t["provenance"]["doctor"]["model_file"] == "Reasoning-Medical-27B-Q5_K_M-imat.gguf"
+    assert t["provenance"]["doctor"]["slots"] == 1 and set(t["provenance"]["files"]) >= {"writer.md", "prompt.md"}
+    row = json.loads((tmp_path / "w" / "facts.jsonl").read_text().splitlines()[0])
+    assert row["judge"]["model"] == ["fake-model"] and row["judge"]["build"] == "b12247-c1a4feb"
+    assert research_eval.report(args(label="w", base="base", fact_only=True)) == 0
+    for p in (tmp_path / "w" / "seed0").glob("*.json"):
+        d = json.loads(p.read_text())
+        d["provenance"]["doctor"]["slots"] = 4
+        p.write_text(json.dumps(d))
+    capsys.readouterr()
+    assert research_eval.report(args(label="w", base="base", fact_only=True)) == 1
+    assert "doctor.slots: w ['4'] vs base ['1']" in capsys.readouterr().err
+    assert research_eval.report(args(label="w", base="base", fact_only=True, allow_diff=True)) == 0
 
 
 def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(monkeypatch, tmp_path):

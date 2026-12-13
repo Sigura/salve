@@ -2319,3 +2319,14 @@ calls (no expectation was written for a count; none of the numbers below sets a 
   does (no failed queries, the hit counts are full). **No deterministic trigger exists**; a round fired on "zero
   relevant notes" would fire on 0 of 39. The replay as specified (rounds only when the trigger fires) has nothing to
   run on; the owner decides whether to try rounds on every run instead or to close it.
+
+## Result files record their setup (2026-12-13)
+
+Owner's request, after burnish recorded tool versions in its results: every trace written by `run` or `replay` now
+carries `provenance`: per role server (doctor, and reader/writer/reviewer when another model takes one) its
+`/v1/models` ids and, from a llama-server's `/props`, the model file (name and quant), the build, the slot count and
+the default sampling; the sha256 of each rules file and of `salve/prompt.md`; the commit (`+dirty` with local
+changes); the date. Every score row carries `judge`, the same server record of the judge. `report --base` compares the
+two labels' records (leaving out commit, date and the doctor's port) and refuses to pair them when they differ, printing
+each field that does; `--allow-diff` pairs them anyway. Labels written before today have no records: two of them still
+pair as before, a new label against an old one needs `--allow-diff`.

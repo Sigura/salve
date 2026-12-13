@@ -8,7 +8,9 @@ score   judges each trace: "fact right" (the answer states the reference fact) a
         cited sentences that the cited source text supports). Deterministic: "reference found" (the reference is
         among the loop's sources). Appends to eval/results/research/<label>/scores.jsonl; resumable.
 report  per split: means with per-seed values, solved in all seeds, seconds; with --base, the paired difference
-        per question with a bootstrap interval.
+        per question with a bootstrap interval. Traces record their servers (model file, build, slots, sampling),
+        rules and prompt hashes and commit, score rows their judge; two labels whose records differ are paired only
+        with --allow-diff, and the report prints what differs.
 replay  one role again on another label's stored traces: `reader` re-reads the stored texts and writes, `writer`
         writes from the stored notes (the planner's replay is a `run` with --rules). The new traces go to --label;
         score and report them with --base set to the stored label.
@@ -34,7 +36,7 @@ Eval questions are not anyone's health data, so their traces go to disk; real co
 
 usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seeds 3] [--split heldout|dev|all] [--ids A,B] [--gate] [--rules DIR] [--no-research]
        eval/research_eval.py score --label NAME --judge-url URL [--judge-key-file F] [--judge-model ID] [--workers 4]
-       eval/research_eval.py report --label NAME [--base NAME] [--split heldout|dev|all]
+       eval/research_eval.py report --label NAME [--base NAME [--allow-diff]] [--split heldout|dev|all]
        eval/research_eval.py replay --role reader|writer --source LABEL --label NAME [--url URL] [--split ...] [--gate] [--rules DIR] [--ids A,B] [--seed-offset N]
            [--reader-url U | --writer-url U]
        eval/research_eval.py review --label NAME --reviewer-url URL [--reviewer-model ID] [--split ...] [--judge-url URL | --labels STEM]
@@ -45,9 +47,11 @@ usage: eval/research_eval.py run --label NAME [--url URL] [--key-file F] [--seed
        eval/research_eval.py same --label NAME --base NAME
 """
 import argparse
+import hashlib
 import json
 import math
 import re
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -124,8 +128,71 @@ def alone(pipe: Pipeline, settings: Settings, sampling: dict, seed: int, convers
     return d
 
 
+def server_record(url: str | None, key_file: str | None = None) -> dict | None:
+    """What the server at `url` says about itself: its model ids (/v1/models) and, from a llama-server, the model
+    file, build, slots and default sampling (/props)."""
+    if not url:
+        return None
+    key = read_key(key_file)
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    base = url.rstrip("/").removesuffix("/v1")
+    r = httpx.get(f"{base}/v1/models", headers=headers, timeout=60)
+    r.raise_for_status()
+    rec = {"url": url, "model": [m["id"] for m in r.json().get("data", [])]}
+    props = httpx.get(f"{base}/props", headers=headers, timeout=60)
+    if props.status_code != 200:
+        return {**rec, "props": f"HTTP {props.status_code}"}
+    d = props.json()
+    return {**rec, "model_file": Path(d.get("model_path") or "").name, "build": d.get("build_info"),
+            "slots": d.get("total_slots"), "sampling": (d.get("default_generation_settings") or {}).get("params")}
+
+
+def provenance(args) -> dict:
+    """Recorded in every trace: the servers of each role, the rules and prompt files' hashes, the code's commit."""
+    files = sorted(Path(args.rules).glob("*.md")) + [HERE.parent / "salve" / "prompt.md"]
+    git = lambda *a: subprocess.run(["git", "-C", str(HERE), *a], capture_output=True, text=True, check=True).stdout.strip()
+    return {"doctor": server_record(args.url, args.key_file),
+            **{role: server_record(getattr(args, f"{role}_url"), getattr(args, f"{role}_key_file"))
+               for role in ("reader", "writer", "reviewer") if getattr(args, f"{role}_url")},
+            "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest()[:12] for f in files if f.exists()},
+            "commit": git("rev-parse", "--short", "HEAD") + ("+dirty" if git("status", "--porcelain", "--", "src", "eval/research_eval.py", "salve") else ""),
+            "date": date.today().isoformat()}
+
+
+# Differ between arms without changing what the model sees or how it samples.
+PROVENANCE_FREE = ("commit", "date", "doctor.url", "reader.url", "writer.url", "reviewer.url")
+
+
+def flatten(d: dict, prefix: str = "") -> dict:
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            out.update(flatten(v, f"{prefix}{k}."))
+        else:
+            out[f"{prefix}{k}"] = json.dumps(v, sort_keys=True)
+    return out
+
+
+def records_of(label: str) -> dict[str, set[str]]:
+    """Each recorded field of a label's traces (`provenance`) and score rows (`judge.`), with the values seen."""
+    out: dict[str, set[str]] = {}
+    traces = [json.loads(p.read_text()) for p in (RESULTS / label).glob("seed*/*.json")]
+    rows = [r for name in ("facts.jsonl", "scores.jsonl") for r in read_jsonl(RESULTS / label / name)]
+    for rec in [t.get("provenance") for t in traces] + [{"judge": r["judge"]} if r.get("judge") else None for r in rows]:
+        for k, v in flatten(rec or {"provenance": None}).items():
+            out.setdefault(k, set()).add(v)
+    return out
+
+
+def record_diffs(a: str, b: str) -> list[str]:
+    ra, rb = records_of(a), records_of(b)
+    return [f"{k}: {a} {sorted(ra.get(k, {'-'}))} vs {b} {sorted(rb.get(k, {'-'}))}" for k in sorted(set(ra) | set(rb))
+            if not k.startswith(PROVENANCE_FREE) and ra.get(k) != rb.get(k)]
+
+
 def run(args) -> int:
     settings = Settings(model_url=args.url, key_file=args.key_file)
+    prov = provenance(args)
     pipe = Pipeline(settings)
     def done(seed: int, qid: str) -> bool:
         p = trace_path(args.label, seed, qid)
@@ -162,7 +229,7 @@ def run(args) -> int:
                     if "hits" in ev and args.search_only:
                         break
         error = attempt(one, events, f"{it['id']} seed {seed}", settings.model_url)
-        rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "events": events,
+        rec = {"id": it["id"], "seed": seed, "label": args.label, "url": args.url, "provenance": prov, "events": events,
                "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, seed, it["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
         print(f"[{n}/{len(todo)}] {it['id']} seed {seed}: {rec['seconds']} s{progress(events)}{' ' + error if error else ''}", flush=True)
@@ -309,6 +376,7 @@ def judge_support(chat: Chat, trace: dict) -> list[dict]:
 
 def score(args) -> int:
     chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    judge_rec = server_record(args.judge_url, args.judge_key_file)
     scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
     if args.reasons:
         return score_reasons(chat, args.label, scores, args.workers)
@@ -325,7 +393,7 @@ def score(args) -> int:
           f" ({sum((t['id'], t['seed']) in facts for t in todo)} with a fact verdict already)"), flush=True)
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
         for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only), todo):
-            append_jsonl(f, rec)
+            append_jsonl(f, {**rec, "judge": judge_rec})
             print(f"{rec['id']} seed {rec['seed']}: fact {rec['fact_right']}"
                   + ("" if args.fact_only else f" quality {rec['quality']:.2f}"), flush=True)
     return 0
@@ -415,6 +483,7 @@ def support_check_row(label_name: str, variant: str) -> str:
 def replay(args) -> int:
     settings = Settings(model_url=args.url, key_file=args.key_file)
     pipe = Pipeline(settings)
+    prov = provenance(args)
     want = {it["id"]: it for it in items(args.split, args.ids)}
     sources = [json.loads(p.read_text()) for p in sorted((RESULTS / args.source).glob("seed*/*.json"))]
     todo = [t for t in sources if t["id"] in want and t["error"] is None
@@ -448,7 +517,7 @@ def replay(args) -> int:
                                            stored=notes if args.role == "writer" else None))
         error = attempt(one, events, f"{t['id']} seed {t['seed']}", settings.model_url)
         rec = {"id": t["id"], "seed": t["seed"], "sampling_seed": t["seed"] + args.seed_offset, "label": args.label,
-               "url": args.url, "replay_of": args.source,
+               "url": args.url, "replay_of": args.source, "provenance": prov,
                **({"reader": args.reader_model or args.reader_url} if args.reader_url else {}),
                **({"writer": args.writer_model or args.writer_url} if args.writer_url else {}), "role": args.role, "events": events, "seconds": round(time.monotonic() - t0, 1), "error": error}
         write_atomic(trace_path(args.label, t["seed"], t["id"]), json.dumps(rec, ensure_ascii=False, indent=1))
@@ -842,6 +911,14 @@ def report(args) -> int:
         files = ["facts.jsonl", "scores.jsonl"] if args.fact_only else ["scores.jsonl"]
         by = {(r["id"], r["seed"]): r for name in files for r in read_jsonl(RESULTS / label / name)}
         return [r for r in by.values() if args.split == "all" or r["split"] == args.split]
+    if args.base:
+        diffs = record_diffs(args.label, args.base)
+        if diffs:
+            print(f"{args.label} and {args.base} differ in their records:\n  " + "\n  ".join(diffs),
+                  file=sys.stdout if args.allow_diff else sys.stderr)
+            if not args.allow_diff:
+                print("not paired; pass --allow-diff to pair them anyway", file=sys.stderr)
+                return 1
     mine = recs(args.label)
     if not mine:
         print(f"no scores for {args.label}", file=sys.stderr)
@@ -931,6 +1008,8 @@ def main() -> int:
                     help="run: the runs to do in reverse order, so a second process on the same label meets the first in "
                          "the middle (each skips runs the other has finished)")
     ap.add_argument("--base", help="report: the label to compare with, paired per question")
+    ap.add_argument("--allow-diff", action="store_true",
+                    help="report: pair the two labels even when their records (servers, rules, judge) differ")
     ap.add_argument("--gate", action="store_true", help="run, replay: the loop with its gate (salve.research.check)")
     ap.add_argument("--no-research", action="store_true",
                     help="run: the control row, the doctor's plain chat answer (Pipeline.consult, ladder off) without "

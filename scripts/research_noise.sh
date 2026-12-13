@@ -79,7 +79,8 @@ run() {
     echo "== judge again on identical answers"
     ev same --label "$REJUDGE" --base "$FIRST" || return 1
     echo "== report $AA vs $FIRST"
-    ev report --label "$AA" --base "$FIRST" --split dev --fact-only || return 1
+    # FIRST predates the records (no provenance): the report prints what differs and pairs them anyway.
+    ev report --label "$AA" --base "$FIRST" --split dev --fact-only --allow-diff || return 1
 }
 
 if run; then echo "== done"; else echo "== failed (rc $?)"; fi

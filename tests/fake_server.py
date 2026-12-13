@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class FakeLLM:
-    def __init__(self, reply, model="fake-model", stream_chunks=None, status=None, delay=0.0, loading=0, wake=0, health=True, drop=0):
+    def __init__(self, reply, model="fake-model", stream_chunks=None, status=None, delay=0.0, loading=0, wake=0, health=True, drop=0, props=None):
         self.reply = reply  # (messages, body) -> str
         self.model = model
         self.status = status  # router-style model status ("loaded", "sleeping"); None = a plain server
@@ -15,6 +15,7 @@ class FakeLLM:
         self.health = health  # False: no /health route, as on servers other than llama-server
         self.wake = wake  # asleep: /health is ok, the first POST answers 503 and starts a load of `wake` health calls
         self.drop = drop  # the next `drop` POSTs close the connection unanswered, as llama-server aborting a failed wake
+        self.props = props  # the /props reply of a llama-server; None = no /props route
         self.requests: list[dict] = []
         handler = self._handler()
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -44,6 +45,8 @@ class FakeLLM:
                     if fake.status:
                         entry["status"] = {"value": fake.status}
                     self._json({"data": [entry]})
+                elif self.path.endswith("/props") and fake.props:
+                    self._json(fake.props)
                 elif self.path.endswith("/health") and fake.health:
                     if fake.loading:
                         fake.loading -= 1
