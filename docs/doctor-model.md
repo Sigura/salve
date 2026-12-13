@@ -509,7 +509,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
 | `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100) | dev | pending | pending | – | – | – | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | pending |
 | `research-dev-r1` / `-r2` (search only, no hop, one / two planning rounds, same day) | dev | pending | – | – | – | pending | r1 0.28-0.38; r2 − r1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | pending |
-| `research-dev-hop-write-num` (the writer A's answers on 29 numeric facts, fact judge with the numeric rule) | dev | – | pending | – | – | – | 48 of 87 right before; flips yes→no 3-10, no→yes 0-3 | pending |
+| `research-dev-hop-write-num` (the writer A's answers on 29 numeric facts, fact judge with the numeric rule) | dev | – | 0.506 (0.517, 0.517, 0.483) | – | 14/29 | – | 48 of 87 right before; flips yes→no 3-10, no→yes 0-3 | **4** yes→no on **2** questions (rs-rk-08 ×3, rs-rk-06 ×1), **0** no→yes: as expected; 48 → 44 of 87. Over 2 flips: the numeric prompt is judge 1's fact prompt for new rows |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -2543,3 +2543,37 @@ after the other on GPU 1. This measures the second round on the search alone, as
 also runs the hop, so a pass here still needs the full row with the hop. Expected, replacing item 2's numbers:
 r1 found 0.28-0.38 (as `research-dev-retry` 0.322 and `research-dev-plan-a`); r2 − r1 +0.00 to +0.06, questions
 gained 1-3, lost 0-2, +10-30 s a run (~30-60 s a run in all). The bar is unchanged: +0.08 found with no question lost.
+
+## Research loop: numeric fact-judge rule, result (`research-dev-hop-write-num`, scored 2026-12-13 21:05)
+
+Against item 3 of "the owner's follow-ups to the noise floor". Judge 1, fact only, the 87 stored answers of
+`research-dev-hop-write` on the 29 numeric dev facts (identical answers: 87 of 87), judged again with
+`--fact-prompt numeric`.
+
+| | expected | result |
+|---|---|---|
+| yes→no | 3-10 | **4 runs on 2 questions** |
+| no→yes | 0-3 | **0** |
+| fact right on the 87 | 48 before | 44 (0.506; per seed 0.517, 0.517, 0.483) |
+
+- rs-rk-08 (fact: about double the odds of stroke, OR 2.04), seeds 0-2: the answers give a 41% higher risk and pooled
+  RRs of 1.55-2.16. The old prompt took them as the fact; the numeric rule reads them as another measure with another
+  value. This is the case the rule was written for.
+- rs-rk-06 seed 2 (fact: mortality higher, RR 1.49 after 14.5 years, no increase in cancer risk): the answer says
+  mortality was higher without the number. The rule here makes the judge stricter on a missing number, not only on
+  tolerance; seeds 0 and 1 of the same question kept their verdicts.
+- rs-dx-05, the question that prompted the rule, was already "no" on all three seeds of this label under the old
+  prompt, so it shows no flip here (its flips were on the A/A label's gate texts).
+- Counted by question: 2 of 29. One sample of a prompt change, not judge noise: the same prompt flipped 0 of 30
+  verdicts on identical answers (`-rj0`).
+
+**Decision, by the rule written before the run** (more than 2 flips): the numeric prompt becomes judge 1's fact prompt
+for new rows. Any dev base a new row is paired with is rejudged with it first (`report` refuses mismatched judge
+records), and held out is rejudged once with it. On this label, fact right moves 0.567 → 0.522 (51 → 47 of 90); every
+earlier dev and held-out number stays as recorded under the old prompt until it is rejudged. Not measured: whether the
+rule changes any comparison between arms (both sides of a pair move together on identical questions; that is checked
+when a base is rejudged).
+
+Labels `research-dev-hop-write`, `research-dev-hop-write-num`; recount with `PYTHONPATH=src python
+eval/research_eval.py same --label research-dev-hop-write-num --base research-dev-hop-write --split dev`; traces and
+verdicts in `eval/results/research/` (not in the repo, kept until deleted by hand).
