@@ -148,12 +148,12 @@ def test_server_without_health_route_still_answers():
         assert Pipeline(settings(m.url)).consult("c", "q")["answer"] == "ok"
 
 
-def test_page_and_readme_carry_the_usage_examples():
+def test_page_and_usage_doc_carry_the_usage_examples():
     from salve.examples import EXAMPLES
     with FakeLLM(lambda m, b: "ok") as m:
         page = TestClient(create_app(Pipeline(settings(m.url)))).get("/").text
     assert "/*EXAMPLES*/" not in page and json.dumps(EXAMPLES[0]["text"]) in page
-    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    readme = (Path(__file__).resolve().parents[1] / "docs" / "usage.md").read_text()
     for e in EXAMPLES:
         assert e["text"] in readme and e.get("then", "") in readme
 
