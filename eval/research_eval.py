@@ -388,7 +388,7 @@ def judge_support(chat: Chat, trace: dict) -> list[dict]:
 
 
 def score(args) -> int:
-    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800)
     judge_rec = {**server_record(args.judge_url, args.judge_key_file),
                  **({"fact_prompt": args.fact_prompt} if args.fact_prompt != "base" else {})}
     scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
@@ -442,7 +442,7 @@ def support_check(args) -> int:
     """Each support judge in `--variants` on the hand-labelled cited sentences of a label (support_labels.jsonl: id,
     seed, sentence, label supported/unsupported, borderline), into support_check-<variant>.jsonl; prints per judge
     its "no" verdicts, the share of them the labels call supported (the bar), and the labelled-unsupported it finds."""
-    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800)
     labels = read_jsonl(RESULTS / args.label / "support_labels.jsonl")
     texts = {}
     for r in labels:
@@ -616,7 +616,7 @@ def reference_hit(item: dict, hits: list[dict]) -> dict | None:
 def failures(args) -> int:
     by_id = {it["id"]: it for it in items("dev")}
     scores = {(r["id"], r["seed"]): r for r in read_jsonl(RESULTS / args.label / "scores.jsonl")}
-    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model) if args.judge_url else None
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800) if args.judge_url else None
     roles: dict[str, list[str]] = {r: [] for r in ("planner", "reader", "writer", "writer unsupported", "gate turn 0",
                                                     "gate stripped")}
     traces = [json.loads(p.read_text()) for p in sorted((RESULTS / args.label).glob("seed*/*.json"))]
@@ -665,7 +665,7 @@ class Support:
     """The judge's support verdict per cited sentence of a stored answer, kept in <label>/gate_support.jsonl; None
     when it is not cached and there is no judge."""
     def __init__(self, label: str, args):
-        self.chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model) if args.judge_url else None
+        self.chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800) if args.judge_url else None
         self.path = RESULTS / label / "gate_support.jsonl"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.cache = {(r["id"], r["seed"], r["sentence"]): r["supported"] for r in read_jsonl(self.path, repair=True)}
@@ -1019,7 +1019,7 @@ def gate_fact(args) -> int:
     """Answers the gate sent back for a rewrite: the fact verdict on the first checked text against the final answer's
     (from facts.jsonl or scores.jsonl), so a rewrite that drops the reference fact shows. Needs traces whose gate events
     carry their text; verdicts on the first texts go to gate_facts.jsonl."""
-    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model)
+    chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800)
     by_id = {it["id"]: it for it in load()}
     final = {(r["id"], r["seed"]): r["fact_right"] for name in ("facts.jsonl", "scores.jsonl")
              for r in read_jsonl(RESULTS / args.label / name)}

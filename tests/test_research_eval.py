@@ -491,7 +491,7 @@ def test_support_check_scores_each_judge_against_the_labels(monkeypatch, tmp_pat
     (tmp_path / "L" / "support_labels.jsonl").write_text("".join(json.dumps(r) + "\n" for r in labels))
     sent = []
     class Chat:
-        def __init__(self, *a):
+        def __init__(self, *a, **kw):
             pass
         def complete(self, messages, **kw):
             sent.append((messages[0]["content"], kw))
