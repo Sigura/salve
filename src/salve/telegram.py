@@ -612,8 +612,8 @@ class Bot:
             self.research_answer(p["where"], p["text"], p["mid"])
 
     def translate_answer(self, cq: dict, msg: dict, language: str) -> None:
-        """The message the button is on, translated by the doctor, as a reply to it (plain text: Telegram hands the
-        message back without its formatting)."""
+        """The message the button is on, translated by the doctor, as a rich message replying to it: the doctor gets
+        the message as Markdown (`message_text`) and its Markdown translation is rendered like an answer."""
         self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Translating into {language}…")
         topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
         where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
@@ -623,8 +623,9 @@ class Bot:
         except (httpx.HTTPError, KeyError, IndexError) as e:
             self.call("sendMessage", **where, text=f"Translation failed: {type(e).__name__}: {str(e)[:200]}")
             return
-        for piece in split(text or "(empty translation)"):
-            self.call("sendMessage", **where, text=piece, reply_parameters={"message_id": msg["message_id"]})
+        for piece in split(text or "(empty translation)", RICH_CHARS):
+            self.call("sendRichMessage", **where, rich_message={"markdown": piece}, reply_markup=DELETE_KEYS,
+                      reply_parameters={"message_id": msg["message_id"]})
         log.info("telegram: translated into %s in=%d out=%d", language, len(message_text(msg)), len(text))
 
     def continue_answer(self, cq: dict, msg: dict) -> None:
