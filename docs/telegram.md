@@ -53,6 +53,7 @@ Turn on topics in @BotFather: `/mybots`, the bot, Bot Settings, Threaded Mode, T
 | `/project` | which project and chat this topic is on |
 | `/new`, `/clear` | start a new chat in the topic's project; the old one stays saved |
 | `/resume`, `/resume N` | list the project's last 10 chats; continue chat N of that list |
+| `/context` | how much of the model's context the next question is sent with: system prompt and stance, project documents, chat history (characters and estimated tokens), against the model window |
 | `/consilium QUESTION` | answer with second opinions from the panel (`SALVE_PANEL`) |
 | `/research QUESTION` | an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat |
 | `/polish QUESTION`, `/po` | the doctor rewrites the question for a clearer answer; then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close |

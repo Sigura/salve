@@ -153,6 +153,24 @@ def test_topics_are_projects_saved_across_restarts(tmp_path):
     assert tg.texts()[-1].startswith("Recent chats:\n1. A title (")
 
 
+def test_context_shows_what_the_next_question_is_sent_with(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.lib.add_doc(b.lib.create_project("Mom")["slug"], "meds.md", "Takes warfarin 5 mg.")
+        b.handle({"message_id": 1, "chat": {"id": -100}, "from": {"id": 7}, "message_thread_id": 9,
+                  "is_topic_message": True, "forum_topic_created": {"name": "mom"}})
+        b.handle(message("/context", topic=9, name=False))
+        b.handle(message("can she take ibuprofen?", topic=9, name=False))
+        b.handle(message("and paracetamol?", topic=9, name=False))
+        b.handle(message("/context", topic=9, name=False))
+    first, last = [t for t in tg.texts() if t.startswith("Context of this topic\n")]
+    assert "Project Mom, chat (none), stance standard\n" in first and "• chat history: no chat yet\n" in first
+    assert "Model window: 16,384 tokens, up to 2,500 of them for the answer." in first
+    assert "• documents: 1, whole: 20 characters ≈ 6 tokens\n" in last
+    assert "• chat history: 4 of 4 messages, " in last and "chat A title, stance standard" in last
+
+
 def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
     tg = FakeTelegram()
     with FakeLLM(seen) as m:
@@ -534,7 +552,7 @@ def test_setup_sets_the_command_menu_in_english_russian_and_with_users_for_the_a
     sets = [p for meth, p in tg.calls if meth == "setMyCommands"]
     assert b.username == "salve_bot"
     assert [(p.get("language_code"), "scope" in p) for p in sets] == [(None, False), (None, True), ("ru", False), ("ru", True)]
-    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "role", "help"]
+    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "role", "context", "help"]
     assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and sets[1]["commands"][-1]["command"] == "users"
     assert sets[2]["commands"][-1]["description"] == "Как пользоваться salve"
 

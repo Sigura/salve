@@ -22,7 +22,7 @@ import httpx
 
 from salve.library import DEFAULT_PROJECT, DOC_SUFFIXES, Library, NotFound, slugify, write_json
 from salve.examples import telegram_text
-from salve.pipeline import Pipeline
+from salve.pipeline import CHARS_PER_TOKEN, Pipeline, trim
 from salve.research import GATE_TURNS, OWN_KNOWLEDGE, Research
 
 log = logging.getLogger("salve")
@@ -43,6 +43,7 @@ COMMANDS = [  # (command, English, Russian): the menu shown when typing "/"
     ("research", "Answer from the medical literature, with sources", "Ответ по медицинской литературе, с источниками"),
     ("polish", "The doctor rewrites your question first", "Доктор сначала переформулирует вопрос"),
     ("role", "Consultation stance: evidence, practice, conservative", "Позиция врача: доказательная, практическая, консервативная"),
+    ("context", "How much of the model's context this chat uses", "Сколько контекста модели занимает этот чат"),
     ("help", "How to use salve", "Как пользоваться salve"),
 ]
 ADMIN_COMMANDS = [("users", "Users let in with Allow; remove them", "Допущенные пользователи; удалить")]
@@ -77,6 +78,7 @@ Commands:
 /project: which project and chat this topic is on
 /new or /clear: start a new chat in this topic's project (the old one stays saved)
 /resume: the project's recent chats; /resume N continues chat N of that list
+/context: how much of the model's context this topic's chat, documents and stance take
 /consilium <question>: answer with second opinions from the panel of models
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
 /polish (or /po) <question>: the doctor rewrites the question for a clearer answer (its direction, the outcome, a ranked list \
@@ -481,7 +483,8 @@ class Bot:
             else:
                 self.call("sendMessage", **where, text="/users works only in the admin's chat.")
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po", "/role"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po", "/role",
+                                       "/context"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
@@ -502,6 +505,8 @@ class Bot:
             self.role_command(where, key, rest)
         elif command == "/resume":
             self.resume(where, key, slug, rest)
+        elif command == "/context":
+            self.context_command(where, key, slug)
         elif command == "/consilium":
             if rest:
                 self.answer(where, key, slug, rest, "panel", mid, about)
@@ -821,6 +826,50 @@ class Bot:
             self.link(key, slug)
             self.call("sendMessage", **where, text=f"This topic is now project {pname}, with a new chat.")
             self.role_picker(where, key)
+
+    def context_command(self, where: dict, key: str, slug: str) -> None:
+        """What the next question is sent with, measured as `_answer` builds it, in characters and estimated tokens."""
+        s = self.pipe.s
+        role = self.role_of(key)
+        stance = self.pipe.stance(role) if role else ""
+        cid = self.topics[key]["chat"]
+        c = self.lib.chat(slug, cid) if cid and self.chat_exists(slug, cid) else None
+        saved = [m for m in (c or {}).get("messages", []) if "truncated" not in m.get("issues", [])]
+        doc_budget = s.history_chars // 3
+        docs = [len(self.lib.doc_path(p, n).read_text(errors="replace")) for p, n in self.lib.context_docs(slug)]
+        doc_chars = min(sum(docs), doc_budget)
+        kept = trim(saved, s.history_chars - doc_chars - len(stance)) if saved else []
+        hist_chars = sum(len(m["content"]) for m in kept)
+        system = len(self.pipe.system) + len(stance)
+        room = s.ctx_tokens - s.max_tokens
+        used = round((system + doc_chars + hist_chars) / CHARS_PER_TOKEN)
+
+        def tok(chars: int) -> str:
+            return f"{chars:,} characters ≈ {round(chars / CHARS_PER_TOKEN):,} tokens"
+        if not docs:
+            doc_line = "none"
+        elif sum(docs) <= doc_budget:
+            doc_line = f"{len(docs)}, whole: {tok(sum(docs))}"
+        else:
+            doc_line = (f"{len(docs)}, {sum(docs):,} characters: over the {doc_budget:,}-character budget, only the "
+                        f"parts closest to the question go in, up to {tok(doc_budget)}")
+        if c is None:
+            hist_line = "no chat yet"
+        else:
+            left = len(saved) - len(kept)
+            hist_line = f"{len(kept)} of {len(saved)} messages, {tok(hist_chars)}" + (
+                f" (the oldest {left} left out)" if left else "")
+        text = (f"Context of this topic\n"
+                f"Project {self.lib.project(slug)['name']}, chat {(c or {}).get('title') or (c or {}).get('id') or '(none)'}, "
+                f"stance {role or STANDARD}\n"
+                f"Model window: {s.ctx_tokens:,} tokens, up to {s.max_tokens:,} of them for the answer.\n\n"
+                f"Sent with the next question ({CHARS_PER_TOKEN} characters a token):\n"
+                f"• system prompt and stance: {tok(system)}\n"
+                f"• documents: {doc_line}\n"
+                f"• chat history: {hist_line}\n"
+                f"Total ≈ {used:,} of {room:,} tokens ({100 * used / room:.0f}%), before the question itself "
+                "and the differential brief.")
+        self.call("sendMessage", **where, text=text)
 
     def chat_exists(self, slug: str, cid: str) -> bool:
         try:
