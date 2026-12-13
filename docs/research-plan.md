@@ -75,10 +75,13 @@ Only the search terms leave the machine, never the question or the conversation.
    writer as exact lines, at most 2 fix turns; what still fails loses its citation and is marked as the model's own
    knowledge.
 6. **Reviewer** (another model than the writer, from `SALVE_PANEL`): question, notes and answer only; `OK` or at most
-   10 lines of `sentence N: problem -> fix`. Each flag is judged before a rewrite. Added only if its replay row pays.
+   10 lines of `sentence N: problem -> fix`. Each flag is judged before a rewrite. **Closed** (2026-12-05): balanced
+   accuracy 0.500 on 125 hand labels, under its 0.55 bar; llm_coder's reviewer scored 0.50 too and joining only after
+   a failure gave no gain there, so it is not reopened without a new idea.
 
 Rules files `salve/rules/{planner,reader,writer,reviewer}.md` are appended to each role's prompt, start empty and get
-lines only from counted failures (Prompt 4, step 3).
+lines only from counted failures (Prompt 4, step 3). Four rules were tried (planner concepts, writer numbers, writer
+overclaims, planner prompts B/C), all out; no more prompt rules for the doctor as planner or writer without a new idea.
 
 Served as `POST /research` (SSE: plan, hits, notes, gate results, answer), `/research QUESTION` in the bot, a toggle
 on the chat page. Real conversations never go to disk; eval runs store their whole trace.
@@ -111,7 +114,7 @@ on the chat page. Real conversations never go to disk; eval runs store their who
 3. The gate, first replayed over stored answers (catch share, zero false alarms on reference answers), then the row
    with and without it.
 4. Failure counts per role (dev only), rules files, their replay and end-to-end rows (held out).
-5. The reviewer: replay balanced accuracy, then end to end.
+5. The reviewer: replay balanced accuracy, then end to end. Closed after the replay (0.500); no end-to-end row.
 6. `salve/AGENTS.md` (under 40 lines): how to run the eval and replays, how a rule gets in and out, what the gate
    checks, the standing rules.
 
@@ -131,5 +134,8 @@ on the chat page. Real conversations never go to disk; eval runs store their who
    before it becomes the app's writer setting. Held out (2026-12-08): B vs A +0.011 / −0.006 (judge 1 / 2), fails the
    stay bar; the doctor is the app's writer again (owner, 2026-12-08).
 
-Decided: the loop runs on local models only; the doctor (E) writes, another scored panel model (MedGemma or stock
-Qwen3.8) reviews, and the switched pair is measured too. Open: whether PubMed eutils is allowed.
+Decided: the loop runs on local models only; the doctor (E) writes. Closed, not reopened without a new idea
+(2026-12-13, with llm_coder's results): the reviewer in the loop and the reviewer only on failure, the support judges
+as a gate, thinking for a checking role, token confidence as a flag for weak sentences or as a hint to the writer or a
+reviewer (llm_coder: AUC 0.55, no gain as a hint; the differential's option probabilities are not affected), more
+prompt rules for the doctor. Open: whether PubMed eutils is allowed.

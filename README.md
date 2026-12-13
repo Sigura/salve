@@ -67,9 +67,9 @@ go on), `hits` (at most 8 sources, with year, type, preprint and retraction flag
 section from openFDA; retracted papers are skipped), then `answer` (text with `[n]` citations and the sources
 listed). Each main, harms and review query is searched twice: Europe PMC's default ranking and, on title and
 abstract, sorted by citations, so classic trials come back. Only the search terms leave the machine. Hosts the
-research code may call are in `salve/hosts.txt`. Off until their eval rows pay: the gate (`gate` events: citations,
-numbers, preprints and Crossref records checked, failures rewritten or stripped of their citation) and a reviewer
-(another local model; `review` event). The plan is `docs/research-plan.md`; working rules, rules files and how a
+research code may call are in `salve/hosts.txt`. Off: the gate (opt-in; `gate` events: citations,
+numbers, preprints and Crossref records checked, failures rewritten or stripped of their citation). Closed: a reviewer
+(another local model; `review` event), balanced accuracy 0.500 on 125 hand-labelled sentences. The plan is `docs/research-plan.md`; working rules, rules files and how a
 rule gets in are in `salve/AGENTS.md`.
 
 Settings are `SALVE_*` environment variables (listed at the top of `src/salve/server.py`); a non-loopback

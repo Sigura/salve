@@ -6,7 +6,7 @@ order: `docs/research-plan.md`. Every measurement and decision: `docs/doctor-mod
 ## Standing rules
 - Write the expected result in `docs/doctor-model.md` before each batch of runs; compare after.
 - The 60 held-out questions never shape a rule, prompt, threshold or check. Failures are counted on dev only.
-- Loop roles run on local models only (the doctor writes; another scored panel model reviews).
+- Loop roles run on local models only (the doctor writes; the reviewer is closed: root CLAUDE.md, "Tried, no gain").
 - Only hosts in `salve/hosts.txt`; only search terms leave the machine. Eval traces go to disk, real conversations never.
 - GPU 1 is the doctor's card; take any other free card, or wait.
 

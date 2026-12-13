@@ -2304,3 +2304,18 @@ Expected:
 Rule from here on: a paired result is called an effect only if its net discordant runs (right only in the new arm
 minus right only in the base) exceed the A/A's discordant runs scaled to the same number of runs, and its bootstrap
 interval excludes 0. Otherwise it is written as within noise.
+
+## Research loop: search rounds, is there a deterministic trigger? (count on `research-dev-hop`, 2026-12-13 12:50)
+
+Owner's request: llm_coder gained 5.0 -> 9.5 of 12 from two more rounds with test output; a search round here needs a
+signal that the search missed, from tool output alone. Counted on stored traces and cached fact verdicts, no model
+calls (no expectation was written for a count; none of the numbers below sets a threshold).
+
+- 39 of 90 dev runs keep no reference. **0 of them have zero relevant notes**: 1 has 2, the rest 3-8 (mean 4.9).
+  Runs that keep the reference: 2-8 relevant notes (mean 4.5). No run has a failed query.
+- Of the 39: relevant notes and a wrong answer 28 runs (10 questions); relevant notes and a right answer 11 runs (5
+  questions).
+- So the reader's relevance marks do not separate a missed search from a hit, and nothing else in the tool output
+  does (no failed queries, the hit counts are full). **No deterministic trigger exists**; a round fired on "zero
+  relevant notes" would fire on 0 of 39. The replay as specified (rounds only when the trigger fires) has nothing to
+  run on; the owner decides whether to try rounds on every run instead or to close it.
