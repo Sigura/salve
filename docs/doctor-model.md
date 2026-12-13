@@ -2577,3 +2577,7 @@ when a base is rejudged).
 Labels `research-dev-hop-write`, `research-dev-hop-write-num`; recount with `PYTHONPATH=src python
 eval/research_eval.py same --label research-dev-hop-write-num --base research-dev-hop-write --split dev`; traces and
 verdicts in `eval/results/research/` (not in the repo, kept until deleted by hand).
+
+Consequence for the full-loop A/A (not run yet): it is scored with `FACT_PROMPT=numeric` and paired with
+`research-dev-hop-num`, a copy of `research-dev-hop`'s 90 traces judged with the same prompt (judge only). The
+expectation for the A/A (item 1) stands; its base fact right moves by the rejudge, which is reported next to it.
