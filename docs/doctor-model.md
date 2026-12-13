@@ -2372,6 +2372,6 @@ an arm needs a true gain of ~0.05 to have its interval clear 0 at all: **no arm 
 0.05 is started**. Proposal: 30-60 more held-out questions (same three kinds, same format, `research_set.py check`),
 run at 2 seeds instead of 3. 90-120 questions at 2 seeds cost about the same model time as 60 at 3-4 and narrow the
 interval by ~1/sqrt(1.5-2), to about ±0.04-0.045. Labelling cost: each question needs a reference found in Europe
-PMC or openFDA, the fact, and its verbatim sentence checked by `research_set.py check`; at the pace of the first set
-roughly 15-20 minutes of agent time a question plus the owner's audit of 5 per kind, so ~10-20 h of agent time and
+PMC or openFDA, the fact, and its verbatim sentence checked by `research_set.py check`; a guess, since the first set's
+labelling time was not recorded: ~15-20 minutes of agent time a question plus the owner's audit of 5 per kind, so ~10-20 h of agent time and
 ~1-2 h of the owner's.
