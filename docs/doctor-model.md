@@ -507,6 +507,9 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) / 0.489 (j2) | pending | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly); **−0.006** (−0.033 to +0.022) j2, 3 / 4: sign differs from j1 (expected same sign); j2 point < 0: **fails the stay bar** (doctor back as writer, the owner's call); quality pending |
 | `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** runs (3/1, p 0.625) on **3 of 30 questions** (2/1): the writer-step floor, below the expectation. 0 of 90 answers identical |
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
+| `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100) | dev | pending | pending | – | – | – | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | pending |
+| `research-dev-hop-s1` / `-s2` (search only, one / two planning rounds, same day) | dev | pending | – | – | – | pending | s1 0.50-0.62; s2 − s1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | pending |
+| `research-dev-hop-write-num` (the writer A's answers on 29 numeric facts, fact judge with the numeric rule) | dev | – | pending | – | – | – | 48 of 87 right before; flips yes→no 3-10, no→yes 0-3 | pending |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
 loop is far ahead of the doctor alone (0.83-0.85 vs 0.42-0.45); where it doesn't, the doctor alone is ahead, and
@@ -2489,3 +2492,45 @@ fact: the judge's tolerance for numbers is checked next (section "numeric facts"
 Labels `research-dev-hop-write-aa`; recount with `PYTHONPATH=src python eval/research_eval.py gate-fact --label
 research-dev-hop-write-aa --judge-url <judge>` (verdicts cached in `gate_facts.jsonl`, so a rerun makes no judge calls); traces in `eval/results/research/` of the
 main checkout (not in the repo).
+
+## Research loop: the owner's follow-ups to the noise floor (expected, written 2026-12-13 17:30 before the runs)
+
+Dev only, judge 1 (deepseek-v4.1-flash), fact right only. Held out is not touched until a dev rule is fixed.
+
+**What a seed changes.** The planner, the reader and the hop pick call the doctor at temperature 0, so a new seed does
+not change what they sample; only the writer samples (0.3). A full-loop rerun differs from the first run by what
+Europe PMC returns now (9 days after `research-dev-hop`, 2026-12-04), by the server's nondeterminism (parallel slots,
+another build since then: the old label has no records) and by the writer's seed. That is the floor for any arm run
+on another day than its base; for the split step and search changes, both arms run on the same day anyway.
+
+1. **Full-loop A/A**, `research-dev-hop-aa`: `research-dev-hop` again end to end (plan, search, hop, read, write;
+   seeds +100), paired with `research-dev-hop` (fact right 0.578, found 0.567, 16/30, 214 s). Expected:
+   - plans identical to the first run's in ≥ 60 of 90 runs (greedy; batching can still change a token);
+   - reference found changes in 0-8 of 90 runs (Europe PMC's index and citation counts moved), net within ±4;
+   - fact right discordant in 8-20 runs on 5-12 questions (the writer alone gave 4 runs on 3 questions; changed
+     notes add more), about even; paired difference within ±0.06, interval spanning 0.
+   This count replaces the writer floor for the split rows and any search change. If it comes out above 12
+   discordant questions, a dev effect needs more than that and most single-row dev results so far are within noise.
+2. **Second planning round**, search only (`SEARCH_ONLY=1`, ~30-60 s a run), `HOP=1` as in the app, both arms on the
+   same day, 3 seeds: `research-dev-hop-s1` (one round) and `research-dev-hop-s2` (`ROUNDS=2`: the planner sees its
+   queries, their hit counts and the kept titles, and adds 1-3 queries; all hits merge as before, 8 kept). Expected:
+   s1 found 0.50-0.62; s2 − s1 +0.00 to +0.06, questions gained 1-3, lost 0-2 (more queries in the same 8 slots can
+   push the reference out), +10-30 s a run. **Bar**: +0.08 found with no question lost; then a full row. Otherwise
+   it is closed in root `CLAUDE.md` ("Tried, no gain"). Most likely it is closed: 39 of 81 dev paper runs have the
+   reference in no query's top 100 (section "search rounds").
+3. **Numeric facts**: 29 of the 30 dev facts carry a number. Judge 1's fact prompt gets a tolerance rule
+   (`--fact-prompt numeric`: the same measure within two significant figures or an equivalent form such as RR 1.46 =
+   46% increase; another value or another measure with a different value is wrong). Rejudged: `research-dev-hop-write`'s
+   87 answers on those 29 questions, copied to `research-dev-hop-write-num`; flips counted with `same`. Before: 48 of
+   87 right. Expected: yes→no 3-10 (approximate or other-measure numbers taken as right, as on rs-dx-05), no→yes 0-3.
+   Decision: 2 flips or fewer, the base prompt stays. More, the numeric prompt becomes judge 1's fact prompt for new
+   rows; any dev base it is paired with is rejudged first (`report` refuses mismatched judge records), and held out is
+   rejudged once with it.
+
+Commands (the owner starts services; GPU 1 is the doctor's, and the research card must have ~21 GB free):
+- A/A: `devbox serve research-eval --llm local -- env SERVE_DEV=CUDAn LABEL=research-dev-hop-aa SPLIT=dev HOP=1
+  SEED_OFFSET=100 FACT_ONLY=1 BASE=research-dev-hop .claude/worktrees/research-split/scripts/research_eval.sh`
+- Rounds, one after the other on the same card: `LABEL=research-dev-hop-s1 SPLIT=dev HOP=1 SEARCH_ONLY=1`, then
+  `LABEL=research-dev-hop-s2 SPLIT=dev HOP=1 SEARCH_ONLY=1 ROUNDS=2`.
+- Numeric rejudge (judge only, no card): `LABEL=research-dev-hop-write-num SPLIT=dev JUDGE=only FACT_ONLY=1
+  FACT_PROMPT=numeric`.
