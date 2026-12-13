@@ -183,6 +183,11 @@ def research_markdown(text: str, writer: str) -> list[str]:
     return split(md + f"\n\n{tail}(Written by {writer}.)", RICH_CHARS)
 
 
+def replying(mid: int | None) -> dict:
+    """Send as a reply to message `mid` when there is one; still sent if that message is gone."""
+    return {"reply_parameters": {"message_id": mid, "allow_sending_without_reply": True}} if mid else {}
+
+
 def split(text: str, size: int = MSG_CHARS) -> list[str]:
     """Pieces of at most `size` characters, cut at a line break where there is one in the second half."""
     out = []
@@ -465,17 +470,18 @@ class Bot:
         command, _, rest = text.partition(" ")
         command = command.split("@")[0].lower() if command.startswith("/") else ""
         rest = rest.strip()
+        to = {**where, **replying(msg.get("message_id"))}
         if command == "/start" and rest:
             self.start_link(where, key, topic, msg, rest)
             return
         if command in ("/start", "/help"):
             admin = sender.get("id") in self.users and chat == self.admin
-            self.call("sendMessage", **where, text=HELP + (ADMIN_HELP if admin else ""))
+            self.call("sendMessage", **to, text=HELP + (ADMIN_HELP if admin else ""))
             if command == "/start":
-                self.role_picker(where, key)
+                self.role_picker(to, key)
             return
         if command == "/project":
-            self.project_command(where, key, topic, msg, rest)
+            self.project_command(to, key, topic, msg, rest)
             return
         if command == "/users":
             if self.in_admin_chat(sender, msg):
@@ -485,7 +491,7 @@ class Bot:
             return
         if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po", "/role",
                                        "/context"):
-            self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
+            self.call("sendMessage", **to, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
         asks = rest if command in ("/consilium", "/research", "/polish", "/po") else "" if command else text
@@ -494,36 +500,36 @@ class Bot:
         mid = msg.get("message_id") if asks else None
         about = about_text(msg)
         if slug is None:
-            self.call("sendMessage", **where, text="This topic is not on a project yet: send /project NAME here.")
+            self.call("sendMessage", **to, text="This topic is not on a project yet: send /project NAME here.")
         elif command in ("/new", "/clear"):
             self.topics[key]["chat"] = None
             write_json(self.state_file, self.topics)
-            self.call("sendMessage", **where, text=f"New chat in project {self.lib.project(slug)['name']}. "
-                                                   "Ask a new question.\n\n" + telegram_text())
-            self.role_picker(where, key)
+            self.call("sendMessage", **to, text=f"New chat in project {self.lib.project(slug)['name']}. "
+                                                "Ask a new question.\n\n" + telegram_text())
+            self.role_picker(to, key)
         elif command == "/role":
-            self.role_command(where, key, rest)
+            self.role_command(to, key, rest)
         elif command == "/resume":
-            self.resume(where, key, slug, rest)
+            self.resume(to, key, slug, rest)
         elif command == "/context":
-            self.context_command(where, key, slug)
+            self.context_command(to, key, slug)
         elif command == "/consilium":
             if rest:
                 self.answer(where, key, slug, rest, "panel", mid, about)
             else:
-                self.call("sendMessage", **where, text="Usage: /consilium <question>")
+                self.call("sendMessage", **to, text="Usage: /consilium <question>")
         elif command == "/research":
             if self.research is None:
-                self.call("sendMessage", **where, text="Research is off in this salve.")
+                self.call("sendMessage", **to, text="Research is off in this salve.")
             elif rest:
                 self.research_answer(where, rest, mid)
             else:
-                self.call("sendMessage", **where, text="Usage: /research <question>")
+                self.call("sendMessage", **to, text="Usage: /research <question>")
         elif command in ("/polish", "/po"):
             if rest:
                 self.offer_polish(where, key, slug, rest, mid)
             else:
-                self.call("sendMessage", **where, text="Usage: /polish <question>")
+                self.call("sendMessage", **to, text="Usage: /polish <question>")
         elif russian(text):
             self.offer_translation(where, key, slug, text, about, mid)
         else:
@@ -562,7 +568,7 @@ class Bot:
                 mid: int | None = None) -> None:
         row = ([{"text": "📋 Copy", "copy_text": {"text": text}}] if len(text) <= COPY_MAX else [])
         row += actions + [{"text": "✖️ Close", "callback_data": "tr-close"}]
-        sent = self.call("sendMessage", **where, text=f"{title}:\n<code>{html.escape(text)}</code>",
+        sent = self.call("sendMessage", **where, **replying(mid), text=f"{title}:\n<code>{html.escape(text)}</code>",
                          parse_mode="HTML", reply_markup={"inline_keyboard": [row]})
         self.previews[(where["chat_id"], sent["message_id"])] = {"where": where, "key": key, "slug": slug, "text": text,
                                                                  "about": about, "mid": mid}
@@ -951,7 +957,7 @@ class Bot:
                         send("editMessageText", piece, chat_id=where["chat_id"], message_id=shown[i][0])
                         shown[i] = (shown[i][0], piece)
                 else:
-                    reply = {"reply_parameters": {"message_id": view["reply"]}} if view and not shown else {}
+                    reply = {} if shown else replying(view["reply"] if view else question)
                     shown.append((send("sendRichMessage", piece, **where, **reply)["message_id"], piece))
             if drafting:
                 send("sendRichMessageDraft", pieces[-1], **where, draft_id=draft)
@@ -1024,7 +1030,8 @@ class Bot:
             self._research_answer(where, text, mid)
 
     def _research_answer(self, where: dict, text: str, mid: int | None) -> None:
-        status = self.call("sendMessage", **where, text="Planning the search…", reply_markup=NO_KEYS)["message_id"]
+        status = self.call("sendMessage", **where, **replying(mid), text="Planning the search…",
+                           reply_markup=NO_KEYS)["message_id"]
         last, read, total = time.monotonic(), 0, 0
 
         def progress(line: str, force: bool = False, done: bool = False) -> None:

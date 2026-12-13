@@ -38,6 +38,8 @@ Turn on topics in @BotFather: `/mybots`, the bot, Bot Settings, Threaded Mode, T
   answer cut at the length limit, ▶️ Continue.
 - A new topic, `/start` and `/new` show the topic's stance with a button per stance. An answer under a stance ends
   with a line naming it; the stance is saved with the turn.
+- The bot's answers and its replies to commands are replies to your message (still sent if you deleted it); in a
+  private chat the draft becomes that reply when the answer ends.
 - Reply to a message, or quote part of it, to ask about exactly that: the quoted text goes in front of the question
   (plain questions and `/consilium`; not `/research` or `/polish`).
 - 👍 or 👎 on an answer is saved as its `rating` in the chat file; taking the reaction back removes it.

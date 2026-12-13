@@ -170,6 +170,8 @@ def test_context_shows_what_the_next_question_is_sent_with(tmp_path):
     assert "Model window: 16,384 tokens, up to 2,500 of them for the answer." in first
     assert "| documents: 1, whole | 20 | 6 |\n" in last
     assert "| chat history: 4 of 4 messages | " in last and "chat **A title**, stance **standard**" in last
+    replies = [p.get("reply_parameters") for meth, p in tg.calls if meth in ("sendMessage", "sendRichMessage")][-4:]
+    assert replies == [{"message_id": 1, "allow_sending_without_reply": True}] * 4
 
 
 def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
@@ -717,7 +719,7 @@ def test_other_view_answers_as_a_reply_without_changing_the_stance_or_the_saved_
         b.on_button(topic_button(keys["inline_keyboard"][-1][1]["callback_data"], mid, keys))
         reply = [p for meth, p in tg.calls if meth == "sendRichMessage"][-1]
         b.handle(message("rash", topic=5))
-    assert reply["reply_parameters"] == {"message_id": mid}
+    assert reply["reply_parameters"] == {"message_id": mid, "allow_sending_without_reply": True}
     assert [t for t in tg.messages.values() if t.startswith("evidence")] == [
         "evidence seen ['cough', 'fever']\n\n_Stance: evidence._"]
     assert [p for meth, p in tg.calls if meth == "editMessageReplyMarkup" and p["message_id"] == mid][-1][
