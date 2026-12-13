@@ -505,7 +505,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-draft` (control D, the doctor revises its own answer) | dev | 0.567 | 0.533 (j1) / 0.400 (j2) | – | 13/30 | 42 | vs A −0.03 to +0.05 (j1) | **−0.033** under both judges: lower edge; the draft mode adds nothing, C's gain is deepseek's |
 | `research-hop-write` (held-out writer A, the doctor) | held out | 0.556 | 0.672 (j1) / 0.494 (j2) | pending | 34/60 | 10 | fact right 0.62-0.71; quality 0.74-0.82 | fact **in** range; quality pending |
 | `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) / 0.489 (j2) | pending | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly); **−0.006** (−0.033 to +0.022) j2, 3 / 4: sign differs from j1 (expected same sign); j2 point < 0: **fails the stay bar** (doctor back as writer, the owner's call); quality pending |
-| `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** (3/1, p 0.625): noise floor below the expectation. 0 of 90 answers identical |
+| `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** runs (3/1, p 0.625) on **3 of 30 questions** (2/1): the writer-step floor, below the expectation. 0 of 90 answers identical |
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
 
 The new search beats the old loop on fact right and quality, more than expected. Where it finds the reference the
@@ -2272,6 +2272,8 @@ automatic split.
 - **Bar** for on by default in the app's `/research`: split empty ≤ 1 of 8 and fewer than base, and the split fires
   on ≤ 2 of 30 narrow dev questions. If the narrow count fails, the split prompt is revised once on dev and the count
   rerun; the fact-right rows are not rerun (a question that does not split runs the same code as before).
+- 2026-12-13 (owner): `split=True` is out of `server.py` until the three rows pass this bar; the switch stays in
+  the code and the eval (`SUBS=1`). The rows are compared against the full-loop A/A floor, not the writer floor.
 
 ## Consultation stances, dev row (expected, written 2026-12-13 07:00 before the runs)
 
@@ -2435,27 +2437,37 @@ Against the expectation written before the run (section "noise floor, A/A writer
 | rejudge: verdicts flipped on identical answers (`-rj0` vs A, seed 0) | 0-2 of 30 | **0 of 30** (30 identical answers) |
 | time | replays ~30 min, judge ~1 h | replays 25 min (12:19-12:45, probes included); judge ~3 h for 120 verdicts (~1.5-2 min each, `research-hscore` on the same judge) |
 
-What it means:
-- With other seeds the doctor writes a different answer every time (0 of 90 identical), but the reference fact is
-  right or wrong the same way in 86 of 90 runs. On this set the writer's sampling moves fact right by about 4 runs in
-  90, a quarter to half of what was expected. The judge adds nothing on identical answers (0 of 30 flipped here, 1 of
-  84 on 2026-12-06).
-- One A/A sample; another could show 2-8 discordant runs. The bar below uses 4 and is revisited if a second A/A
-  comes out higher.
+What it means (rewritten 2026-12-13 after the owner's review):
+- What this floor is: the **writer step's run noise on fixed notes** (same plan, search and notes; only the writer's
+  seed changed), one A/A sample, dev, judge 1. It applies only to arms that vary the writer step; the split step and
+  search changes need the full-loop floor (planned, section "full-loop A/A").
+- Every answer's wording changed (0 of 90 identical), and the fact verdict changed in **4 of 90 runs on 3 of 30
+  questions** (2 better, 1 worse). A count of 4 from one sample is compatible with a true count of about 1-10 per 90.
+- Two uncertainties, reported apart. **Run noise** (this A/A) is small for the writer step. **Question sampling** (the
+  bootstrap interval over 30 questions) is unchanged by it: low run noise does not narrow the interval, and an effect
+  needs both.
+- The judge flipped 0 of 30 verdicts on identical answers (true rate up to ~10%), 1 of 84 on 2026-12-06.
 - The record check works: the report printed every setting that differs from the older label, which has no records,
   and paired them only with `--allow-diff`.
 
-Rule applied to the earlier dev writer arms (judge 1, against `research-dev-hop-write`, 90 runs each). An effect needs
-net discordant runs above 4 and a bootstrap interval that excludes 0:
+Rule applied to the earlier dev writer arms (judge 1, against `research-dev-hop-write`, 30 questions x 3 seeds).
+Discordance is counted by question first (30 questions x 3 seeds are not 90 independent runs). An effect needs a net
+count of questions better minus worse above the A/A's 3 discordant questions, and a bootstrap interval that excludes 0:
 
-| arm | discordant (new / base) | net | interval | under the rule |
-|---|---|---|---|---|
-| B, deepseek writes (`-write-ds`) | 9 / 1 | +8 | +0.011 to +0.189 | **effect** |
-| C, deepseek revises (`-draft-ds`) | 18 / 6 | +12 | −0.000 to +0.278 | net above the floor, interval touches 0: **within noise** by the letter |
-| D, the doctor revises (`-draft`) | 5 / 8 | −3 | −0.144 to +0.067 | within noise |
+| arm | questions better / worse (net) | runs discordant (new / base) | interval | dev, under the rule | held out |
+|---|---|---|---|---|---|
+| A/A (`-write-aa`) | 2 / 1 (+1) | 3 / 1 | −0.022 to +0.089 | the floor | – |
+| B, deepseek writes (`-write-ds`) | 5 / 1 (+4) | 9 / 1 | +0.011 to +0.189 | dev-positive, just above the floor | **not reproduced**: +0.011 (j1), −0.006 (j2) |
+| C, deepseek revises (`-draft-ds`) | 10 / 5 (+5) | 18 / 6 | −0.000 to +0.278 | dev-positive, interval touches 0 | not run |
+| D, the doctor revises (`-draft`) | 5 / 5 (0) | 5 / 8 | −0.144 to +0.067 | no effect | not run |
 
-These dev verdicts do not change the held-out decision on the writer (section "held-out writer check"). The rule is
-for new rows from here on.
+B is an effect on dev that was not reproduced on held out (+0.011 / −0.006); **the doctor stays the writer**. B and C
+are both dev-positive and both unconfirmed. Nothing in the app changes from this table.
+
+Labels `research-dev-hop-write`, `-write-aa`, `-write-ds`, `-draft-ds`, `-draft`, `-write-rj0`; recount with
+`PYTHONPATH=src python eval/research_eval.py report --label <arm> --base research-dev-hop-write --split dev
+--fact-only --allow-diff`; traces in `eval/results/research/<label>/` of the main checkout (not in the repo, kept until
+deleted by hand).
 
 Gate before/after a rewrite (`gate-fact` on the A/A traces, done 16:20), against the expectation in "gate rounds":
 
@@ -2470,4 +2482,10 @@ Both losses are the same question and a judge borderline call, not a dropped cla
 not in the sources' text; the rewrite gives the same results as a hazard ratio of 1.64 and a rate ratio of 1.30. The
 reference fact is RR 1.46, which neither version states. The judge took "64% and 30% increases" as roughly the
 fact's size and the ratios as the wrong size. rs-dx-05 is also the one question whose verdict flipped on an identical
-answer on 2026-12-06. **The gate keeps its two turns**: in 26 rewrites it removed no reference fact the answer had.
+answer on 2026-12-06. No reference fact the answer had was lost in 26 rewrites (true rate up to ~10%), and none was
+gained. The gate keeps its two turns and stays opt-in; this does not show it helps fact right. rs-dx-05 is a numeric
+fact: the judge's tolerance for numbers is checked next (section "numeric facts").
+
+Labels `research-dev-hop-write-aa`; recount with `PYTHONPATH=src python eval/research_eval.py gate-fact --label
+research-dev-hop-write-aa --judge-url <judge>` (verdicts cached in `gate_facts.jsonl`, so a rerun makes no judge calls); traces in `eval/results/research/` of the
+main checkout (not in the repo).

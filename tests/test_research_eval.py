@@ -32,6 +32,7 @@ def doctor_and_judge(messages, body):
 
 def setup(monkeypatch, tmp_path):
     monkeypatch.setattr(research_eval, "RESULTS", tmp_path)
+    monkeypatch.setattr(research_eval, "WATCH", tmp_path / "watch.jsonl")
     monkeypatch.setattr(research_eval, "load", lambda: ITEMS)
     real = research_eval.Research
     monkeypatch.setattr(research_eval, "Research", lambda *a, **kw: real(*a, web=recorded([]), **kw))
@@ -212,7 +213,13 @@ def test_second_sample_replay_offsets_the_seed_and_report_counts_discordant_runs
     facts.write_text("".join(json.dumps({**r, "fact_right": r["seed"] == 0}) + "\n" for r in rows))
     capsys.readouterr()
     assert research_eval.report(args(label="aa", base="base", fact_only=True)) == 0
-    assert "paired by id and seed: 2, right only in aa 0, only in base 1 (discordant 1, sign test p 1.000)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "paired by id and seed: 2, right only in aa 0, only in base 1 (discordant 1, sign test p 1.000)" in out
+    assert "without the watch list" not in out
+    (tmp_path / "watch.jsonl").write_text(json.dumps({"id": "rs-tx-02", "date": "2026-12-13", "why": "test"}) + "\n")
+    assert research_eval.report(args(label="aa", base="base", fact_only=True)) == 0
+    out = capsys.readouterr().out.split("without the watch list (1 questions):")
+    assert len(out) == 2 and "(discordant 1," in out[1]
     assert research_eval.same(args(label="aa", base="base")) == 0
     assert "fact verdicts on identical answers: 2 judged in both, flipped 1" in capsys.readouterr().out
 

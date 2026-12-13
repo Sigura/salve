@@ -76,6 +76,7 @@ from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, PER_QUERY, RULES, 
                             merge, pick, query_string, search, sentences)
 
 RESULTS = HERE / "results" / "research"
+WATCH = HERE / "data" / "research_watch.jsonl"  # questions a judge reads both ways: id, date, why
 ITEM_TRIES = 3  # a run question is tried again after a dropped connection, once the doctor answers again
 DOCTOR_WAIT = 900  # seconds to wait for the doctor's /health after a dropped connection before stopping the run
 CITE_RE = re.compile(r"\[(\d+)\]")
@@ -933,28 +934,41 @@ def report(args) -> int:
         print(f"| {label} | {args.split} | {summary(rs, keys)} |")
     if args.base:
         base = recs(args.base)
-        for key in keys[1:]:
-            a, b = per_question(mine, key), per_question(base, key)
-            qs = sorted(set(a) & set(b))
-            if not qs:
-                print(f"no questions scored for both {args.label} and {args.base}", file=sys.stderr)
+        watch = {r["id"] for r in read_jsonl(WATCH)}
+        for name, skip in [("", set()), (f" without the watch list ({len(watch)} questions)", watch)]:
+            if name and not skip & {r["id"] for r in mine + base}:
+                continue
+            m, bs = [r for r in mine if r["id"] not in skip], [r for r in base if r["id"] not in skip]
+            if not paired(args, keys, m, bs, name):
                 return 1
-            diffs = [a[q] - b[q] for q in qs]
-            ci = bootstrap(lambda idx: sum(diffs[i] for i in idx) / len(idx), len(qs))
-            wins, losses = sum(d > 0 for d in diffs), sum(d < 0 for d in diffs)
-            print(f"\n{key}: {args.label} - {args.base} = {sum(diffs) / len(diffs):+.3f} over {len(qs)} questions, "
-                  f"95% bootstrap interval {ci[0]:+.3f} to {ci[1]:+.3f}; better on {wins}, worse on {losses} "
-                  f"(sign test p {sign_test(wins, losses):.3f})")
-            if key == "fact_right":
-                a_runs = {(r["id"], r["seed"]): r[key] for r in mine}
-                b_runs = {(r["id"], r["seed"]): r[key] for r in base}
-                both = sorted(set(a_runs) & set(b_runs))
-                only_a = [k for k in both if a_runs[k] and not b_runs[k]]
-                only_b = [k for k in both if b_runs[k] and not a_runs[k]]
-                print(f"fact_right runs paired by id and seed: {len(both)}, right only in {args.label} {len(only_a)}, "
-                      f"only in {args.base} {len(only_b)} (discordant {len(only_a) + len(only_b)}, sign test p "
-                      f"{sign_test(len(only_a), len(only_b)):.3f})")
     return 0
+
+
+def paired(args, keys: tuple[str, ...], mine: list[dict], base: list[dict], name: str) -> bool:
+    if name:
+        print(f"\n{name.strip()}:")
+    for key in keys[1:]:
+        a, b = per_question(mine, key), per_question(base, key)
+        qs = sorted(set(a) & set(b))
+        if not qs:
+            print(f"no questions scored for both {args.label} and {args.base}", file=sys.stderr)
+            return False
+        diffs = [a[q] - b[q] for q in qs]
+        ci = bootstrap(lambda idx: sum(diffs[i] for i in idx) / len(idx), len(qs))
+        wins, losses = sum(d > 0 for d in diffs), sum(d < 0 for d in diffs)
+        print(f"\n{key}: {args.label} - {args.base} = {sum(diffs) / len(diffs):+.3f} over {len(qs)} questions, "
+              f"95% bootstrap interval {ci[0]:+.3f} to {ci[1]:+.3f}; better on {wins}, worse on {losses} "
+              f"(sign test p {sign_test(wins, losses):.3f})")
+        if key == "fact_right":
+            a_runs = {(r["id"], r["seed"]): r[key] for r in mine}
+            b_runs = {(r["id"], r["seed"]): r[key] for r in base}
+            both = sorted(set(a_runs) & set(b_runs))
+            only_a = [k for k in both if a_runs[k] and not b_runs[k]]
+            only_b = [k for k in both if b_runs[k] and not a_runs[k]]
+            print(f"fact_right runs paired by id and seed: {len(both)}, right only in {args.label} {len(only_a)}, "
+                  f"only in {args.base} {len(only_b)} (discordant {len(only_a) + len(only_b)}, sign test p "
+                  f"{sign_test(len(only_a), len(only_b)):.3f})")
+    return True
 
 
 def answer_of(trace: dict) -> str | None:

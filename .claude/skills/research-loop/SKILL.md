@@ -1,6 +1,6 @@
 ---
 name: research-loop
-description: Continue salve's research-loop work (PR #12; #9 and #10 are merged) in a fresh session - load the state from the repo, check the runs, send the 30-minute Telegram reports, write up finished rows against their expectations. Use when the user says /research-loop, "continue the research loop", or pastes an old research handoff.
+description: Continue salve's research-loop work (the open research PR, #20 since 2026-12-11) in a fresh session - load the state from the repo, check the runs, send the 30-minute Telegram reports, write up finished rows against their expectations. Use when the user says /research-loop, "continue the research loop", or pastes an old research handoff.
 ---
 
 # salve research loop
@@ -12,12 +12,12 @@ The state lives in files, not in a handoff prompt. Read, in this order, and noth
    scores against expectations` (every row against its expectation), and the last 3 sections (the pending
    expectations and latest results). Any other section only when a decision or an unchecked PR item needs it, by
    its heading.
-4. The open research PR (#12; #9 and #10 are merged), `mcp__devbox-gh__pr_status 12`: its `## Next` and unchecked
+4. The open research PR (#20; #9, #10 and #12 are merged), `mcp__devbox-gh__pr_status 20`: its `## Next` and unchecked
    `## Changes` items are the to-do list.
 
 Read 1-3 and run `scripts/research_status.sh` in one Bash call, in parallel with 4 and `mcp__devbox-jobs__serve_list`:
 ```
-cd /home/sigura/salve; d=docs/doctor-model.md
+cd /home/sigura/salve/.claude/worktrees/research-split; d=docs/doctor-model.md
 echo "--- AGENTS"; cat salve/AGENTS.md; echo "--- plan"; cat docs/research-plan.md
 echo "--- headings"; grep -n '^## ' $d
 echo "--- scores"; sed -n '/^## Research loop: scores against expectations/,/^## Research loop: baseline result/p' $d | sed '$d'
@@ -29,10 +29,12 @@ its own section is written. Start from the PR's `## Next`. Report to the user in
 finished since the PR was last updated, what runs, what is on them.
 
 ## Working rules
-- Branch `claude/research-ranking`, one open PR (#12); commit there, push with `mcp__devbox-gh__push`. After each finished
+- Worktree `.claude/worktrees/research-split`, branch `claude/research-split`, one open PR (#20); commit there, push with `mcp__devbox-gh__push`. After each finished
   piece: write it in `docs/doctor-model.md` against its expectation, commit, push, then re-fetch the PR body and
   update its checklist with `mcp__devbox-gh__update_pr`.
 - Write the expectation in `docs/doctor-model.md` and commit it before any run or replay it is for.
+- In the worktree, `salve` imports from the main checkout unless `PYTHONPATH=src` is set: run tests and eval commands
+  with it (`PYTHONPATH=src python -m pytest -q`).
 - New devbox services are the user's to start: give the exact `devbox serve ...` command. Commands that worked are in
   the doc and the PR; `scripts/research_eval.sh` lists its env switches (LABEL, SPLIT, GATE, JUDGE, RULES,
   NO_RESEARCH, REVIEWER_ID, SERVE_DEV). GPU 1 is the doctor's; GPU 0 runs the judge; GPU 3 is the research card.
@@ -49,7 +51,13 @@ finished since the PR was last updated, what runs, what is on them.
 - Long reads (traces, logs, judge outputs, many files) go to the `researcher` agent with a question that wants
   numbers back; keep raw dumps out of this session. Write-ups and commits stay here.
 
+## End of a batch
+- Before sending the owner a plain-words summary, check it against the result section line by line: every claim has
+  its number, split, n and held-out status; no claim is stronger than the section's own wording.
+- Once per PR, list in its body which root CLAUDE.md rules the batch used and which were broken; a rule not needed in
+  three batches is a candidate to drop.
+
 ## Measuring whether this setup helps
-At each handoff (end of a session), add one line to the PR #12 body under `## Workflow check`:
+At each handoff (end of a session), add one line to the open research PR's body under `## Workflow check`:
 `<date> | session start: tool calls until the first useful action | 30-min report: tool calls, approx. KB of tool
 output | missed events | handoff lost: yes/no`. The baseline is the session of 2026-12-01/02 (see that section).

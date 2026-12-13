@@ -7,22 +7,29 @@ Drawn from salve's results; sources in brackets (sections of docs/doctor-model.m
 1. Write the expected result in docs/doctor-model.md and commit it before any run or replay. (salve/AGENTS.md)
 2. Held out runs once per version and never shapes a rule; failures are counted on dev only. (Dev +0.089 for
    deepseek writing became +0.011 on held out: held-out writer check)
-3. A same-seed replay is not a second sample: 84 of 90 writer answers came back identical. Use `--seed-offset`
-   for a control. (noise floor)
-4. Retrieval limits the answers: fact right 0.83 where the reference is kept, 0.38 where not. Work on the search
-   side first. (citation hop, full dev row)
+3. A same-seed replay is not a second sample (84 of 90 writer answers identical): use `--seed-offset`. (noise floor)
+4. Retrieval limits answers (fact right 0.83 with the reference kept, 0.38 without): search side first. (citation hop)
 5. Fact right decides; quality carries a caveat: no support judge passes on 125 hand labels. (four support judges)
 6. Two judges, when a choice depends on the judge: deepseek and Qwen3.8 differ by 0.12-0.20 on the same answers,
    and once in sign. (each alone on dev; held-out writer check)
 7. A tool decides, not a reading: tests (`python -m pytest -q`) and `bash -n` before calling a change done.
+8. A default in the app (server.py, serve scripts) changes in the commit that records its result passing its bar,
+   never before; an untested switch stays opt-in.
 
 ## Reporting numbers
 
-8. Recount from the result files (`eval/research_eval.py report`), then write.
-9. Per-seed values next to every mean; mark single seeds and samples.
-10. An effect exceeds the A/A discordance and its interval excludes 0; else write "within noise". (noise floor)
-11. Name what else differs between arms: card, day, server flags and load, judge server and its restarts, code.
-12. If a result reverses a finding, fix every doc that states it and list them in the report.
+9. Recount from the result files (`eval/research_eval.py report`), then write. A result section ends with one line:
+   labels, the command that recounts it, where the traces live and how long they are kept.
+10. Per-seed values next to every mean. Every result in an owner summary carries its split and, for dev, its held-out
+    status: confirmed, not reproduced or not run. (Dev +0.089 was called "a real gain" after held out gave +0.011)
+11. Two uncertainties, apart: run noise (A/A discordance, by question first, then runs; a floor is named by the steps
+    it repeated and used only for arms that vary them) and question sampling (bootstrap interval). An effect exceeds
+    both; low run noise does not narrow the interval. Else "within noise". (noise floor)
+12. A zero or small count carries n and the rate it still allows (~3/n): "0 of 26, true rate up to ~10%"; no "safe"
+    or "never" from a count. Say what was not measured as plainly as what was.
+13. A question whose verdict flips on an identical answer, or that a judge reads both ways, goes into
+    eval/data/research_watch.jsonl (id, date, why); `report` prints results with and without it.
+14. Name what else differs between arms (card, day, server load, judge, code). A reversed finding: fix every doc.
 
 ## Tried, no gain
 
