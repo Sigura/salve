@@ -343,6 +343,8 @@ def test_start_and_clear_show_the_usage_examples(tmp_path):
     assert "/consilium 72-year-old with atrial fibrillation" in start and "/project Mom - cardiology" in start
     assert clear.startswith("New chat in project Topic 5. Ask a new question.\n\nExamples:\n\n1. A case")
     assert "then: Potassium came back 5.6 mmol/L." in clear and len(start) < 4096
+    assert "5. The same facts under another stance\n/role evidence, then:\n46-year-old woman" in start
+    assert "then 🔀 Other view → practice" in clear
 
 
 class FakeResearch:

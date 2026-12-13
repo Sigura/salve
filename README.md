@@ -107,6 +107,12 @@ person takes, as the doctor asks; follow-ups stay in the same chat.
    > Going by her discharge letter, which of her drugs interact with clarithromycin, and what could be used instead?
 
    Her documents go into every chat of the project; `/resume` lists its earlier chats and `/resume N` continues one.
+5. **The same facts under another stance.** In Telegram, `/role evidence` (or pick it on the stance buttons), then:
+   > 46-year-old woman, healthy, non-smoker: LDL 3.1 mmol/L, triglycerides 1.4 mmol/L, blood pressure 122/78. Should I take omega-3 fish oil to protect my heart?
+
+   Then 🔀 Other view → practice under the answer: the same question answered under that stance, as a reply, without
+   changing the topic's stance or the saved chat. Each answer ends with the stance it used and says when its
+   recommendation follows from the stance rather than from the facts. Over HTTP it is `"role": "evidence"`.
 
 Over HTTP, the first example with its follow-up:
 
@@ -116,6 +122,8 @@ curl -s localhost:8766/consult -H 'Content-Type: application/json' \
 curl -s localhost:8766/consult -H 'Content-Type: application/json' \
   -d '{"conversation": "dad", "text": "Potassium came back 5.6 mmol/L. What now, and when to recheck?"}'
 curl -s localhost:8766/forget -H 'Content-Type: application/json' -d '{"conversation": "dad"}'
+curl -s localhost:8766/consult -H 'Content-Type: application/json' \
+  -d '{"conversation": "fish", "role": "evidence", "text": "46-year-old woman, healthy, non-smoker: LDL 3.1 mmol/L, triglycerides 1.4 mmol/L, blood pressure 122/78. Should I take omega-3 fish oil to protect my heart?"}'
 ```
 
 ## Telegram bot

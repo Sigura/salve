@@ -472,7 +472,7 @@
   $('panel').onclick = () => { panel = !panel; $('panel').classList.toggle('on', panel); };
   for (const e of EXAMPLES) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'example';
-    const how = [e.panel ? 'With ⚖ Consilium.' : '', e.project ? `In a project such as "${e.project}" with her documents (📎).` : '', e.then ? 'Then: ' + e.then : ''].filter(Boolean).join(' ');
+    const how = [e.panel ? 'With ⚖ Consilium.' : '', e.project ? `In a project such as "${e.project}" with her documents (📎).` : '', e.role ? `In Telegram: /role ${e.role}, then 🔀 Other view → ${e.other}.` : '', e.then ? 'Then: ' + e.then : ''].filter(Boolean).join(' ');
     b.innerHTML = '<b>' + esc(e.title) + '</b>' + esc(e.text) + (how ? '<div class="hint" style="padding:4px 0 0">' + esc(how) + '</div>' : '');
     b.onclick = () => { ta.value = e.text; panel = !!e.panel; $('panel').classList.toggle('on', panel); ta.focus(); ta.dispatchEvent(new Event('input')); };
     $('examples').appendChild(b);
