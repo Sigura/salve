@@ -393,7 +393,7 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
 def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_path):
     def reply(messages, body):
         if messages[-1]["content"].startswith("Translate this message into Russian"):
-            return "Головная боль"
+            return "**Головная боль**\n\n| Причина | Что делать |\n|---|---|\n| Мигрень | Покой |"
         return seen(messages, body)
 
     tg = FakeTelegram()
@@ -408,9 +408,10 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
     assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🔀 Other view", "🗑 Remove"]
     assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
     assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
-    out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
-    assert out["text"] == "Головная боль" and out["message_thread_id"] == 5
-    assert out["reply_parameters"] == {"message_id": mid}
+    out = [(meth, p) for meth, p in tg.calls if meth in ("sendMessage", "sendRichMessage")][-1]
+    assert out[0] == "sendRichMessage"
+    assert out[1]["rich_message"] == {"markdown": "**Головная боль**\n\n| Причина | Что делать |\n|---|---|\n| Мигрень | Покой |"}
+    assert out[1]["message_thread_id"] == 5 and out[1]["reply_parameters"] == {"message_id": mid}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
     assert toasts == ["Translating into Russian…"]
 
@@ -430,12 +431,12 @@ def test_every_bot_message_can_be_removed_and_remove_on_a_reply_deletes_it(tmp_p
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
                                  "is_topic_message": True, "text": tg.messages[mid]}})
-        out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
-        assert out["text"] == "Головная боль"
+        out = [p for meth, p in tg.calls if meth == "sendRichMessage"][-1]
+        assert out["rich_message"] == {"markdown": "Головная боль"}
         assert out["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
         b.on_button({"id": "c2", "from": {"id": 7}, "data": "del",
                      "message": {"chat": {"id": -100}, "message_id": tg.next_id, "message_thread_id": 5,
-                                 "is_topic_message": True, "text": out["text"]}})
+                                 "is_topic_message": True, "rich_message": out["rich_message"]}})
     help_msg = [p for meth, p in tg.calls if meth == "sendMessage"][0]
     assert help_msg["text"].startswith("salve: a local medical assistant")
     assert help_msg["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
