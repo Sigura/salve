@@ -153,6 +153,35 @@ def test_topics_are_projects_saved_across_restarts(tmp_path):
     assert tg.texts()[-1].startswith("Recent chats:\n1. A title (")
 
 
+def test_context_shows_what_the_next_question_is_sent_with(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.lib.add_doc(b.lib.create_project("Mom")["slug"], "meds.md", "Takes warfarin 5 mg.")
+        b.handle({"message_id": 1, "chat": {"id": -100}, "from": {"id": 7}, "message_thread_id": 9,
+                  "is_topic_message": True, "forum_topic_created": {"name": "mom"}})
+        b.handle(message("/context", topic=9, name=False))
+        b.handle(message("can she take ibuprofen?", topic=9, name=False))
+        b.handle(message("and paracetamol?", topic=9, name=False))
+        b.handle(message("/context", topic=9, name=False))
+        shown_id = tg.next_id
+        b.handle(message("one more", topic=9, name=False))
+        b.on_button({"id": "q", "from": {"id": 7}, "data": "ctx",
+                     "message": {"message_id": shown_id, "chat": {"id": -100}, "message_thread_id": 9, "is_topic_message": True}})
+    first, last = [p["rich_message"]["markdown"] for meth, p in tg.calls
+                   if meth == "sendRichMessage" and p["rich_message"]["markdown"].startswith("## Context: ")]
+    assert first.startswith("## Context: ≈ 598 of 13,884 tokens (4%)\n\nPlenty of room: the whole chat and the documents go in.\n")
+    assert "Project **Mom**, chat **(none)**, stance **standard**. Model window 16,384 tokens, up to 2,500" in first
+    assert "| chat history: no chat yet | 0 | 0 |" in first
+    assert "| documents: 1, whole | 20 | 6 |\n" in last
+    assert "| chat history: 4 of 4 messages | " in last and "chat **A title**, stance **standard**" in last
+    refresh = [p for meth, p in tg.calls if meth == "editMessageText" and p["message_id"] == shown_id]
+    assert "| chat history: 6 of 6 messages | " in refresh[-1]["rich_message"]["markdown"]
+    assert [k["text"] for k in refresh[-1]["reply_markup"]["inline_keyboard"][0]] == ["🔄 Refresh", "🗑 Remove"]
+    replies = [p.get("reply_parameters") for meth, p in tg.calls if meth in ("sendMessage", "sendRichMessage")][-5:]
+    assert replies == [{"message_id": 1, "allow_sending_without_reply": True}] * 5
+
+
 def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
     tg = FakeTelegram()
     with FakeLLM(seen) as m:
@@ -393,7 +422,7 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
 def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_path):
     def reply(messages, body):
         if messages[-1]["content"].startswith("Translate this message into Russian"):
-            return "Головная боль"
+            return "**Головная боль**\n\n| Причина | Что делать |\n|---|---|\n| Мигрень | Покой |"
         return seen(messages, body)
 
     tg = FakeTelegram()
@@ -408,9 +437,10 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
     assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🔀 Other view", "🗑 Remove"]
     assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
     assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
-    out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
-    assert out["text"] == "Головная боль" and out["message_thread_id"] == 5
-    assert out["reply_parameters"] == {"message_id": mid}
+    out = [(meth, p) for meth, p in tg.calls if meth in ("sendMessage", "sendRichMessage")][-1]
+    assert out[0] == "sendRichMessage"
+    assert out[1]["rich_message"] == {"markdown": "**Головная боль**\n\n| Причина | Что делать |\n|---|---|\n| Мигрень | Покой |"}
+    assert out[1]["message_thread_id"] == 5 and out[1]["reply_parameters"] == {"message_id": mid}
     toasts = [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"]
     assert toasts == ["Translating into Russian…"]
 
@@ -430,12 +460,12 @@ def test_every_bot_message_can_be_removed_and_remove_on_a_reply_deletes_it(tmp_p
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
                                  "is_topic_message": True, "text": tg.messages[mid]}})
-        out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
-        assert out["text"] == "Головная боль"
+        out = [p for meth, p in tg.calls if meth == "sendRichMessage"][-1]
+        assert out["rich_message"] == {"markdown": "Головная боль"}
         assert out["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
         b.on_button({"id": "c2", "from": {"id": 7}, "data": "del",
                      "message": {"chat": {"id": -100}, "message_id": tg.next_id, "message_thread_id": 5,
-                                 "is_topic_message": True, "text": out["text"]}})
+                                 "is_topic_message": True, "rich_message": out["rich_message"]}})
     help_msg = [p for meth, p in tg.calls if meth == "sendMessage"][0]
     assert help_msg["text"].startswith("salve: a local medical assistant")
     assert help_msg["reply_markup"] == {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
@@ -533,7 +563,7 @@ def test_setup_sets_the_command_menu_in_english_russian_and_with_users_for_the_a
     sets = [p for meth, p in tg.calls if meth == "setMyCommands"]
     assert b.username == "salve_bot"
     assert [(p.get("language_code"), "scope" in p) for p in sets] == [(None, False), (None, True), ("ru", False), ("ru", True)]
-    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "role", "help"]
+    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "role", "context", "help"]
     assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and sets[1]["commands"][-1]["command"] == "users"
     assert sets[2]["commands"][-1]["description"] == "Как пользоваться salve"
 
@@ -697,7 +727,7 @@ def test_other_view_answers_as_a_reply_without_changing_the_stance_or_the_saved_
         b.on_button(topic_button(keys["inline_keyboard"][-1][1]["callback_data"], mid, keys))
         reply = [p for meth, p in tg.calls if meth == "sendRichMessage"][-1]
         b.handle(message("rash", topic=5))
-    assert reply["reply_parameters"] == {"message_id": mid}
+    assert reply["reply_parameters"] == {"message_id": mid, "allow_sending_without_reply": True}
     assert [t for t in tg.messages.values() if t.startswith("evidence")] == [
         "evidence seen ['cough', 'fever']\n\n_Stance: evidence._"]
     assert [p for meth, p in tg.calls if meth == "editMessageReplyMarkup" and p["message_id"] == mid][-1][
