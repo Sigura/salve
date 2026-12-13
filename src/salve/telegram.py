@@ -844,32 +844,42 @@ class Bot:
         room = s.ctx_tokens - s.max_tokens
         used = round((system + doc_chars + hist_chars) / CHARS_PER_TOKEN)
 
-        def tok(chars: int) -> str:
-            return f"{chars:,} characters ≈ {round(chars / CHARS_PER_TOKEN):,} tokens"
+        def row(part: str, chars: int) -> str:
+            return f"| {part} | {chars:,} | {round(chars / CHARS_PER_TOKEN):,} |"
+        notes = []
         if not docs:
-            doc_line = "none"
+            doc_part = "documents: none"
         elif sum(docs) <= doc_budget:
-            doc_line = f"{len(docs)}, whole: {tok(sum(docs))}"
+            doc_part = f"documents: {len(docs)}, whole"
         else:
-            doc_line = (f"{len(docs)}, {sum(docs):,} characters: over the {doc_budget:,}-character budget, only the "
-                        f"parts closest to the question go in, up to {tok(doc_budget)}")
+            doc_part = f"documents: {len(docs)}, parts (at most)"
+            notes.append(f"The documents ({sum(docs):,} characters) are over their {doc_budget:,}-character budget: "
+                         "only the parts closest to the question go in.")
         if c is None:
-            hist_line = "no chat yet"
+            hist_part = "chat history: no chat yet"
         else:
-            left = len(saved) - len(kept)
-            hist_line = f"{len(kept)} of {len(saved)} messages, {tok(hist_chars)}" + (
-                f" (the oldest {left} left out)" if left else "")
-        text = (f"Context of this topic\n"
-                f"Project {self.lib.project(slug)['name']}, chat {(c or {}).get('title') or (c or {}).get('id') or '(none)'}, "
-                f"stance {role or STANDARD}\n"
-                f"Model window: {s.ctx_tokens:,} tokens, up to {s.max_tokens:,} of them for the answer.\n\n"
-                f"Sent with the next question ({CHARS_PER_TOKEN} characters a token):\n"
-                f"• system prompt and stance: {tok(system)}\n"
-                f"• documents: {doc_line}\n"
-                f"• chat history: {hist_line}\n"
-                f"Total ≈ {used:,} of {room:,} tokens ({100 * used / room:.0f}%), before the question itself "
-                "and the differential brief.")
-        self.call("sendMessage", **where, text=text)
+            hist_part = f"chat history: {len(kept)} of {len(saved)} messages"
+            if len(saved) > len(kept):
+                notes.append(f"The oldest {len(saved) - len(kept)} messages of this chat no longer fit and are left out.")
+        notes.append(f"Tokens are estimated at {CHARS_PER_TOKEN} characters each. Not counted: the question itself "
+                     "and the differential brief.")
+        chat = (c or {}).get("title") or (c or {}).get("id") or "(none)"
+        md = "\n".join([
+            "## Context of this topic",
+            "",
+            f"Project **{self.lib.project(slug)['name']}**, chat **{chat}**, stance **{role or STANDARD}**",
+            "",
+            f"Model window: {s.ctx_tokens:,} tokens, up to {s.max_tokens:,} of them for the answer.",
+            "",
+            "| sent with the next question | characters | ≈ tokens |",
+            "|---|---|---|",
+            row("system prompt and stance", system),
+            row(doc_part, doc_chars),
+            row(hist_part, hist_chars),
+            f"| **total** | {system + doc_chars + hist_chars:,} | **{used:,} of {room:,} ({100 * used / room:.0f}%)** |",
+            "",
+            *notes])
+        self.call("sendRichMessage", **where, rich_message={"markdown": md})
 
     def chat_exists(self, slug: str, cid: str) -> bool:
         try:

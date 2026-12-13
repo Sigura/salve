@@ -164,11 +164,12 @@ def test_context_shows_what_the_next_question_is_sent_with(tmp_path):
         b.handle(message("can she take ibuprofen?", topic=9, name=False))
         b.handle(message("and paracetamol?", topic=9, name=False))
         b.handle(message("/context", topic=9, name=False))
-    first, last = [t for t in tg.texts() if t.startswith("Context of this topic\n")]
-    assert "Project Mom, chat (none), stance standard\n" in first and "• chat history: no chat yet\n" in first
+    first, last = [p["rich_message"]["markdown"] for meth, p in tg.calls
+                   if meth == "sendRichMessage" and p["rich_message"]["markdown"].startswith("## Context of this topic\n")]
+    assert "Project **Mom**, chat **(none)**, stance **standard**\n" in first and "| chat history: no chat yet | 0 | 0 |" in first
     assert "Model window: 16,384 tokens, up to 2,500 of them for the answer." in first
-    assert "• documents: 1, whole: 20 characters ≈ 6 tokens\n" in last
-    assert "• chat history: 4 of 4 messages, " in last and "chat A title, stance standard" in last
+    assert "| documents: 1, whole | 20 | 6 |\n" in last
+    assert "| chat history: 4 of 4 messages | " in last and "chat **A title**, stance **standard**" in last
 
 
 def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
