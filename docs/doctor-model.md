@@ -2413,4 +2413,17 @@ net discordant runs above 4 and a bootstrap interval that excludes 0:
 These dev verdicts do not change the held-out decision on the writer (section "held-out writer check"). The rule is
 for new rows from here on.
 
-Gate before/after a rewrite (`gate-fact` on the A/A traces): running, written below when done.
+Gate before/after a rewrite (`gate-fact` on the A/A traces, done 16:20), against the expectation in "gate rounds":
+
+| | expected | result |
+|---|---|---|
+| rewritten answers | ~25-32 of 90 | **26** (all carry their gate text) |
+| fact lost by the rewrite | 0-2 | **2**: rs-dx-05 seeds 0 and 1 |
+| fact gained by the rewrite | 0-2 | **0** |
+| right before and after | – | 18; wrong both times 6 |
+
+Both losses are the same question and a judge borderline call, not a dropped claim. The gate flagged "64%" and "30%" as
+not in the sources' text; the rewrite gives the same results as a hazard ratio of 1.64 and a rate ratio of 1.30. The
+reference fact is RR 1.46, which neither version states. The judge took "64% and 30% increases" as roughly the
+fact's size and the ratios as the wrong size. rs-dx-05 is also the one question whose verdict flipped on an identical
+answer on 2026-12-06. **The gate keeps its two turns**: in 26 rewrites it removed no reference fact the answer had.
