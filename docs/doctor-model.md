@@ -2352,3 +2352,26 @@ Under the 10% bar on every dev label: **no `GATE_TURNS = 4` replay; it stays 2**
 The before/after check needs gate texts, which only new traces carry: it runs on the A/A replay
 (`research-dev-hop-write-aa`, in `scripts/research_noise.sh`). Expected: ~25-32 rewritten answers; the reference fact
 lost by a rewrite in 0-2, gained in 0-2 (rewrites fix numbers and citations, they rarely touch the main claim).
+
+## Judge speed: fact-only prompt lengths (2026-12-13 14:10)
+
+Owner's request (low priority): llm_coder measured the judge's time to first token at ~31 s from 2,048 prompt tokens
+up and 8-18 s below; trimming prompts just over 2,048 would save 10-20 s a call. Measured on the 720 fact-only prompts
+of the stored writer answers (`research-dev-hop`, `research-hop`, `research-hop-write`, `-write-ds`,
+`research-dev-hop-write-ds`): 30 of them (the 15 longest and 15 at random) tokenised with deepseek-v4.1-flash's own
+vocabulary (`llama-tokenize`, llama.cpp b12247, the UD-Q2_K_XL GGUF): 4.21 characters a token, longest prompt **1,156
+tokens**. All 720 by that ratio: p10 / median / p90 / max 306 / 605 / 846 / 1,168 tokens; **none within 20% above
+2,048** (none above it). Nothing to trim; the 30-call timing was not run.
+
+## Statistics: how many held-out questions (proposal to the owner, 2026-12-13)
+
+llm_coder found ~100 tasks are needed to resolve 3-point differences, and that more tasks help more than more seeds.
+Here, on 60 held-out questions x 3 seeds, the paired 95% interval of the writer check was about ±0.055 (B vs A,
+judge 1: −0.044 to +0.067); the hop's was ±0.10 around a +0.206 effect. With per-question differences of that spread
+an arm needs a true gain of ~0.05 to have its interval clear 0 at all: **no arm whose expected held-out gain is under
+0.05 is started**. Proposal: 30-60 more held-out questions (same three kinds, same format, `research_set.py check`),
+run at 2 seeds instead of 3. 90-120 questions at 2 seeds cost about the same model time as 60 at 3-4 and narrow the
+interval by ~1/sqrt(1.5-2), to about ±0.04-0.045. Labelling cost: each question needs a reference found in Europe
+PMC or openFDA, the fact, and its verbatim sentence checked by `research_set.py check`; at the pace of the first set
+roughly 15-20 minutes of agent time a question plus the owner's audit of 5 per kind, so ~10-20 h of agent time and
+~1-2 h of the owner's.
