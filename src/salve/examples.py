@@ -1,5 +1,5 @@
 """Usage examples shown on the chat page's start screen, in the bot's /start, /help and /clear replies, and in the
-README (a test keeps the README in step)."""
+docs/usage.md (a test keeps it in step)."""
 
 EXAMPLES = [
     {"title": "A case, then follow-ups in the same chat",
