@@ -20,6 +20,7 @@ from salve.consilium import Consilium, brief, load_calibration, parse_members
 log = logging.getLogger("salve")
 PROMPT_FILE = Path(__file__).resolve().parents[2] / "salve" / "prompt.md"
 CALIBRATION_FILE = Path(__file__).resolve().parents[2] / "salve" / "calibration.json"
+ROLES_DIR = Path(__file__).resolve().parents[2] / "salve" / "roles"
 CASE_CHARS = 6000
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 LOAD_POLL_SEC = 2.0
@@ -52,6 +53,7 @@ class Settings:
     research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
     wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
+    roles_dir: Path = Path(os.environ.get("SALVE_ROLES_DIR", str(ROLES_DIR)))
 
     @property
     def key(self) -> str | None:
@@ -79,6 +81,11 @@ def visible(raw: str) -> str:
         if "<think>".startswith(out[-k:]):
             return out[:-k]
     return out
+
+
+def load_roles(d: Path) -> dict[str, str]:
+    """Consultation stances: name -> the file's text, whose first line is a one-line description."""
+    return {p.stem: p.read_text().strip() for p in sorted(d.glob("*.md"))}
 
 
 def loading(e: Exception) -> bool:
@@ -191,6 +198,16 @@ class Pipeline:
                 self.conversations[conversation] = Conversation(
                     [{"role": m["role"], "content": m["content"]} for m in messages])
 
+    def roles(self) -> dict[str, str]:
+        """Read on each call: a role file added or edited counts without a restart."""
+        return load_roles(self.s.roles_dir)
+
+    def stance(self, role: str) -> str:
+        roles = self.roles()
+        if role not in roles:
+            raise ValueError(f"unknown role {role!r}; roles: {', '.join(roles)}")
+        return "\n\n## Consultation stance\n" + roles[role]
+
     def title(self, question: str, answer: str) -> str:
         """A short name for a chat from its first exchange."""
         body = {"messages": [{"role": "user", "content":
@@ -258,10 +275,13 @@ class Pipeline:
             yield {"trace": {"step": "ddx", "error": f"{type(e).__name__}: {str(e)[:200]}"}}
             yield {"ddx": None}
 
-    def stream(self, conversation: str, text: str, mode: str | None = None, context: str = "") -> Iterator[dict]:
+    def stream(self, conversation: str, text: str, mode: str | None = None, context: str = "",
+               role: str | None = None) -> Iterator[dict]:
         """Yields the ladder's {"trace"} and {"ddx"} events (mode "ladder" or "panel"; "off" skips it), then
         {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps, ddx}}.
-        `context` (project documents) is added to the system prompt."""
+        `context` (project documents) is added to the system prompt; `role` (a file of salve/roles) adds its stance
+        before them, for the prose answer only (ValueError for an unknown one)."""
+        stance = self.stance(role) if role else ""
         mode = mode or (("panel" if self.s.consilium and self.s.panel else "ladder") if self.s.ddx else "off")
         result = None
         yield from self.wait_loaded()
@@ -270,7 +290,9 @@ class Pipeline:
                 if "ddx" in ev:
                     result = ev["ddx"]
                 yield ev
-        messages = self._prepare(conversation, text, len(context))
+        messages = self._prepare(conversation, text, len(context) + len(stance))
+        if stance:
+            messages[0] = {**messages[0], "content": messages[0]["content"] + stance}
         if context:
             messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\n" + context}
         if result:
@@ -333,8 +355,8 @@ class Pipeline:
         yield {"done": {"answer": answer, "model": model, "seconds": round(seconds, 2), "issues": issues,
                         "tokens": tokens, "tps": round(tps, 1) if tps else None, "ddx": result}}
 
-    def consult(self, conversation: str, text: str, mode: str | None = None) -> dict:
-        for ev in self.stream(conversation, text, mode):
+    def consult(self, conversation: str, text: str, mode: str | None = None, role: str | None = None) -> dict:
+        for ev in self.stream(conversation, text, mode, role=role):
             if "done" in ev:
                 return ev["done"]
         raise RuntimeError("stream ended without a result")

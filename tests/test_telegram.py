@@ -1,4 +1,5 @@
 import json
+import re
 import time
 
 import httpx
@@ -68,9 +69,10 @@ def message(text, user=7, chat=-100, topic=None, name=None):
     return msg
 
 
-def bot(llm, tg, root, users=frozenset({7}), admin=None):
+def bot(llm, tg, root, users=frozenset({7}), admin=None, default_role="standard"):
     return Bot("T", Pipeline(settings(llm.url)), set(users), Library(root), admin,
-               client=httpx.Client(transport=httpx.MockTransport(tg)), api="http://tg", edit_sec=0)
+               client=httpx.Client(transport=httpx.MockTransport(tg)), api="http://tg", edit_sec=0,
+               default_role=default_role)
 
 
 def seen(messages, body):
@@ -156,7 +158,7 @@ def test_project_opens_a_topic_and_resume_picks_a_chat(tmp_path):
     with FakeLLM(seen) as m:
         b = bot(m, tg, tmp_path)
         b.handle(message("/project Dad"))
-        thread = tg.next_id - 1
+        thread = tg.next_id - 2  # the topic, then its first message and the stance picker
         assert ("createForumTopic", {"chat_id": -100, "name": "Dad"}) in tg.calls
         b.handle(message("first", topic=thread, name=False))
         b.handle(message("/new", topic=thread, name=False))
@@ -401,7 +403,7 @@ def test_answers_carry_a_translate_button_that_replies_with_the_translation(tmp_
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "tl-ru",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
                                  "is_topic_message": True, "rich_message": {"blocks": [{"type": "paragraph", "text": tg.messages[mid]}]}}})
-    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🔀 Other view", "🗑 Remove"]
     assert "Translate this message into Russian" in m.requests[-1]["messages"][-1]["content"]
     assert "seen ['headache']" in m.requests[-1]["messages"][-1]["content"]
     out = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
@@ -455,7 +457,7 @@ def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
         mid = marks[-1]["message_id"]
         assert tg.messages[mid] == "Take ibuprofen and\n\n[cut at the answer length limit]"
         keys = marks[-1]["reply_markup"]
-        assert [btn["text"] for btn in keys["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue", "🗑 Remove"]
+        assert [btn["text"] for btn in keys["inline_keyboard"][0]] == ["🇷🇺 Русский", "▶️ Continue", "🔀 Other view", "🗑 Remove"]
         b.on_button({"id": "c1", "from": {"id": 7}, "data": "go-on",
                      "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
                                  "is_topic_message": True, "rich_message": {"blocks": [{"type": "paragraph", "text": tg.messages[mid]}]}, "reply_markup": keys}})
@@ -463,8 +465,8 @@ def test_cut_answer_gets_a_continue_button_that_asks_with_its_end(tmp_path):
     assert len(asked) == 1 and "ended with:\n\nTake ibuprofen and\n\nContinue" in asked[0]["messages"][-1]["content"]
     marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
     assert any(p["message_id"] == mid and [btn["text"] for btn in p["reply_markup"]["inline_keyboard"][0]]
-               == ["🇷🇺 Русский", "🗑 Remove"] for p in marks)
-    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+               == ["🇷🇺 Русский", "🔀 Other view", "🗑 Remove"] for p in marks)
+    assert [btn["text"] for btn in marks[-1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🔀 Other view", "🗑 Remove"]
     assert tg.messages[marks[-1]["message_id"]] == "the rest."
     assert [p.get("text") for meth, p in tg.calls if meth == "answerCallbackQuery"] == ["Continuing…"]
 
@@ -529,7 +531,7 @@ def test_setup_sets_the_command_menu_in_english_russian_and_with_users_for_the_a
     sets = [p for meth, p in tg.calls if meth == "setMyCommands"]
     assert b.username == "salve_bot"
     assert [(p.get("language_code"), "scope" in p) for p in sets] == [(None, False), (None, True), ("ru", False), ("ru", True)]
-    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "help"]
+    assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "role", "help"]
     assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and sets[1]["commands"][-1]["command"] == "users"
     assert sets[2]["commands"][-1]["description"] == "Как пользоваться salve"
 
@@ -608,16 +610,97 @@ def test_start_with_a_project_opens_its_topic_once_then_posts_in_it(tmp_path):
         b = bot(m, tg, tmp_path)
         b.lib.create_project("Mom - cardiology")
         b.handle(message("/start mom-cardiology", chat=7))
-        thread = tg.next_id - 1
+        thread = tg.next_id - 2
         b.handle(message("/start mom-cardiology", chat=7))
         b.handle(message("/start nope", chat=7))
     assert [p["name"] for meth, p in tg.calls if meth == "createForumTopic"] == ["Mom - cardiology"]
     posts = [p for meth, p in tg.calls if meth == "sendMessage"]
-    assert [p.get("message_thread_id") for p in posts[:2]] == [thread, thread]
-    assert posts[1]["text"] == "This topic is project Mom - cardiology. Ask a question here."
-    assert posts[2]["text"] == "No project nope here. /help for more."
+    assert [p.get("message_thread_id") for p in posts[:3]] == [thread, thread, thread]
+    assert posts[1]["text"].startswith("Consultation stance for this topic: standard")
+    assert posts[2]["text"] == "This topic is project Mom - cardiology. Ask a question here."
+    assert posts[3]["text"] == "No project nope here. /help for more."
 
 
 def test_page_gets_the_bot_name_for_its_telegram_link():
     assert TestClient(create_app(telegram=lambda: "salve_bot")).get("/api/telegram").json() == {"bot": "salve_bot"}
     assert TestClient(create_app()).get("/api/telegram").json() == {"bot": None}
+
+
+def stance_seen(messages, body):
+    found = re.search(r"## Consultation stance\n(\w+)", messages[0]["content"])
+    return f"{found[1].lower() if found else 'none'} {seen(messages, body)}"
+
+
+def topic_button(data, mid, keys=None, topic=5):
+    msg = {"chat": {"id": -100}, "message_id": mid, "message_thread_id": topic, "is_topic_message": True}
+    return {"id": "c1", "from": {"id": 7}, "data": data, "message": msg | ({"reply_markup": keys} if keys else {})}
+
+
+def test_practice_is_the_default_stance_named_under_the_answer_and_saved_with_the_turn(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(stance_seen) as m:
+        b = bot(m, tg, tmp_path, default_role="practice")
+        b.handle(message("cough", topic=5))
+    assert tg.messages[tg.next_id] == "practice seen ['cough']\n\n_Stance: practice._"
+    chat = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
+    assert chat["messages"][1]["stance"] == "practice"
+
+
+def test_role_command_is_per_topic_survives_a_restart_and_lists_the_roles_for_an_unknown_name(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(stance_seen) as m:
+        b = bot(m, tg, tmp_path, default_role="practice")
+        b.handle(message("/role evidence", topic=5))
+        b.handle(message("/role Standard", topic=7))
+        b.handle(message("/role nope", topic=5))
+        assert tg.texts()[-1] == "Unknown role nope. Roles: conservative, evidence, practice, standard."
+        b = bot(m, tg, tmp_path, default_role="practice")
+        for topic in (5, 6, 7):
+            b.handle(message(f"q{topic}", topic=topic))
+    answers = [t for t in tg.messages.values() if " seen " in t]
+    assert answers == ["evidence seen ['q5']\n\n_Stance: evidence._", "practice seen ['q6']\n\n_Stance: practice._",
+                       "none seen ['q7']"]
+
+
+def test_new_chat_offers_the_stances_and_a_button_sets_one_mid_chat(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(stance_seen) as m:
+        b = bot(m, tg, tmp_path, default_role="practice")
+        b.handle(message("cough", topic=5))
+        b.handle(message("/clear", topic=5))
+        picker = [p for meth, p in tg.calls if meth == "sendMessage"][-1]
+        assert picker["text"].startswith("Consultation stance for this topic: practice (the default).")
+        keys = picker["reply_markup"]["inline_keyboard"][0]
+        assert [k["text"] for k in keys] == ["conservative", "evidence", "✓ practice", "standard"]
+        b.handle(message("fever", topic=5))
+        b.on_button(topic_button(keys[0]["callback_data"], tg.next_id - 1))
+        b.handle(message("rash", topic=5))
+    edit = [p for meth, p in tg.calls if meth == "editMessageText" and "Consultation stance" in p.get("text", "")][-1]
+    assert [k["text"] for k in edit["reply_markup"]["inline_keyboard"][0]][0] == "✓ conservative"
+    assert tg.messages[tg.next_id] == "conservative seen ['fever', 'rash']\n\n_Stance: conservative._"
+
+
+def test_other_view_answers_as_a_reply_without_changing_the_stance_or_the_saved_chat(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(stance_seen) as m:
+        b = bot(m, tg, tmp_path, default_role="practice")
+        b.handle(message("cough", topic=5))
+        b.handle(message("fever", topic=5))
+        mark = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]
+        mid, keys = mark["message_id"], mark["reply_markup"]
+        view = next(k for k in keys["inline_keyboard"][0] if k["text"] == "🔀 Other view")
+        b.on_button(topic_button(view["callback_data"], mid, keys))
+        keys = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["reply_markup"]
+        assert [k["text"] for k in keys["inline_keyboard"][-1]] == ["conservative", "evidence", "standard"]
+        b.on_button(topic_button(keys["inline_keyboard"][-1][1]["callback_data"], mid, keys))
+        reply = [p for meth, p in tg.calls if meth == "sendRichMessage"][-1]
+        b.handle(message("rash", topic=5))
+    assert reply["reply_parameters"] == {"message_id": mid}
+    assert [t for t in tg.messages.values() if t.startswith("evidence")] == [
+        "evidence seen ['cough', 'fever']\n\n_Stance: evidence._"]
+    assert [p for meth, p in tg.calls if meth == "editMessageReplyMarkup" and p["message_id"] == mid][-1][
+        "reply_markup"]["inline_keyboard"] == [keys["inline_keyboard"][0]]
+    assert tg.messages[tg.next_id] == "practice seen ['cough', 'fever', 'rash']\n\n_Stance: practice._"
+    chat = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
+    assert [x["content"] for x in chat["messages"] if x["role"] == "user"] == ["cough", "fever", "rash"]
+    assert "role" not in b.topics["-100/5"] and not [c for c in b.pipe.conversations if c.startswith("view/")]

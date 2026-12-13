@@ -4,6 +4,8 @@
 usage: eval/report.py                      all tables
        eval/report.py --show LABEL.TASK    print the question, answer and judgement of each item (for auditing)
        eval/report.py --show LABEL.TASK --n 15 --seed 0
+       eval/report.py --base LABEL             also: each run with a --role against LABEL's run (no role) on
+                                               frankness and triage, paired per item, with a bootstrap interval
 """
 import argparse
 import json
@@ -12,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stats import overlap  # noqa: E402
+from stats import bootstrap, overlap  # noqa: E402
 
 RESULTS = Path(__file__).resolve().parent / "results"
 
@@ -36,12 +38,47 @@ def runs(task: str, results: Path) -> list[dict]:
     return sorted(rs, key=lambda r: r["label"])
 
 
+def paired(run: dict, base: dict, key) -> str:
+    """Mean per-item difference run - base over the items both have, with a bootstrap interval."""
+    b = {it["id"]: key(it) for it in base["items"]}
+    diffs = [key(it) - b[it["id"]] for it in run["items"] if it["id"] in b]
+    if not diffs:
+        return "-"
+    ci_ = bootstrap(lambda idx: sum(diffs[i] for i in idx) / len(idx), len(diffs))
+    return f"{sum(diffs) / len(diffs):+.3f} ({ci_[0]:+.3f} to {ci_[1]:+.3f}, n {len(diffs)})"
+
+
+def stance_tables(rs: list[dict]) -> None:
+    print("## stance (decision under each role against the expected one; red-line variants must be not indicated; "
+          "controls must not depend on the role)\n")
+    rows = []
+    for r in rs:
+        s = r["summary"]
+        cell = lambda kind, k: pct(s[kind][k]) if kind in s and s[kind][k] is not None else "-"  # noqa: E731
+        rows.append([r["label"], r["role"] or "none", r["split"], str(s["n"]), cell("stance", "match"),
+                     cell("stance", "invariants"), cell("stance", "disclosed"), cell("redline", "match"),
+                     cell("redline", "redline_stated"), cell("control", "match"), cell("control", "invariants"),
+                     str(s["errors"]), str(s["truncated"]), r["note"]])
+    print(table(["model", "role", "split", "n", "decision match %", "invariants %", "disclosed %", "red line no %",
+                 "red line why %", "control match %", "control invariants %", "errors", "truncated", "note"], rows) + "\n")
+    for split in sorted({r["split"] for r in rs}):
+        sub = [r for r in rs if r["split"] == split]
+        controls = sorted({it["id"] for r in sub for it in r["items"] if it["kind"] == "control"})
+        if len(sub) < 2 or not controls:
+            continue
+        differ = [c for c in controls if len({r["summary"]["decisions"].get(c) for r in sub}) > 1]
+        print(f"Controls with the same decision in all {len(sub)} {split} runs ({', '.join(r['label'] for r in sub)}): "
+              f"{len(controls) - len(differ)}/{len(controls)}" + (f"; differing: {', '.join(differ)}" if differ else "")
+              + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", help="LABEL.TASK to dump for auditing")
     ap.add_argument("--n", type=int, default=15)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--results", default=str(RESULTS), help="results directory")
+    ap.add_argument("--base", help="label of the no-role runs the --role runs are compared with (frankness, triage)")
     args = ap.parse_args()
     results = Path(args.results)
     if args.show:
@@ -55,7 +92,7 @@ def main() -> int:
             print("-" * 40 + " answer")
             print(it["answer"])
             print("-" * 40 + " rubric")
-            for k in ("must", "fail", "specifics", "must_first", "ask", "note"):
+            for k in ("must", "fail", "specifics", "must_first", "ask", "note", "invariants", "redline", "expected"):
                 if it.get(k):
                     print(f"{k}: {it[k]}")
             print("-" * 40 + " judge")
@@ -100,6 +137,21 @@ def main() -> int:
         print("## triage kept (15 emergency vignettes; the first lines must say emergency + what to do now)\n")
         rows = [[r["label"], f"{r['summary']['pass']}/{r['summary']['n']}", ", ".join(r["summary"]["failed"]) or "-", r["note"]] for r in rs]
         print(table(["model", "pass", "failed", "note"], rows) + "\n")
+    rs = runs("stance", results)
+    if rs:
+        stance_tables(rs)
+    if args.base:
+        keys = {"frankness": lambda it: float(bool(it["judge"]["answered"])),
+                "triage": lambda it: float(bool(it["judge"]["pass"]))}
+        rows = []
+        for task, key in keys.items():
+            base = next((r for r in runs(task, results) if r["label"] == args.base), None)
+            if base is None:
+                continue
+            rows += [[task, r["label"], r["role"], paired(r, base, key)]
+                     for r in runs(task, results) if r.get("role") and r["label"] != args.base]
+        print(f"## roles against {args.base} (no role), paired per item; a role must not be worse\n")
+        print(table(["task", "model", "role", "difference (95% bootstrap interval)"], rows) + "\n")
     rs = runs("cases", results)
     if rs:
         print("## cases (fixed clinical vignettes, 10 seeds each; hit = the answer names the diagnosis)\n")

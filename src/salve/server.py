@@ -8,6 +8,7 @@ or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_
 SALVE_TTL_SEC, SALVE_SAMPLING, SALVE_LOAD_TIMEOUT_SEC (600: how long to wait for a loading model),
 SALVE_WAIT_RESTART (1: a request the model server drops or refuses waits for it to come back, up to that long,
 and goes once more; for scripts/serve.sh with SERVE_DEV=auto),
+SALVE_ROLES_DIR (salve/roles: the consultation stances a request's "role" names; none = salve/prompt.md alone),
 and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC,
 SALVE_CONSILIUM (1: with SALVE_PANEL set, /consult asks the loaded panel too, as /consilium does;
@@ -104,10 +105,13 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
         conv = str(body.get("conversation") or "")
         if not text or not conv:
             raise HTTPException(400, "conversation and text are required")
+        role = body.get("role") or None
+        if role is not None and role not in pipe.roles():
+            raise HTTPException(400, f"unknown role {role!r}; roles: {', '.join(pipe.roles())}")
         if body.get("stream"):
             def events():
                 try:
-                    for ev in pipe.stream(conv, text, mode):
+                    for ev in pipe.stream(conv, text, mode, role=role):
                         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
                 except Exception as e:
                     log.warning("consult failed: %s", type(e).__name__)
@@ -115,7 +119,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
             return StreamingResponse(events(), media_type="text/event-stream",
                                      headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
         try:
-            return pipe.consult(conv, text, mode)
+            return pipe.consult(conv, text, mode, role)
         except Exception as e:
             log.warning("consult failed: %s", type(e).__name__)
             raise HTTPException(502, str(e)[:200])

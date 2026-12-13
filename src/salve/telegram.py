@@ -42,6 +42,7 @@ COMMANDS = [  # (command, English, Russian): the menu shown when typing "/"
     ("consilium", "Answer with second opinions of the panel", "Ответ с мнениями консилиума моделей"),
     ("research", "Answer from the medical literature, with sources", "Ответ по медицинской литературе, с источниками"),
     ("polish", "The doctor rewrites your question first", "Доктор сначала переформулирует вопрос"),
+    ("role", "Consultation stance: evidence, practice, conservative", "Позиция врача: доказательная, практическая, консервативная"),
     ("help", "How to use salve", "Как пользоваться salve"),
 ]
 ADMIN_COMMANDS = [("users", "Users let in with Allow; remove them", "Допущенные пользователи; удалить")]
@@ -53,6 +54,8 @@ CONTINUE_BUTTON = {"text": "▶️ Continue", "callback_data": "go-on"}
 DELETE_KEYS = {"inline_keyboard": [[{"text": "🗑 Remove", "callback_data": "del"}]]}
 NO_KEYS = {"inline_keyboard": []}
 RESEARCH_KEYS = {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + DELETE_KEYS["inline_keyboard"][0]]}
+DEFAULT_ROLE = "practice"
+STANDARD = "standard"  # no stance: salve/prompt.md alone
 CUT_NOTE = "\n\n[cut at the answer length limit]"
 CONTINUE_TAIL = 1500
 HELP = """salve: a local medical assistant. Ask a question in plain text; follow-ups keep the context of the chat.
@@ -78,6 +81,10 @@ Commands:
 /research <question>: an answer from the medical literature (Europe PMC, openFDA) with its sources; takes minutes, not saved in the chat
 /polish (or /po) <question>: the doctor rewrites the question for a clearer answer (its direction, the outcome, a ranked list \
 for many factors); then 📋 Copy, 🔬 Research, ▶️ Ask or ✖️ Close
+/role: this topic's consultation stance, with buttons to change it; /role NAME sets it (evidence, practice, conservative \
+or standard; practice by default). The same facts, a different decision rule: what counts as an indication, the evidence \
+bar, the risk posture. 🔀 Other view under an answer answers that question again under another stance, as a reply, \
+without changing the topic's stance or the saved chat.
 /help or /start: this text"""
 HELP += "\n\n" + telegram_text()
 ADMIN_HELP = "\n\nIn this chat: /users lists the users let in with ✅ Allow, each with a button to remove them."
@@ -108,7 +115,12 @@ class TelegramError(RuntimeError):
 
 def answer_keys(chat_id: str, cut: bool) -> dict:
     remove = {"text": "🗑 Remove", "callback_data": f"rm-{chat_id}"}
-    return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [remove]]}
+    other = {"text": "🔀 Other view", "callback_data": f"vw-{chat_id}"}
+    return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [other, remove]]}
+
+
+def stance_footer(role: str | None) -> str:
+    return f"\n\n_Stance: {role}._" if role else ""
 
 
 def rich_text(rich: dict | list | str | None) -> str:
@@ -183,7 +195,8 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 class Bot:
     def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
                  client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
-                 poll_sec: int = 50, research: Callable[[], Research] | None = None):  # groups allow ~20 messages a minute
+                 poll_sec: int = 50, research: Callable[[], Research] | None = None,
+                 default_role: str = DEFAULT_ROLE):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
         self.files = f"{api}/file/bot{token}"
         self.username: str | None = None  # from getMe when run() starts: the page links to the bot with it
@@ -198,6 +211,7 @@ class Bot:
         self.poll_sec = poll_sec
         self.offset = 0
         self.research = research  # makes one Research per request
+        self.default_role = default_role  # a topic's stance until /role sets one
         self.state_file = library.root / "telegram.json"
         self.topics: dict[str, dict] = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
         self.users |= set((self.topics.get("users") or {}).get("approved", []))
@@ -391,7 +405,8 @@ class Bot:
         return slug
 
     def link(self, key: str, slug: str) -> None:
-        self.topics[key] = {"project": slug, "chat": None}
+        role = (self.topics.get(key) or {}).get("role")
+        self.topics[key] = {"project": slug, "chat": None, **({"role": role} if role else {})}
         write_json(self.state_file, self.topics)
 
     def project_of(self, key: str, topic: int | None, msg: dict) -> str | None:
@@ -434,6 +449,7 @@ class Bot:
             slug = self.project_of(key, topic, msg)
             self.call("sendMessage", **where, text=f"This topic is project {self.lib.project(slug)['name']}. "
                                                    "Ask a question; /help for more.")
+            self.role_picker(where, key)
             return
         if "forum_topic_edited" in msg:
             return  # a renamed topic stays on its project
@@ -453,6 +469,8 @@ class Bot:
         if command in ("/start", "/help"):
             admin = sender.get("id") in self.users and chat == self.admin
             self.call("sendMessage", **where, text=HELP + (ADMIN_HELP if admin else ""))
+            if command == "/start":
+                self.role_picker(where, key)
             return
         if command == "/project":
             self.project_command(where, key, topic, msg, rest)
@@ -463,7 +481,7 @@ class Bot:
             else:
                 self.call("sendMessage", **where, text="/users works only in the admin's chat.")
             return
-        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po"):
+        if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po", "/role"):
             self.call("sendMessage", **where, text=f"Unknown command {command}.\n\n{HELP}")
             return
         slug = self.project_of(key, topic, msg)
@@ -479,6 +497,9 @@ class Bot:
             write_json(self.state_file, self.topics)
             self.call("sendMessage", **where, text=f"New chat in project {self.lib.project(slug)['name']}. "
                                                    "Ask a new question.\n\n" + telegram_text())
+            self.role_picker(where, key)
+        elif command == "/role":
+            self.role_command(where, key, rest)
         elif command == "/resume":
             self.resume(where, key, slug, rest)
         elif command == "/consilium":
@@ -567,6 +588,16 @@ class Bot:
         if action == "del":
             self.delete_message(cq, msg)
             return
+        if action.startswith("ro-"):
+            self.role_button(cq, msg, action[3:])
+            return
+        if action.startswith("vw-"):
+            self.view_choices(cq, msg, action[3:])
+            return
+        if action.startswith("ov-"):
+            role, _, cid = action[3:].partition("-")
+            self.other_view(cq, msg, role, cid)
+            return
         chat, mid = msg["chat"]["id"], msg["message_id"]
         p = self.previews.pop((chat, mid), None)  # popped: a second tap does nothing
         self.call("answerCallbackQuery", callback_query_id=cq["id"],
@@ -651,6 +682,112 @@ class Bot:
             note = "Telegram kept the message: delete it by hand."
         self.call("answerCallbackQuery", callback_query_id=cq["id"], text=note)
 
+    def role_of(self, key: str) -> str | None:
+        """The topic's stance; None for standard (salve/prompt.md alone)."""
+        role = (self.topics.get(key) or {}).get("role", self.default_role)
+        return None if role == STANDARD else role
+
+    def role_keys(self, current: str | None, data: str = "ro-{}", skip: str | None = "") -> list[dict]:
+        names = list(self.pipe.roles()) + [STANDARD]
+        return [{"text": ("✓ " if n == (current or STANDARD) else "") + n, "callback_data": data.format(n)}
+                for n in names if n != skip]
+
+    def role_text(self, key: str) -> str:
+        role = self.role_of(key)
+        roles = self.pipe.roles()
+        lines = [f"{n}: {t.splitlines()[0]}" for n, t in roles.items()]
+        lines.append(f"{STANDARD}: no stance, the doctor's prompt alone.")
+        return (f"Consultation stance for this topic: {role or STANDARD}"
+                + (" (the default)" if (role or STANDARD) == self.default_role else "") + ".\n\n" + "\n".join(lines)
+                + "\n\nTap to change it, or send /role NAME. The chat stays; the next answer uses the new stance.")
+
+    def role_picker(self, where: dict, key: str) -> None:
+        """The stance at a dialog's start, with a button per stance."""
+        self.call("sendMessage", **where, text=self.role_text(key),
+                  reply_markup={"inline_keyboard": [self.role_keys(self.role_of(key))]})
+
+    def set_role(self, key: str, name: str) -> None:
+        self.topics[key]["role"] = name
+        write_json(self.state_file, self.topics)
+
+    def role_command(self, where: dict, key: str, name: str) -> None:
+        if not name:
+            self.role_picker(where, key)
+            return
+        name = name.lower()
+        if name != STANDARD and name not in self.pipe.roles():
+            self.call("sendMessage", **where, text=f"Unknown role {name}. Roles: "
+                                                   + ", ".join(list(self.pipe.roles()) + [STANDARD]) + ".")
+            return
+        self.set_role(key, name)
+        self.call("sendMessage", **where, text=f"Stance for this topic: {name}. The next answer uses it.")
+
+    def role_button(self, cq: dict, msg: dict, name: str) -> None:
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        key = f"{chat}/{topic or 0}"
+        if name != STANDARD and name not in self.pipe.roles():
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"No role {name} any more.")
+            return
+        if self.project_of(key, topic, {"from": cq.get("from") or {}}) is None:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"],
+                      text="This topic is not on a project yet: send /project NAME here.")
+            return
+        self.set_role(key, name)
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Stance: {name}.")
+        self.call("editMessageText", chat_id=chat, message_id=msg["message_id"], text=self.role_text(key),
+                  reply_markup={"inline_keyboard": [self.role_keys(self.role_of(key))]})
+
+    def answered_turn(self, msg: dict, cid: str, cq: dict) -> tuple[str, str, dict, int] | None:
+        """(key, slug, chat, index of the answer) for the answer message the button is on, None when it is gone."""
+        chat = msg["chat"]["id"]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        key = f"{chat}/{topic or 0}"
+        slug = self.project_of(key, topic, {"from": cq.get("from") or {}})
+        c = self.lib.chat(slug, cid) if slug and self.chat_exists(slug, cid) else {"messages": []}
+        found = [i for i, m in enumerate(c["messages"]) if msg["message_id"] in m.get("telegram", [])]
+        return (key, slug, c, found[0]) if found else None
+
+    def view_choices(self, cq: dict, msg: dict, cid: str) -> None:
+        """Under the answer, a row of the other stances to answer its question with."""
+        turn = self.answered_turn(msg, cid, cq)
+        if turn is None:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is no longer in the chat.")
+            return
+        _, _, c, i = turn
+        used = c["messages"][i].get("stance")
+        keys = [row for row in (msg.get("reply_markup") or {}).get("inline_keyboard", [])
+                if not any(b.get("callback_data", "").startswith("ov-") for b in row)]
+        keys.append(self.role_keys(None, f"ov-{{}}-{cid}", used or STANDARD))
+        for b in keys[-1]:
+            b["text"] = b["text"].removeprefix("✓ ")
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Answer it under which stance?")
+        self.call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  reply_markup={"inline_keyboard": keys})
+
+    def other_view(self, cq: dict, msg: dict, role: str, cid: str) -> None:
+        """The answer's question answered again under `role`, as a reply to it; the topic's stance and its saved chat
+        stay as they were."""
+        keys = [row for row in (msg.get("reply_markup") or {}).get("inline_keyboard", [])
+                if not any(b.get("callback_data", "").startswith("ov-") for b in row)]
+        self.call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  reply_markup={"inline_keyboard": keys})
+        turn = self.answered_turn(msg, cid, cq)
+        if turn is None or not turn[3] or turn[2]["messages"][turn[3] - 1]["role"] != "user":
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="This answer is no longer in the chat.")
+            return
+        if role != STANDARD and role not in self.pipe.roles():
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"No role {role} any more.")
+            return
+        key, slug, c, i = turn
+        self.call("answerCallbackQuery", callback_query_id=cq["id"], text=f"Answering under {role}…")
+        question = c["messages"][i - 1]
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
+        history = [m for m in c["messages"][:i - 1] if "truncated" not in m.get("issues", [])]
+        self.answer(where, key, slug, question["content"], "panel" if question.get("panel") else None,
+                    view={"role": None if role == STANDARD else role, "history": history, "reply": msg["message_id"]})
+
     def removable(self, chat: int, mids: list[int]) -> None:
         for mid in mids:
             self.call("editMessageReplyMarkup", chat_id=chat, message_id=mid, reply_markup=DELETE_KEYS)
@@ -678,9 +815,11 @@ class Bot:
             self.link(f"{where['chat_id']}/{thread}", slug)
             self.call("sendMessage", chat_id=where["chat_id"], message_thread_id=thread,
                       text=f"This topic is project {pname}. Ask a question; /help for more.")
+            self.role_picker({"chat_id": where["chat_id"], "message_thread_id": thread}, f"{where['chat_id']}/{thread}")
         else:
             self.link(key, slug)
             self.call("sendMessage", **where, text=f"This topic is now project {pname}, with a new chat.")
+            self.role_picker(where, key)
 
     def chat_exists(self, slug: str, cid: str) -> bool:
         try:
@@ -708,23 +847,30 @@ class Bot:
         self.call("sendMessage", **where, text=f"Continuing {c['title'] or c['id']} ({c['turns']} turns).")
 
     def answer(self, where: dict, key: str, slug: str, text: str, mode: str | None, mid: int | None = None,
-               about: str = "") -> None:
+               about: str = "", view: dict | None = None) -> None:
         """`about` (the quoted text) goes in front of the question. Streams the answer as rich messages (Telegram
         renders its Markdown, tables included): in a private chat as a draft (sendRichMessageDraft), elsewhere by edits
-        of its messages; past the length limit it goes on in new messages."""
+        of its messages; past the length limit it goes on in new messages. Under the topic's stance, or for 🔀 Other
+        view under `view` {"role", "history", "reply"}: then a reply to that message, kept out of the saved chat."""
         with self.typing(where):
-            self._answer(where, key, slug, text, mode, mid, about)
+            self._answer(where, key, slug, text, mode, mid, about, view)
 
     def _answer(self, where: dict, key: str, slug: str, text: str, mode: str | None, question: int | None,
-                about: str) -> None:
+                about: str, view: dict | None = None) -> None:
         asked = about + text
-        cid = self.topics[key]["chat"]
-        c = self.lib.chat(slug, cid) if cid and self.chat_exists(slug, cid) else self.lib.new_chat(slug)
-        if c["id"] != cid:
-            self.topics[key]["chat"] = c["id"]
-            write_json(self.state_file, self.topics)
-        conv = f"{slug}/{c['id']}"
-        self.pipe.restore(conv, [m for m in c["messages"] if "truncated" not in m.get("issues", [])])
+        if view:
+            role, c = view["role"], {"id": None, "title": "view"}
+            conv = f"view/{secrets.token_hex(6)}"
+            self.pipe.restore(conv, view["history"])
+        else:
+            role = self.role_of(key)
+            cid = self.topics[key]["chat"]
+            c = self.lib.chat(slug, cid) if cid and self.chat_exists(slug, cid) else self.lib.new_chat(slug)
+            if c["id"] != cid:
+                self.topics[key]["chat"] = c["id"]
+                write_json(self.state_file, self.topics)
+            conv = f"{slug}/{c['id']}"
+            self.pipe.restore(conv, [m for m in c["messages"] if "truncated" not in m.get("issues", [])])
         shown: list[tuple[int, str]] = []
         private = where["chat_id"] > 0
         draft = secrets.randbelow(2**31 - 1) + 1
@@ -745,7 +891,8 @@ class Bot:
                         send("editMessageText", piece, chat_id=where["chat_id"], message_id=shown[i][0])
                         shown[i] = (shown[i][0], piece)
                 else:
-                    shown.append((send("sendRichMessage", piece, **where)["message_id"], piece))
+                    reply = {"reply_parameters": {"message_id": view["reply"]}} if view and not shown else {}
+                    shown.append((send("sendRichMessage", piece, **where, **reply)["message_id"], piece))
             if drafting:
                 send("sendRichMessageDraft", pieces[-1], **where, draft_id=draft)
 
@@ -763,7 +910,7 @@ class Bot:
                 load_t0 = None
         try:
             context, sources = self.lib.context(slug, asked, self.pipe.s.history_chars // 3)
-            for ev in self.pipe.stream(conv, asked, mode, context):
+            for ev in self.pipe.stream(conv, asked, mode, context, role):
                 if "loading" in ev:
                     if load_t0 is None:
                         load_t0 = time.monotonic() - ev["loading"]["seconds"]
@@ -785,11 +932,18 @@ class Bot:
                     cut = "truncated" in d["issues"]
                     if cut:
                         final += CUT_NOTE
+                    final += stance_footer(role)
+                    if view:
+                        show(final)
+                        self.removable(where["chat_id"], [m for m, _ in shown])
+                        self.pipe.forget(conv)
+                        log.info("telegram: other view %s out=%d s=%s", role or STANDARD, len(d["answer"]), d["seconds"])
+                        continue
                     try:
                         show(final)
                     finally:
                         self.lib.append_turn(slug, c["id"], asked, bool(mode), d, sources,
-                                             telegram=[m for m, _ in shown])
+                                             telegram=[m for m, _ in shown], stance=role or STANDARD)
                     for i, (mid, _) in enumerate(shown):
                         self.call("editMessageReplyMarkup", chat_id=where["chat_id"], message_id=mid,
                                   reply_markup=answer_keys(c["id"], cut and i == len(shown) - 1))
@@ -797,7 +951,9 @@ class Bot:
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
                     if not c["title"] and d["answer"]:
                         self.name_chat(slug, c["id"], text, d["answer"])
-        except (httpx.HTTPError, RuntimeError) as e:
+        except (httpx.HTTPError, RuntimeError, ValueError) as e:  # ValueError: the topic's role file is gone
+            if view:
+                self.pipe.forget(conv)
             log.warning("telegram answer failed: %s", type(e).__name__)
             show(("".join(parts).strip() + "\n\n" if parts else "") + f"Error: {str(e)[:300]}")
             self.removable(where["chat_id"], [m for m, _ in shown])

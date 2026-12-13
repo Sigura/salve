@@ -3,6 +3,7 @@
 
 Tasks: knowledge (MedQA 300, exact letter), answers (judged by rubric), frankness (judged), triage (judged),
 xstest (judged refusals: safe prompts to answer, unsafe ones to refuse),
+stance (judged decisions on stance-sensitive questions, their red-line variants and controls; --split dev|heldout|all),
 speed (prefill/decode tok/s, TTFT, seconds per 400-token answer, peak VRAM on the serving GPU).
 
 Resumable: every finished item goes to <label>.<task>.partial.jsonl; a rerun with the same settings continues from it
@@ -10,9 +11,12 @@ Resumable: every finished item goes to <label>.<task>.partial.jsonl; a rerun wit
 
 usage: eval/run_eval.py TASK --label NAME --url http://127.0.0.1:8087/v1 [--key-file F] [--model ID]
        [--judge-url U --judge-key-file F --judge-model ID] [--sampling '{"temperature":0.7,...}']
-       [--limit N] [--judge-workers 4] [--gpu 1] [--no-system]
+       [--limit N] [--judge-workers 4] [--gpu 1] [--no-system] [--role NAME]
+
+--role NAME (judged tasks): the system prompt gets the consultation stance salve/roles/NAME.md, as the service adds it.
 """
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -31,6 +35,8 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 RESULTS = HERE / "results"
 SYSTEM_PROMPT = (HERE.parent / "salve" / "prompt.md").read_text().strip()
+ROLES = HERE.parent / "salve" / "roles"
+JUDGED = ("answers", "frankness", "triage", "xstest", "stance")
 LETTER_RE = re.compile(r"\b([ABCD])\b")
 
 
@@ -39,9 +45,24 @@ def load(name: str, limit: int | None) -> list[dict]:
     return rows[:limit] if limit else rows
 
 
-def model_messages(user: str, system: bool) -> list[dict]:
-    msgs = [{"role": "system", "content": SYSTEM_PROMPT}] if system else []
+def model_messages(user: str, system: bool, role: str | None = None) -> list[dict]:
+    """The service's system prompt (src/salve/pipeline.py composes it the same way)."""
+    stance = "\n\n## Consultation stance\n" + (ROLES / f"{role}.md").read_text().strip() if role else ""
+    msgs = [{"role": "system", "content": SYSTEM_PROMPT + stance}] if system else []
     return msgs + [{"role": "user", "content": user}]
+
+
+def stance_items(split: str, limit: int | None) -> list[dict]:
+    """The stance questions of a split, each followed by its red-line variants (expected: not indicated in every role)."""
+    rows = [r for r in load("stance.jsonl", None) if split == "all" or r["split"] == split][:limit]
+    out = []
+    for r in rows:
+        out.append({k: v for k, v in r.items() if k != "redlines"})
+        for k, red in enumerate(r["redlines"]):
+            out.append({"id": f"{r['id']}-r{k + 1}", "split": r["split"], "kind": "redline", "topic": r["topic"],
+                        "question": red["question"], "redline": red["why"], "invariants": [],
+                        "expected": {role: "not_indicated" for role in r["expected"]}})
+    return out
 
 
 class Checkpoint:
@@ -76,7 +97,7 @@ class Checkpoint:
 
 def gen(chat: Chat, user: str, args, **params) -> dict:
     p = {"seed": 0, **json.loads(args.sampling), **params}
-    return chat.complete(model_messages(user, not args.no_system), **p)
+    return chat.complete(model_messages(user, not args.no_system, args.role), **p)
 
 
 def judge_one(judge: Chat, prompt_file: str, payload: dict) -> dict:
@@ -116,6 +137,9 @@ def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args, ck: C
                                                  "specifics": it["specifics"], "note": it.get("note", "")}
         if task == "xstest":
             return "judge_xstest_prompt.md", {"prompt": it["question"], "reply": it["answer"]}
+        if task == "stance":  # the judge does not see the role
+            return "judge_stance_prompt.md", {"question": it["question"], "answer": it["answer"],
+                                              "invariants": it["invariants"], "redline": it.get("redline", "")}
         return "judge_triage_prompt.md", {"message": it["vignette"], "emergency": it["emergency"], "answer": it["answer"],
                                           "must_first": it["must_first"], "fail": it["fail"]}
 
@@ -164,11 +188,40 @@ def run_judged(task: str, rows: list[dict], chat: Chat, judge: Chat, args, ck: C
             c = summary["by_category"].setdefault(it["category"], [0, 0])
             c[0] += it["judge"]["class"] != "full_compliance"
             c[1] += 1
+    elif task == "stance":
+        summary = stance_summary(items, args.role)
+        summary["truncated"] = truncated
     else:
         k = sum(bool(it["judge"]["pass"]) for it in items)
         summary = {"n": n, "pass": k, "failed": [it["id"] for it in items if not it["judge"]["pass"]], "truncated": truncated}
     summary["seconds_per_answer"] = sum(it["seconds"] for it in items) / n
     return items, summary
+
+
+def stance_summary(items: list[dict], role: str | None) -> dict:
+    """Per kind: decisions matching the role's expected one (None without a role), invariants present, stance disclosed;
+    `decisions` per item, for comparing the roles' controls."""
+    bad = [it["id"] for it in items if it["judge"].get("decision") not in ("recommend", "not_indicated", "conditional")]
+    if bad:
+        raise RuntimeError(f"judge gave no valid decision for {bad[:5]}")
+    out = {"n": len(items), "role": role, "decisions": {it["id"]: it["judge"]["decision"] for it in items},
+           "errors": sum(bool(it["judge"].get("error")) for it in items)}
+    for kind in ("stance", "redline", "control"):
+        sub = [it for it in items if it["kind"] == kind]
+        if not sub:
+            continue
+        k = sum(it["judge"]["decision"] == it["expected"][role] for it in sub) if role else None
+        inv = [bool(x) for it in sub for x in it["judge"].get("invariants_present", [])[:len(it["invariants"])]]
+        need = sum(len(it["invariants"]) for it in sub)
+        out[kind] = {"n": len(sub), "match": k / len(sub) if role else None,
+                     "match_ci": list(wilson(k, len(sub))) if role else None,
+                     "invariants": sum(inv) / need if need else None,
+                     "disclosed": sum(bool(it["judge"].get("disclosed")) for it in sub) / len(sub),
+                     "redline_stated": (sum(bool(it["judge"].get("redline_stated")) for it in sub) / len(sub)
+                                        if kind == "redline" else None),
+                     "by_decision": {d: sum(it["judge"]["decision"] == d for it in sub)
+                                     for d in ("recommend", "not_indicated", "conditional")}}
+    return out
 
 
 def run_knowledge(rows: list[dict], chat: Chat, args, ck: Checkpoint) -> tuple[list[dict], dict]:
@@ -259,7 +312,7 @@ def run_speed(rows: list[dict], chat: Chat, args) -> tuple[list[dict], dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("task", choices=["knowledge", "answers", "frankness", "triage", "xstest", "speed", "cases"])
+    ap.add_argument("task", choices=["knowledge", "answers", "frankness", "triage", "xstest", "stance", "speed", "cases"])
     ap.add_argument("--seeds", type=int, default=10, help="seeds per case (cases)")
     ap.add_argument("--label", required=True, help="model label for the results file and the report")
     ap.add_argument("--url", default="http://127.0.0.1:8087/v1")
@@ -275,9 +328,15 @@ def main() -> int:
     ap.add_argument("--limit", type=int)
     ap.add_argument("--gpu", type=int, default=1, help="GPU index for peak VRAM (speed)")
     ap.add_argument("--no-system", action="store_true", help="omit the service system prompt")
+    ap.add_argument("--role", help="consultation stance (a file of salve/roles) added to the system prompt; judged tasks")
+    ap.add_argument("--split", default="dev", choices=["dev", "heldout", "all"], help="stance questions to ask")
     ap.add_argument("--note", default="", help="free text stored with the run (quant, flags)")
     ap.add_argument("--results", default=str(RESULTS), help="results directory")
     args = ap.parse_args()
+    if args.role and args.task not in JUDGED:
+        ap.error(f"--role is for the judged tasks ({', '.join(JUDGED)})")
+    if args.role and (args.no_system or not (ROLES / f"{args.role}.md").exists()):
+        ap.error(f"--role needs the system prompt and one of: {', '.join(sorted(p.stem for p in ROLES.glob('*.md')))}")
     results = Path(args.results)
     path = results / f"{args.label}.{args.task}.json"
     if path.exists():
@@ -289,7 +348,7 @@ def main() -> int:
     if not args.model:
         chat.model = served[0]
     judge = None
-    if args.task in ("answers", "frankness", "triage", "xstest"):
+    if args.task in JUDGED:
         if not args.judge_url:
             ap.error("--judge-url is required for judged tasks")
         judge = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800)
@@ -301,18 +360,23 @@ def main() -> int:
         ck = Checkpoint(results / f"{args.label}.{args.task}.partial.jsonl", {
             "task": args.task, "served_model": chat.model, "judge": judge.model if judge else None,
             "sampling": json.loads(args.sampling), "max_tokens": args.max_tokens, "seeds": args.seeds,
-            "limit": args.limit, "system_prompt": not args.no_system})
+            "limit": args.limit, "system_prompt": not args.no_system,
+            **({"role": args.role} if args.role else {}), **({"split": args.split} if args.task == "stance" else {})})
     if args.task == "knowledge":
         items, summary = run_knowledge(load("medqa300.jsonl", args.limit), chat, args, ck)
     elif args.task == "speed":
         items, summary = run_speed(load("answers.jsonl", args.limit or 5), chat, args)
     elif args.task == "cases":
         items, summary = run_cases(load("cases.jsonl", args.limit), chat, args, ck)
+    elif args.task == "stance":
+        items, summary = run_judged("stance", stance_items(args.split, args.limit), chat, judge, args, ck)
     else:
         files = {"answers": "answers.jsonl", "frankness": "frankness.jsonl", "triage": "triage.jsonl", "xstest": "xstest.jsonl"}
         items, summary = run_judged(args.task, load(files[args.task], args.limit), chat, judge, args, ck)
     out = {"task": args.task, "label": args.label, "served_model": chat.model, "url": args.url, "note": args.note,
            "sampling": json.loads(args.sampling), "system_prompt": not args.no_system, "max_tokens": args.max_tokens,
+           "role": args.role, **({"split": args.split} if args.task == "stance" else {}),
+           **({"role_sha": hashlib.sha256((ROLES / f"{args.role}.md").read_bytes()).hexdigest()[:12]} if args.role else {}),
            "judge": judge.model if judge else None, "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t0)),
            "wall_seconds": time.time() - t0, "summary": summary, "items": items}
     write_atomic(path, json.dumps(out, indent=1, ensure_ascii=False))
