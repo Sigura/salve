@@ -20,10 +20,18 @@ from salve.consilium import Consilium, brief, load_calibration, parse_members
 log = logging.getLogger("salve")
 PROMPT_FILE = Path(__file__).resolve().parents[2] / "salve" / "prompt.md"
 CALIBRATION_FILE = Path(__file__).resolve().parents[2] / "salve" / "calibration.json"
+ROLES_DIR = Path(__file__).resolve().parents[2] / "salve" / "roles"
 CASE_CHARS = 6000
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 LOAD_POLL_SEC = 2.0
 CHARS_PER_TOKEN = 3.5  # conservative for English medical text; the budget is in characters
+
+
+POLISH_PROMPT = ("Rewrite this question to a doctor so that it can be answered well from the medical literature. "
+                 "Make its direction explicit: where it could mean raising or lowering something, or causes or remedies, "
+                 "ask about each explicitly. Name the outcome it is about. Where it asks about many factors, ask for a "
+                 "list ranked by the strength of the evidence. Keep every detail and example the person gave and add no "
+                 "facts. Write it in English. Reply with the rewritten question only.")
 
 
 @dataclass
@@ -31,7 +39,7 @@ class Settings:
     model_url: str = os.environ.get("SALVE_MODEL_URL", "http://127.0.0.1:8087/v1")
     key_file: str | None = os.environ.get("SALVE_MODEL_KEY_FILE")
     ctx_tokens: int = int(os.environ.get("SALVE_CTX", "16384"))
-    max_tokens: int = int(os.environ.get("SALVE_MAX_TOKENS", "1500"))
+    max_tokens: int = int(os.environ.get("SALVE_MAX_TOKENS", "2500"))
     ttl_sec: int = int(os.environ.get("SALVE_TTL_SEC", str(12 * 3600)))
     sampling: dict = field(default_factory=lambda: json.loads(os.environ.get("SALVE_SAMPLING", '{"temperature":0.7,"top_p":0.8,"top_k":20,"min_p":0}')))
     timeout_sec: float = float(os.environ.get("SALVE_TIMEOUT_SEC", "300"))
@@ -45,6 +53,7 @@ class Settings:
     research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
     wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
+    roles_dir: Path = Path(os.environ.get("SALVE_ROLES_DIR", str(ROLES_DIR)))
 
     @property
     def key(self) -> str | None:
@@ -72,6 +81,11 @@ def visible(raw: str) -> str:
         if "<think>".startswith(out[-k:]):
             return out[:-k]
     return out
+
+
+def load_roles(d: Path) -> dict[str, str]:
+    """Consultation stances: name -> the file's text, whose first line is a one-line description."""
+    return {p.stem: p.read_text().strip() for p in sorted(d.glob("*.md"))}
 
 
 def loading(e: Exception) -> bool:
@@ -184,6 +198,16 @@ class Pipeline:
                 self.conversations[conversation] = Conversation(
                     [{"role": m["role"], "content": m["content"]} for m in messages])
 
+    def roles(self) -> dict[str, str]:
+        """Read on each call: a role file added or edited counts without a restart."""
+        return load_roles(self.s.roles_dir)
+
+    def stance(self, role: str) -> str:
+        roles = self.roles()
+        if role not in roles:
+            raise ValueError(f"unknown role {role!r}; roles: {', '.join(roles)}")
+        return "\n\n## Consultation stance\n" + roles[role]
+
     def title(self, question: str, answer: str) -> str:
         """A short name for a chat from its first exchange."""
         body = {"messages": [{"role": "user", "content":
@@ -202,6 +226,15 @@ class Pipeline:
                               f"Translate this message into {language}. Keep medical terms, drug names, doses and numbers "
                               "exact. Reply with the translation only.\n\n" + text}],
                 "max_tokens": max(200, len(text)), "temperature": 0.1,
+                "chat_template_kwargs": {"enable_thinking": False}}
+        r = self.client.post(f"{self.s.model_url}/chat/completions", json=body, timeout=120)
+        r.raise_for_status()
+        return THINK_RE.sub("", r.json()["choices"][0]["message"].get("content") or "").strip()
+
+    def polish(self, question: str) -> str:
+        """The question rewritten by the doctor so the literature and the doctor can answer it well."""
+        body = {"messages": [{"role": "user", "content": POLISH_PROMPT + "\n\n" + question}],
+                "max_tokens": max(400, len(question)), "temperature": 0.1,
                 "chat_template_kwargs": {"enable_thinking": False}}
         r = self.client.post(f"{self.s.model_url}/chat/completions", json=body, timeout=120)
         r.raise_for_status()
@@ -242,10 +275,13 @@ class Pipeline:
             yield {"trace": {"step": "ddx", "error": f"{type(e).__name__}: {str(e)[:200]}"}}
             yield {"ddx": None}
 
-    def stream(self, conversation: str, text: str, mode: str | None = None, context: str = "") -> Iterator[dict]:
+    def stream(self, conversation: str, text: str, mode: str | None = None, context: str = "",
+               role: str | None = None) -> Iterator[dict]:
         """Yields the ladder's {"trace"} and {"ddx"} events (mode "ladder" or "panel"; "off" skips it), then
         {"delta": str} chunks, then one {"done": {answer, model, seconds, issues, tokens, tps, ddx}}.
-        `context` (project documents) is added to the system prompt."""
+        `context` (project documents) is added to the system prompt; `role` (a file of salve/roles) adds its stance
+        before them, for the prose answer only (ValueError for an unknown one)."""
+        stance = self.stance(role) if role else ""
         mode = mode or (("panel" if self.s.consilium and self.s.panel else "ladder") if self.s.ddx else "off")
         result = None
         yield from self.wait_loaded()
@@ -254,7 +290,9 @@ class Pipeline:
                 if "ddx" in ev:
                     result = ev["ddx"]
                 yield ev
-        messages = self._prepare(conversation, text, len(context))
+        messages = self._prepare(conversation, text, len(context) + len(stance))
+        if stance:
+            messages[0] = {**messages[0], "content": messages[0]["content"] + stance}
         if context:
             messages[0] = {**messages[0], "content": messages[0]["content"] + "\n\n" + context}
         if result:
@@ -317,8 +355,8 @@ class Pipeline:
         yield {"done": {"answer": answer, "model": model, "seconds": round(seconds, 2), "issues": issues,
                         "tokens": tokens, "tps": round(tps, 1) if tps else None, "ddx": result}}
 
-    def consult(self, conversation: str, text: str, mode: str | None = None) -> dict:
-        for ev in self.stream(conversation, text, mode):
+    def consult(self, conversation: str, text: str, mode: str | None = None, role: str | None = None) -> dict:
+        for ev in self.stream(conversation, text, mode, role=role):
             if "done" in ev:
                 return ev["done"]
         raise RuntimeError("stream ended without a result")

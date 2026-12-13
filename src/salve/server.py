@@ -8,6 +8,7 @@ or `?token=`), plus the pipeline's SALVE_MODEL_URL, SALVE_MODEL_KEY_FILE, SALVE_
 SALVE_TTL_SEC, SALVE_SAMPLING, SALVE_LOAD_TIMEOUT_SEC (600: how long to wait for a loading model),
 SALVE_WAIT_RESTART (1: a request the model server drops or refuses waits for it to come back, up to that long,
 and goes once more; for scripts/serve.sh with SERVE_DEV=auto),
+SALVE_ROLES_DIR (salve/roles: the consultation stances a request's "role" names; none = salve/prompt.md alone),
 and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC,
 SALVE_CONSILIUM (1: with SALVE_PANEL set, /consult asks the loaded panel too, as /consilium does;
@@ -67,7 +68,8 @@ def research_maker(pipe: Pipeline) -> Callable[[], Research]:
 
 
 def create_app(pipeline: Pipeline | None = None, token: str | None = None, library: Library | None = None,
-               research: Research | None = None) -> FastAPI:
+               research: Research | None = None, telegram: Callable[[], str | None] | None = None) -> FastAPI:
+    """`telegram` gives the bot's username once it is known (None without a bot)."""
     app = FastAPI(title="salve", docs_url=None, redoc_url=None)
     pipe = pipeline or Pipeline()
     lib = library
@@ -103,10 +105,13 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
         conv = str(body.get("conversation") or "")
         if not text or not conv:
             raise HTTPException(400, "conversation and text are required")
+        role = body.get("role") or None
+        if role is not None and role not in pipe.roles():
+            raise HTTPException(400, f"unknown role {role!r}; roles: {', '.join(pipe.roles())}")
         if body.get("stream"):
             def events():
                 try:
-                    for ev in pipe.stream(conv, text, mode):
+                    for ev in pipe.stream(conv, text, mode, role=role):
                         yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
                 except Exception as e:
                     log.warning("consult failed: %s", type(e).__name__)
@@ -114,7 +119,7 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
             return StreamingResponse(events(), media_type="text/event-stream",
                                      headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
         try:
-            return pipe.consult(conv, text, mode)
+            return pipe.consult(conv, text, mode, role)
         except Exception as e:
             log.warning("consult failed: %s", type(e).__name__)
             raise HTTPException(502, str(e)[:200])
@@ -166,6 +171,10 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
     @app.exception_handler(RuntimeError)
     async def unavailable(request: Request, e: RuntimeError):
         return JSONResponse({"detail": str(e)}, status_code=503)
+
+    @app.get("/api/telegram")
+    def telegram_bot():
+        return {"bot": telegram() if telegram else None}
 
     @app.get("/api/projects")
     def projects():
@@ -286,13 +295,15 @@ def main() -> int:
     embed_url = os.environ.get("SALVE_EMBED_URL")
     library = Library(data_dir, Embedder(embed_url) if embed_url else None)
     pipeline = Pipeline(settings)
-    app = create_app(pipeline, token, library)
     tg_token = env("TG_BOT_TOKEN")
+    bot = None
     if tg_token:
         ids = [int(u) for u in env("SALVE_TG_USERS").replace(" ", "").split(",") if u]
         admin = int(env("SALVE_TG_ADMIN")) if env("SALVE_TG_ADMIN") else (ids[0] if ids else None)
-        threading.Thread(target=Bot(tg_token, pipeline, set(ids), library, admin,
-                                    research=research_maker(pipeline)).run, daemon=True).start()
+        bot = Bot(tg_token, pipeline, set(ids), library, admin, research=research_maker(pipeline))
+        threading.Thread(target=bot.run, daemon=True).start()
+    app = create_app(pipeline, token, library, telegram=(lambda: bot.username) if bot else None)
+    if bot:
         print(f"salve-server: telegram bot on, {len(ids)} allowed user(s) (SALVE_TG_USERS), /start reported to "
               f"{admin if admin is not None else 'nobody (no SALVE_TG_ADMIN)'}")
     print(f"salve-server: model {settings.model_url}, history TTL {settings.ttl_sec} s; /consult in memory only, "

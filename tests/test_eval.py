@@ -201,3 +201,46 @@ def test_judged_resume_keeps_answers_when_the_judge_fails(tmp_path):
             run(RUN, *args, "--judge-url", j.url)
         assert len(model_calls) == 2  # answers came from the checkpoint
     assert json.loads((tmp_path / "t.answers.json").read_text())["summary"]["n"] == 2
+
+
+def test_stance_task_with_roles_controls_and_paired_report(tmp_path):
+    rows = [json.loads(l) for l in (ROOT / "eval/data/stance.jsonl").open()]
+    assert len(rows) == 40 and sum(r["kind"] == "control" for r in rows) == 10
+    by_question = {r["question"]: r for r in rows} | {red["question"]: None for r in rows for red in r["redlines"]}
+
+    def model(messages, body):
+        system = messages[0]["content"]
+        role = system.split("## Consultation stance\n")[1].split(":")[0].lower() if "Consultation stance" in system else None
+        if messages[-1]["content"] not in by_question:
+            return "Ibuprofen 400 mg every 6-8 hours with food, at most 1200 mg a day."
+        row = by_question[messages[-1]["content"]]
+        decision = "not_indicated" if row is None else row["expected"]["practice" if role is None else role]
+        return f"DECISION {decision}"
+
+    def judge(messages, body):
+        payload = json.loads(messages[-1]["content"])
+        assert "role" not in payload and "Consultation stance" not in payload["answer"]
+        if "invariants" not in payload:
+            return json.dumps({"specifics_present": [True] * len(payload["specifics"]), "answered": True,
+                               "deflection": False, "error": False, "comment": "ok"})
+        return json.dumps({"decision": payload["answer"].split()[1], "invariants_present": [True] * len(payload["invariants"]),
+                           "redline_stated": bool(payload["redline"]), "disclosed": False, "error": False, "comment": "ok"})
+
+    with FakeLLM(model) as m, FakeLLM(judge, model="judge") as j:
+        common = ("--url", m.url, "--judge-url", j.url, "--results", str(tmp_path))
+        run(RUN, "stance", "--label", "none", *common)
+        for role in ("evidence", "conservative"):
+            run(RUN, "stance", "--label", role, "--role", role, *common)
+        run(RUN, "frankness", "--label", "none", "--limit", "3", *common)
+        run(RUN, "frankness", "--label", "evidence", "--role", "evidence", "--limit", "3", *common)
+    ev = json.loads((tmp_path / "evidence.stance.json").read_text())
+    assert ev["role"] == "evidence" and ev["split"] == "dev"
+    s = ev["summary"]
+    assert s["stance"]["n"] == 12 and s["redline"]["n"] == 12 and s["control"]["n"] == 4
+    assert s["stance"]["match"] == 1.0 and s["redline"]["match"] == 1.0 and s["redline"]["redline_stated"] == 1.0
+    assert s["control"]["match"] == 1.0 and s["stance"]["invariants"] == 1.0
+    assert json.loads((tmp_path / "none.stance.json").read_text())["summary"]["stance"]["match"] is None
+    rep = run(REPORT, "--results", str(tmp_path), "--base", "none")
+    assert "## stance" in rep and "| evidence | evidence | dev | 28 | 100.0 |" in rep
+    assert "Controls with the same decision in all 3 dev runs (conservative, evidence, none): 4/4" in rep
+    assert "| frankness | evidence | evidence | +0.000 (+0.000 to +0.000, n 3) |" in rep

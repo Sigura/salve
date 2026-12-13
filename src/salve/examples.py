@@ -1,5 +1,5 @@
 """Usage examples shown on the chat page's start screen, in the bot's /start, /help and /clear replies, and in the
-README (a test keeps the README in step)."""
+docs/usage.md (a test keeps it in step)."""
 
 EXAMPLES = [
     {"title": "A case, then follow-ups in the same chat",
@@ -15,6 +15,9 @@ EXAMPLES = [
     {"title": "A patient's own project with their documents", "project": "Mom - cardiology",
      "text": "Going by her discharge letter, which of her drugs interact with clarithromycin, and what could be used "
              "instead?"},
+    {"title": "The same facts under another stance", "role": "evidence", "other": "practice",
+     "text": "46-year-old woman, healthy, non-smoker: LDL 3.1 mmol/L, triglycerides 1.4 mmol/L, blood pressure 122/78. "
+             "Should I take omega-3 fish oil to protect my heart?"},
 ]
 
 
@@ -24,8 +27,12 @@ def telegram_text() -> str:
         how = []
         if e.get("project"):
             how.append(f"/project {e['project']} (add the documents on the chat page), then in that topic:")
+        if e.get("role"):
+            how.append(f"/role {e['role']}, then:")
         how.append(("/consilium " if e.get("panel") else "") + e["text"])
         if e.get("then"):
             how.append(f"then: {e['then']}")
+        if e.get("other"):
+            how.append(f"then 🔀 Other view → {e['other']}: the same question under that stance, as a reply")
         lines.append(f"{i}. {e['title']}\n" + "\n".join(how))
     return "\n\n".join(lines)
