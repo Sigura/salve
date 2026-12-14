@@ -503,8 +503,8 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-dev-hop-write-ds` (writer replay B, deepseek writes) | dev | 0.567 | 0.656 (j1) / 0.500 (j2) | – | 17/30 | 234 | vs A +0.00 to +0.08, interval touching 0; j2 same sign, 0.00-0.08 smaller; bar ≥ +0.05, interval above 0 under both, quality ≤ 0.05 below | **+0.089** (+0.011 to +0.189) j1, 1 worse; **+0.067** (+0.000 to +0.167) j2, 0 worse: just above; **under the bar** (j2 interval touches 0, quality open) |
 | `research-dev-hop-draft-ds` (writer replay C, deepseek revises its own answer) | dev | 0.567 | 0.700 (j1) / 0.611 (j2) | – | 14/30 | 231 | vs A +0.05 to +0.15, interval above 0; quality 0.00-0.08 lower; same bar | **+0.133** (−0.000 to +0.278) j1, 5 worse; **+0.178** (+0.022 to +0.333) j2: in range; **under the bar** (j1 interval touches 0, quality open) |
 | `research-dev-hop-draft` (control D, the doctor revises its own answer) | dev | 0.567 | 0.533 (j1) / 0.400 (j2) | – | 13/30 | 42 | vs A −0.03 to +0.05 (j1) | **−0.033** under both judges: lower edge; the draft mode adds nothing, C's gain is deepseek's |
-| `research-hop-write` (held-out writer A, the doctor) | held out | 0.556 | 0.672 (j1) / 0.494 (j2) | pending | 34/60 | 10 | fact right 0.62-0.71; quality 0.74-0.82 | fact **in** range; quality pending |
-| `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) / 0.489 (j2) | pending | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly); **−0.006** (−0.033 to +0.022) j2, 3 / 4: sign differs from j1 (expected same sign); j2 point < 0: **fails the stay bar** (doctor back as writer, the owner's call); quality pending |
+| `research-hop-write` (held-out writer A, the doctor) | held out | 0.556 | 0.672 (j1) / 0.494 (j2) | 0.790 (seed 0) | 34/60 | 10 | fact right 0.62-0.71; quality 0.74-0.82 | fact **in** range; quality **in** range |
+| `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) / 0.489 (j2) | 0.815 (seed 0) | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly); **−0.006** (−0.033 to +0.022) j2, 3 / 4: sign differs from j1 (expected same sign); j2 point < 0: **fails the stay bar** (doctor back as writer, the owner's call); quality (seed 0) **+0.025** (−0.031 to +0.085), 20 better / 18 worse: in the expected ±0.05, quality part of the bar met |
 | `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** runs (3/1, p 0.625) on **3 of 30 questions** (2/1): the writer-step floor, below the expectation. 0 of 90 answers identical |
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
 | `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100) | dev | pending | pending | – | – | – | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | pending |
@@ -2626,3 +2626,23 @@ will run there too. So:
 - "plans identical in ≥ 60 of 90" may also miss because of the card, and that cannot be told apart from seeds in this
   run.
 The rest of the expectation stands.
+
+## Research loop: held-out writer check, judge 1 quality result (`research-hscore`, 2026-12-14 12:15)
+
+The last step of `scripts/research_hwriter_score.sh` was judge 1 full on seed 0 of both arms (60 held-out questions
+each). It was written in "deepseek as the writer, held-out check of B against A" before the replay.
+
+| | expected | result |
+|---|---|---|
+| A quality (seed 0) | 0.74-0.82 | **0.790**: in range |
+| B − A quality (seed 0) | within ±0.05, more likely above | **+0.025** (95% bootstrap −0.031 to +0.085), 20 better / 18 worse: in |
+| quality bar: B ≥ A − 0.05 | | **met** |
+| B − A fact right, judge 1, seed 0 | – | +0.017 (−0.033 to +0.067), 2 better / 1 worse |
+
+The decision does not change. B already failed the stay bar on judge 2's fact right (point −0.006), and the doctor is
+the writer. Quality gives no reason to reopen it: +0.025 is inside the ±0.05 band, and the interval spans 0.
+
+After this step the service ended `== failed`. That came from its judge-2 step: it read
+`work/research-hwriter-judge2.log` from 2026-12-08 03:13 (qwen3.8 failed to load then). Judge 2's held-out fact
+verdicts were written on 2026-12-08 ("judge 2 fact result"), so nothing is missing; the script's end state is wrong,
+not the data. Not fixed here.
