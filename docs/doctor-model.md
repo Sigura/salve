@@ -2706,3 +2706,23 @@ sub-questions: decision rules for adults, decision rules for children, symptoms,
 age. That question covers several factor groups, so it is a borderline case rather than a misfire. The split prompt is
 not revised. The other part of the bar comes from the two broad rows (empty answers on the 8 broad questions, split
 against base).
+
+## Research loop: split rows, 2 of 3: the current loop on the broad set (`research-broad-base`, 2026-12-15 00:55)
+
+`QUESTIONS=eval/data/research_broad.jsonl HOP=1`, 1 seed, no judge. It ran on GPU 2 (RTX 4090). The first start on
+GPU 1 failed with out-of-memory: the `salve` app's own model server restarted at 23:49 with `SERVE_DEV=auto` and took
+GPU 1 while it was free. The owner moved both broad rows to GPU 2, so base and split run on the same card. 8 of 8
+runs, 0 errors.
+
+| | expected | result |
+|---|---|---|
+| empty (no relevant note or no `[n]` citation) | 2-5 of 8 | **1** of 8: below the range |
+| rb-01 (the owner's question) | empty | empty: 0 of 8 notes relevant |
+| rb-02 (the owner's rewrite) | not empty | 5 of 10 relevant, cites them |
+| seconds a run | ~200-320 | 163-288, median 241: in |
+
+Relevant notes per question: rb-01 0, rb-02 5, rb-03 4, rb-04 6, rb-05 1, rb-06 6, rb-07 9, rb-08 6. Besides rb-01,
+only rb-05 is thin (1 relevant note), and it still cites it. So on this set the current loop fails only on the
+owner's original wording. The base's 1 empty leaves the split no room: the bar written before the runs ("split empty
+≤ 1 of 8 and fewer than base") now needs **0 of 8** empty. The owner still reads the answers either way, since none
+has a reference.
