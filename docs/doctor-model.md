@@ -2689,3 +2689,20 @@ Labels `research-dev-hop-aa`, `research-dev-hop-num`. Report: `PYTHONPATH=src py
 --label research-dev-hop-aa --base research-dev-hop-num --split dev --allow-diff --fact-only`; the old base has no
 records, which is why `--allow-diff`. The service's own report step stopped on that check (`== failed`, as expected),
 after all 90 verdicts were written.
+
+## Research loop: split rows, 1 of 3: the trigger count on narrow dev questions (`research-dev-split-trigger`, 2026-12-14 23:49)
+
+`SPLIT=dev SUBS=1 HOP=1 SEARCH_ONLY=1`, 1 seed, GPU 1 (3090 Ti). 30 of 30 runs, 0 errors, median 110 s a run.
+Expectation and bar are in "split of broad questions into sub-questions".
+
+| | expected | result |
+|---|---|---|
+| split fires on narrow dev questions | 0-2 of 30 | **1** of 30: in |
+| rs-tx-06 (three-drug comparison) | must not split | did not split |
+| narrow-count part of the bar | ≤ 2 of 30 | **met** |
+
+The one split is rs-dx-01, "After a minor knock to the head, which patients actually need a CT scan?". It became 6
+sub-questions: decision rules for adults, decision rules for children, symptoms, anticoagulants, injury mechanism and
+age. That question covers several factor groups, so it is a borderline case rather than a misfire. The split prompt is
+not revised. The other part of the bar comes from the two broad rows (empty answers on the 8 broad questions, split
+against base).
