@@ -507,7 +507,7 @@ judgement and a rewrite in a minority of answers). If the replay's balanced accu
 | `research-hop-write-ds` (held-out writer B, deepseek writes) | held out | 0.556 | 0.683 (j1) / 0.489 (j2) | 0.815 (seed 0) | 34/60 | 74 | vs A +0.02 to +0.09, lower end −0.03 to +0.02, ≤ 5 worse; bar: ≥ 0 and lower end ≥ −0.05 under both judges, quality ≥ A − 0.05 | **+0.011** (−0.044 to +0.067) j1, 6 better / 4 worse: **below** the expected range; j1 part of the stay bar met (narrowly); **−0.006** (−0.033 to +0.022) j2, 3 / 4: sign differs from j1 (expected same sign); j2 point < 0: **fails the stay bar** (doctor back as writer, the owner's call); quality (seed 0) **+0.025** (−0.031 to +0.085), 20 better / 18 worse: in the expected ±0.05, quality part of the bar met |
 | `research-dev-hop-write-aa` (A/A: writer A again, seeds +100) | dev | 0.567 | 0.589 (0.600, 0.533, 0.633) | – | 16/30 | 12 | 0.53-0.61 per seed; vs A ±0.04, interval spanning 0; discordant 10-20 of 90, sign p > 0.2 | **+0.022** (−0.022 to +0.089); seed 2 a bit above; discordant **4** runs (3/1, p 0.625) on **3 of 30 questions** (2/1): the writer-step floor, below the expectation. 0 of 90 answers identical |
 | `research-dev-hop-write-rj0` (A's seed 0 judged again) | dev | 0.567 | 0.567 | – | – | – | 0-2 of 30 flips on identical answers | **0** of 30 |
-| `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100) | dev | pending | pending | – | – | – | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | pending |
+| `research-dev-hop-aa` (full-loop A/A: `research-dev-hop` again end to end, seeds +100; 3090 Ti, base on a 4090) | dev | 0.600 | 0.567 (numeric; base 0.522) | – | 16/30 | (485, other card) | plans identical in ≥ 60 of 90; found changes in 0-8 runs; fact right discordant 8-20 runs on 5-12 questions; ±0.06, interval spanning 0 | plans **69**; found changes **5** (net +3); fact discordant **8** runs on **4** questions (6/2, p 0.29), 6 of them on 2 questions whose sources changed in all seeds; **+0.044** (−0.033 to +0.156): all in range except the question count (below) |
 | `research-dev-r1` / `-r2` (search only, no hop, one / two planning rounds, same day) | dev | 0.344 / 0.333 | – | – | – | 55 / 99 (median) | r1 0.28-0.38; r2 − r1 +0.00 to +0.06, gained 1-3 questions, lost 0-2, +10-30 s a run; bar +0.08 with none lost | r1 in range; **−0.011** (3 better / 4 worse runs), gained 1, lost 2, +37 s: **bar not met**, second round closed |
 | `research-dev-hop-write-num` (the writer A's answers on 29 numeric facts, fact judge with the numeric rule) | dev | – | 0.506 (0.517, 0.517, 0.483) | – | 14/29 | – | 48 of 87 right before; flips yes→no 3-10, no→yes 0-3 | **4** yes→no on **2** questions (rs-rk-08 ×3, rs-rk-06 ×1), **0** no→yes: as expected; 48 → 44 of 87. Over 2 flips: the numeric prompt is judge 1's fact prompt for new rows |
 
@@ -2646,3 +2646,46 @@ After this step the service ended `== failed`. That came from its judge-2 step: 
 `work/research-hwriter-judge2.log` from 2026-12-08 03:13 (qwen3.8 failed to load then). Judge 2's held-out fact
 verdicts were written on 2026-12-08 ("judge 2 fact result"), so nothing is missing; the script's end state is wrong,
 not the data. Not fixed here.
+
+## Research loop: full-loop A/A, result (`research-dev-hop-aa`, scored 2026-12-14 22:30)
+
+`research-dev-hop` was run again end to end: plan, search, hop, read, write; seeds +100, numeric fact prompt. It was
+run on GPU 1 (RTX 3090 Ti) and paired with `research-dev-hop-num`, the same base rejudged with the numeric prompt. The
+base ran on 2026-12-03 on a 4090. So this pair differs by seed, by card and by 11 days of Europe PMC. Expectation in
+"the owner's follow-ups to the noise floor", item 1; the card note was written before the results.
+
+| | expected | result |
+|---|---|---|
+| plans identical | ≥ 60 of 90 | **69**: met |
+| reference found changes | 0-8 runs, net within ±4 | **5** runs on 3 questions (4 better: rs-tx-06 ×2, rs-dx-09 ×2; 1 worse: rs-rk-07), net +3: in |
+| fact right discordant | 8-20 runs on 5-12 questions, about even | **8** runs (6 better / 2 worse, sign p 0.29) on **4** questions: runs at the lower edge, questions **below** the range |
+| fact right, paired | within ±0.06, interval spanning 0 | 0.522 → 0.567, **+0.044** (95% bootstrap −0.033 to +0.156); 2 questions better / 2 worse: in |
+| seconds | not compared (other card) | 485 a run vs 214 |
+
+Where the 8 discordant runs are:
+- rs-rk-05 (0 → 1) and rs-tx-08 (0 → 1) flip in all 3 seeds. On each, the answer cites a different source set from
+  the base's, and the same set in every A/A seed. For example, rs-tx-08 cites `27064261` where the base cited
+  `35471505`, and rs-rk-05 cites `21601716` and `12813116` instead of `24566200` and `20031840`.
+- rs-rk-07 (seed 0, 1 → 0) and rs-dx-10 (seed 1, 1 → 0) flip in one seed each.
+
+So the floor has two parts:
+- **Within a day,** seeds move little: 2 runs on 2 questions.
+- **Between days,** the search inputs change whole questions at once. Between 12-03 and 12-14 the source set changed
+  on 2 of 30 questions, in all seeds. Not checked: whether Europe PMC's index or the card produced that change.
+
+Search failures did not move found: 5 A/A runs had a failed search, and none of them lost a reference the base
+found.
+
+**For the rows after this:**
+- The A/A floor is 4 discordant questions, below the 5-12 expected. A dev row with net questions better − worse of
+  more than 4 is outside it; the rule by question written in the noise-floor result already asked for more than 3.
+- A row run days after its base can move whole questions through the search inputs alone. A new fact-right row on
+  dev should therefore be paired with a base run in the same days on the same card. `research-dev-hop-aa` itself is
+  such a base until the search inputs move again.
+- The split rows count the split firing and empty answers and are not paired on fact right, so this changes nothing
+  in their bar.
+
+Labels `research-dev-hop-aa`, `research-dev-hop-num`. Report: `PYTHONPATH=src python eval/research_eval.py report
+--label research-dev-hop-aa --base research-dev-hop-num --split dev --allow-diff --fact-only`; the old base has no
+records, which is why `--allow-diff`. The service's own report step stopped on that check (`== failed`, as expected),
+after all 90 verdicts were written.
