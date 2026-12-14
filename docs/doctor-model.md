@@ -2615,3 +2615,14 @@ no gain". `ROUNDS=2` / `--rounds 2` stays as an eval switch. The full row with t
 
 Labels `research-dev-r1`, `research-dev-r2`; traces in `eval/results/research/` (not in the repo). Pairing: reference
 found per (question, seed) with `research_eval.reference_found`, seconds from each trace.
+
+**Card change for the full-loop A/A (owner, 2026-12-14 09:39, written before any of its results).** The A/A
+`research-dev-hop-aa` runs on GPU 1, an RTX 3090 Ti, from 08:19. Its base `research-dev-hop` ran on 2026-12-03 on an
+RTX 4090 (`CUDA2`). Both use the same model file, 16,384 context and 1 slot. On the 3090 Ti the doctor decodes at
+26 tok/s instead of 39, so a run takes ~400-730 s instead of ~214 s. The owner keeps it on GPU 1 because the split rows
+will run there too. So:
+- the A/A floor includes a card change as well as the seed offset;
+- its seconds are not compared with the base, and seconds are left out of its verdict;
+- "plans identical in ≥ 60 of 90" may also miss because of the card, and that cannot be told apart from seeds in this
+  run.
+The rest of the expectation stands.
