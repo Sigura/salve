@@ -526,6 +526,7 @@ anyway (paired rows `research-retry` / `research-hop`, running, bar set before).
 −0.011 against the doctor's notes: out, the reader is not the gap. On held out (2026-12-05) the hop passes its bar: fact right
 0.461 → 0.667 (+0.206, interval +0.106 to +0.311, 3 questions worse), and the loop with the hop beats the doctor alone
 (+0.150, interval +0.039 to +0.267), the stop criterion.
+| `research-broad-split` / `-base` / `research-dev-split-trigger` (split step; broad set of 8, 1 seed, GPU 2; narrow dev 30) | broad / dev | – | – | – | – | ~466 / 241 | split fires 7-8 of 8, empty 0-1 and < base, ≥ 6 of 8 cite ≥ 4 sub-questions; narrow fires 0-2 of 30 | fires **8**/8; empty **0** vs base 1 (rb-01); 7/8 cite ≥ 4 sub-questions; narrow **1**/30: **bar met**, `split=True` on |
 
 ## Research loop: baseline result (`research-base`, held out, 3 seeds, scored 2026-12-01)
 
@@ -2726,3 +2727,31 @@ only rb-05 is thin (1 relevant note), and it still cites it. So on this set the 
 owner's original wording. The base's 1 empty leaves the split no room: the bar written before the runs ("split empty
 ≤ 1 of 8 and fewer than base") now needs **0 of 8** empty. The owner still reads the answers either way, since none
 has a reference.
+
+## Research loop: split rows, 3 of 3: the split on the broad set (`research-broad-split`, 2026-12-15 02:24), and the bar
+
+`QUESTIONS=eval/data/research_broad.jsonl HOP=1 SUBS=1`, 1 seed, no judge. It ran on GPU 2 (RTX 4090), the same card
+as the base, as a devbox job started at the owner's request. 8 of 8 runs, 0 errors.
+
+| | expected | split | base |
+|---|---|---|---|
+| split fires | 7-8 of 8 | **8** of 8 (6-8 sub-questions each) | – |
+| empty (no relevant note or no `[n]` citation) | 0-1 of 8 | **0** of 8 | 1 of 8 (rb-01) |
+| answer cites notes of ≥ 4 different sub-questions | ≥ 6 of 8 | **7** of 8 (rb-05: 1) | – |
+| seconds a run | 2-4x base (~400-900) | 343-565, median ~466 (~1.9x base's 241) | 163-288 |
+
+Relevant notes per question, split / base: rb-01 **6 / 0**, rb-02 15 / 5, rb-03 8 / 4, rb-04 12 / 6, rb-05 1 / 1,
+rb-06 10 / 6, rb-07 9 / 9, rb-08 6 / 6. The split never has fewer relevant notes, and it answers the owner's
+original question (rb-01), which the base cannot. rb-05 stays thin under both (1 relevant note), so the split did not
+help where the search finds little. Time is a little under the expected 2-4x.
+
+**Bar** (written 2026-12-11 before the runs): split empty ≤ 1 of 8 **and** fewer than base (0 < 1), **and** the split
+fires on ≤ 2 of 30 narrow dev questions (1, `research-dev-split-trigger`). **Both parts met.** By that rule, this
+commit turns `split=True` back on in `server.py` (`research_maker`).
+
+Not measured: whether the split answers are right. The broad set has no reference, so the owner's reading of the 8
+answers is the open check. It is not part of the bar, but it can still send the split back off. Seconds come from one
+seed on one card.
+
+Labels `research-broad-base`, `research-broad-split`, `research-dev-split-trigger`; traces in
+`eval/results/research/`.
