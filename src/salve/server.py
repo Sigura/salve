@@ -38,7 +38,7 @@ from salve.examples import EXAMPLES
 from salve.library import Embedder, Library, NotFound
 from salve.consilium import Member
 from salve.pipeline import Pipeline, Settings
-from salve.research import Research
+from salve.research import Research, failure_log, logged
 from salve.telegram import Bot
 
 log = logging.getLogger("salve")
@@ -142,7 +142,8 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
 
         def events():
             try:
-                for ev in new_research().run(text):
+                run = new_research().run(text)
+                for ev in (logged(run, failure_log(lib.root), "web") if lib is not None else run):
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
             except Exception as e:
                 log.warning("research failed: %s", type(e).__name__)

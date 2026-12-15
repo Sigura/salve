@@ -56,6 +56,7 @@ import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -73,8 +74,8 @@ from stats import bootstrap, sign_test  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
 from salve.consilium import Member  # noqa: E402
-from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, PER_QUERY, RULES, Research, check, hop, links,  # noqa: E402
-                            merge, pick, query_string, search, sentences)
+from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, OUTCOMES, PER_QUERY, RULES, Research, check, counters, hop,  # noqa: E402
+                            links, merge, pick, query_string, search, sentences)
 
 RESULTS = HERE / "results" / "research"
 WATCH = HERE / "data" / "research_watch.jsonl"  # questions a judge reads both ways: id, date, why
@@ -964,6 +965,17 @@ def run_counts(label: str, split: str) -> str:
     return "| label | seed | runs | errors | split fired | empty / answered |\n|---|---|---|---|---|---|\n" + "\n".join(rows)
 
 
+def outcome_counts(label: str, split: str) -> str:
+    """The traces' outcomes as the app's failure log and /failures count them (`research.counters`), so a real-use
+    count and an eval row read on one scale."""
+    in_set = {it["id"]: it["split"] for it in load()}
+    ts = [json.loads(p.read_text()) for p in sorted((RESULTS / label).glob("seed*/*.json"))]
+    ts = [t for t in ts if split == "all" or in_set.get(t["id"], split) == split]
+    n = Counter(counters(t["events"])["outcome"] for t in ts)
+    return (f"| {label} outcome | " + " | ".join(OUTCOMES) + " |\n|---|" + "---|" * len(OUTCOMES) + "\n"
+            f"| {len(ts)} runs | " + " | ".join(str(n[o]) for o in OUTCOMES) + " |")
+
+
 def report(args) -> int:
     def recs(label: str) -> list[dict]:
         files = ["facts.jsonl", "scores.jsonl"] if args.fact_only else ["scores.jsonl"]
@@ -979,6 +991,7 @@ def report(args) -> int:
                 return 1
     for label in [args.label] + ([args.base] if args.base else []):
         print(run_counts(label, args.split) + "\n")
+        print(outcome_counts(label, args.split) + "\n")
     mine = recs(args.label)
     if not mine:
         print(f"no scores for {args.label}", file=sys.stderr)

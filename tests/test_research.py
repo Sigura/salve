@@ -502,3 +502,27 @@ def test_a_second_planning_round_sees_the_first_queries_and_kept_titles_and_adds
     assert [q["terms"] for q in more] == ["metformin renal impairment lactate"] * 2
     assert sum("renal impairment lactate" in unquote_plus(u) for u in seen) == 2
     assert next(e["answer"] for e in evs if "answer" in e)["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
+def test_counters_pick_the_first_outcome_that_holds_and_logged_keeps_the_error_type_only(tmp_path):
+    from salve.research import counters, logged
+    base = [{"plan": [{"query": "a"}, {"query": "b"}]}, {"hits": [{"id": "x"}]},
+            {"note": {"source": "x", "relevant": True, "fact": "RR 1.2"}}]
+    answer = {"answer": {"text": "t", "sources": [{"id": "x"}], "seconds": 3.0}}
+    assert counters(base + [answer])["outcome"] == "answered"
+    assert counters(base + [{"gate": {"turn": 0, "failures": [{"sentence": "s"}]}}, answer])["outcome"] == "gate stripped"
+    assert counters([{"plan": [{"query": "a"}]}, {"search_failed": {"query": "a"}}, {"hits": []},
+                     {"answer": {"text": "t", "sources": []}}])["outcome"] == "search failed"
+    assert counters(base)["outcome"] == "error"
+
+    def failing():
+        yield base[0]
+        raise RuntimeError("the question: my mother's eGFR is 28")
+    path = tmp_path / "failures" / "2026-12.jsonl"
+    try:
+        list(logged(failing(), path, "web"))
+        raise AssertionError("no error")
+    except RuntimeError:
+        pass
+    rec = json.loads(path.read_text())
+    assert rec["error"] == "RuntimeError" and rec["outcome"] == "error" and "eGFR" not in path.read_text()

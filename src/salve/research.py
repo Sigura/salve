@@ -409,6 +409,67 @@ def source_line(n: int, h: dict) -> str:
     return f"[{n}] {h['title']} ({h['year']}){flags}. {ids}"
 
 
+OUTCOMES = ("error", "search failed", "no hits", "nothing relevant", "gate stripped", "answered")
+
+
+def counters(events: list[dict]) -> dict:
+    """What one research run did, as counts only (no question, answer or source text), and its outcome: the first of
+    OUTCOMES that holds. The app logs these per answer; the eval counts its traces the same way."""
+    plans = [len(e.get("plan") or e.get("replan") or []) for e in events if "plan" in e or "replan" in e]
+    hits = next((len(e["hits"]) for e in events if "hits" in e), 0)
+    notes = [e["note"] for e in events if "note" in e]
+    relevant = sum(1 for n in notes if n.get("relevant") and (n.get("fact") or "").strip())
+    gates = [e["gate"] for e in events if "gate" in e]
+    hop = next((e["hop"] for e in events if "hop" in e), None)
+    answer = next((e["answer"] for e in events if "answer" in e), None)
+    rec = {"split": next((len(e["split"]) for e in events if "split" in e), 0), "queries": sum(plans),
+           "search_failed": sum(1 for e in events if "search_failed" in e), "hits": hits,
+           "hop_failed": len(hop["failed"]) if hop else 0, "hop_added": len(hop["added"]) if hop else 0,
+           "read": len(notes), "skipped": sum(1 for e in events if "skipped" in e), "relevant": relevant,
+           "gate_turns": len(gates), "gate_stripped": len(gates[-1]["failures"]) if gates else 0,
+           "sources": len(answer.get("sources") or []) if answer else 0, "seconds": answer.get("seconds") if answer else None}
+    if answer is None:
+        outcome = "error"
+    elif rec["queries"] and rec["search_failed"] == rec["queries"]:
+        outcome = "search failed"
+    elif not hits:
+        outcome = "no hits"
+    elif not relevant:
+        outcome = "nothing relevant"
+    elif rec["gate_stripped"]:
+        outcome = "gate stripped"
+    else:
+        outcome = "answered"
+    return {**rec, "outcome": outcome}
+
+
+def logged(events: Iterator[dict], path: Path, via: str) -> Iterator[dict]:
+    """Passes a run's events through and appends its counters to `path` (one JSON line) when it ends, fails or is
+    abandoned; an exception's type is kept, never its message (it can quote the question)."""
+    seen, error = [], None
+    try:
+        for ev in events:
+            seen.append(ev)
+            yield ev
+    except BaseException as e:
+        error = type(e).__name__
+        raise
+    finally:
+        rec = {"time": time.strftime("%Y-%m-%dT%H:%M"), "via": via, **counters(seen)}
+        if error:
+            rec["error"] = error
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            with path.open("a") as f:
+                f.write(json.dumps(rec) + "\n")
+        except OSError as e:
+            log.warning("research: failure log not written: %s", type(e).__name__)
+
+
+def failure_log(root: Path) -> Path:
+    return root / "failures" / f"{time.strftime('%Y-%m')}.jsonl"
+
+
 class Research:
     def __init__(self, client: httpx.Client, url: str, web: httpx.Client | None = None, max_tokens: int = 1500,
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,

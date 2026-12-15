@@ -23,7 +23,7 @@ import httpx
 from salve.library import DEFAULT_PROJECT, DOC_SUFFIXES, Library, NotFound, slugify, write_json
 from salve.examples import telegram_text
 from salve.pipeline import CHARS_PER_TOKEN, Pipeline, trim
-from salve.research import GATE_TURNS, OWN_KNOWLEDGE, Research
+from salve.research import GATE_TURNS, OUTCOMES, OWN_KNOWLEDGE, Research, failure_log, logged
 
 log = logging.getLogger("salve")
 API = "https://api.telegram.org"
@@ -46,7 +46,8 @@ COMMANDS = [  # (command, English, Russian): the menu shown when typing "/"
     ("context", "How much of the model's context this chat uses", "Сколько контекста модели занимает этот чат"),
     ("help", "How to use salve", "Как пользоваться salve"),
 ]
-ADMIN_COMMANDS = [("users", "Users let in with Allow; remove them", "Допущенные пользователи; удалить")]
+ADMIN_COMMANDS = [("users", "Users let in with Allow; remove them", "Допущенные пользователи; удалить"),
+                  ("failures", "How research answers ended, last 7 and 30 days", "Чем закончились ответы по литературе за 7 и 30 дней")]
 CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
 LETTER_RE = re.compile(r"[^\W\d_]")
 LANGS = {"ru": ("🇷🇺 Русский", "Russian")}  # code -> (button, language named to the model)
@@ -169,6 +170,34 @@ def about_text(msg: dict) -> str:
     if len(quoted) > ABOUT_CHARS:
         quoted = quoted[:ABOUT_CHARS] + "…"
     return f'About this earlier text:\n"""\n{quoted}\n"""\n\n'
+
+
+def failures_markdown(root: Path, now: float | None = None) -> str:
+    """The research answers' outcomes from the counter log (`research.logged`), last 7 and 30 days: counts only."""
+    now = time.time() if now is None else now
+    recs = []
+    for f in sorted((root / "failures").glob("*.jsonl")):
+        recs += [json.loads(line) for line in f.read_text().splitlines() if line.strip()]
+    def age(r: dict) -> float:
+        return (now - time.mktime(time.strptime(r["time"], "%Y-%m-%dT%H:%M"))) / 86400
+    spans = {d: [r for r in recs if age(r) <= d] for d in (7, 30)}
+    if not spans[30]:
+        return "**Research outcomes**\n\nNo research answers in the last 30 days."
+    def cell(rs: list[dict], outcome: str) -> str:
+        n = sum(r["outcome"] == outcome for r in rs)
+        return f"{n} ({n / len(rs):.0%})" if rs else "0"
+    rows = [f"| {o} | {cell(spans[7], o)} | {cell(spans[30], o)} |" for o in OUTCOMES]
+    def total(rs: list[dict], key: str) -> int:
+        return sum(r.get(key) or 0 for r in rs)
+    rows += [f"| **runs** | {len(spans[7])} | {len(spans[30])} |",
+             f"| failed searches / queries | {total(spans[7], 'search_failed')} / {total(spans[7], 'queries')} | "
+             f"{total(spans[30], 'search_failed')} / {total(spans[30], 'queries')} |",
+             f"| relevant / read sources | {total(spans[7], 'relevant')} / {total(spans[7], 'read')} | "
+             f"{total(spans[30], 'relevant')} / {total(spans[30], 'read')} |"]
+    errors = sorted({r["error"] for r in spans[30] if r.get("error")})
+    return ("**Research outcomes** (counts only: no question or answer is kept)\n\n"
+            "| outcome | 7 days | 30 days |\n|---|---|---|\n" + "\n".join(rows)
+            + (f"\n\nErrors in 30 days: {', '.join(errors)}" if errors else ""))
 
 
 def research_markdown(text: str, writer: str) -> list[str]:
@@ -489,6 +518,13 @@ class Bot:
                 self.users_command(where)
             else:
                 self.call("sendMessage", **where, text="/users works only in the admin's chat.")
+            return
+        if command == "/failures":
+            if self.in_admin_chat(sender, msg):
+                self.call("sendRichMessage", **where, rich_message={"markdown": failures_markdown(self.lib.root)},
+                          reply_markup=DELETE_KEYS)
+            else:
+                self.call("sendMessage", **where, text="/failures works only in the admin's chat.")
             return
         if command and command not in ("/new", "/clear", "/resume", "/consilium", "/research", "/polish", "/po", "/role",
                                        "/context"):
@@ -1067,7 +1103,7 @@ class Bot:
                           reply_markup=DELETE_KEYS if done else NO_KEYS)
                 last = time.monotonic()
         try:
-            for ev in self.research().run(text):
+            for ev in logged(self.research().run(text), failure_log(self.lib.root), "telegram"):
                 if "loading" in ev:
                     progress(loading_text(ev["loading"]))
                 elif "split" in ev:
