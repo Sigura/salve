@@ -1,8 +1,9 @@
 # Test results in plain words
 
 What salve tested, what each test was compared against, and what came out of it. Written for readers outside the
-project. Every number, and how it was measured, is in [doctor-model.md](doctor-model.md), in the section with the same
-name. The plan is in [research-plan.md](research-plan.md).
+project. Every number, and how it was measured, is in [doctor-model.md](doctor-model.md) (model choice) or
+[results/](results/research-scores.md) (research loop), in the section with the same name. The plan is in
+[research-plan.md](research-plan.md).
 
 Status at 2026-12-08 10:00.
 

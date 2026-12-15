@@ -1,11 +1,11 @@
 # Research answers: plan
 
 Plan for the research loop that Prompt 4 ("rules files and a gate for salve's research") builds on; each step lands
-as its own commit with its numbers in `docs/doctor-model.md`.
+as its own commit with its numbers in `docs/results/` (index: `research-scores.md`).
 
 Status (2026-12-06, 10:00): steps 1 and 2 merged (#2-#8); steps 3-6, the search ranking and the eval tooling in #9
 and #10 (merged); the citation hop and the support-judge check in #12 (open). Results, each against its written
-expectation in `docs/doctor-model.md` (overall table: its section "scores against expectations"):
+expectation in `docs/results/` (overall table: `research-scores.md`):
 - Kept: citation-sorted twin queries (held out: fact right 0.261 -> 0.439, quality 0.434 -> 0.604) and the Europe PMC
   retry (dev: failed-query runs 30 -> 3 of 90, fact right +0.056, quality +0.077).
 - Off, recorded: the gate (catches 0.04 of unsupported sentences; opt-in), 12 kept sources (held out found +0.033,

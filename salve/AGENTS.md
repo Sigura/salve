@@ -1,10 +1,11 @@
 # salve research loop: working rules
 
 Loop: `src/salve/research.py` (planner -> Europe PMC/openFDA -> reader -> writer -> reviewer -> gate). Plan and
-order: `docs/research-plan.md`. Every measurement and decision: `docs/doctor-model.md`.
+order: `docs/research-plan.md`. Every measurement and decision: `docs/results/` (index and scores in
+`research-scores.md`); the model choice in `docs/doctor-model.md`.
 
 ## Standing rules
-- Write the expected result in `docs/doctor-model.md` before each batch of runs; compare after.
+- Write the expected result in the newest `docs/results/research-*.md` before each batch of runs; compare after.
 - The 60 held-out questions never shape a rule, prompt, threshold or check. Failures are counted on dev only.
 - Loop roles run on local models only (the doctor writes; the reviewer is closed: root CLAUDE.md, "Tried, no gain").
 - Only hosts in `salve/hosts.txt`; only search terms leave the machine. Eval traces go to disk, real conversations never.
@@ -32,7 +33,7 @@ order: `docs/research-plan.md`. Every measurement and decision: `docs/doctor-mod
 - Held out runs once per version of a role's rules file, to confirm; its result is recorded whatever it is. Not
   worse means no question solved in all seeds now fails in all seeds, and mean quality is not below the no-rules row
   by more than the seed spread. If it fails, drop the newest rule and record it; never tune against held out.
-- Write each decision with its counts in `docs/doctor-model.md`.
+- Write each decision with its counts in the newest `docs/results/research-*.md`.
 
 ## The gate (`check`, deterministic)
 Each `[n]` is a source; numbers with a unit or % are in the cited text or the question; cited preprints are called

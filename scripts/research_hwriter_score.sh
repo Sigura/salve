@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Scores the held-out writer check (A = research-hop-write, the doctor; B = research-hop-write-ds, deepseek) unattended,
-# in the order committed in docs/doctor-model.md: judge 1 fact only on both arms and judge 2 (Qwen3.8) fact only in
-# parallel, then judge 1 full (quality) on seed 0 of both arms. Waits for the replay's end in WAIT_LOG first and for
-# each judge's /health before using it; a judge that drops mid-scoring is waited for and the step resumed.
+# in the order committed in docs/results/research-2026-12-03.md: judge 1 fact only on both arms and judge 2 (Qwen3.8)
+# fact only in parallel, then judge 1 full (quality) on seed 0 of both arms. Waits for the replay's end in WAIT_LOG
+# first and for each judge's /health before using it; a judge that drops mid-scoring is waited for and the step resumed.
 #   devbox serve research-hscore --llm local -- scripts/research_hwriter_score.sh
 # Env: WAIT_LOG (.devbox/logs/salve-serve-research-hwriter.log), JUDGE_ID (deepseek-v4.1-flash),
 #      JUDGE2_ID (qwen3.8-27b), TRIES (4: attempts per scoring step).

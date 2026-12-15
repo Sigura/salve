@@ -54,6 +54,7 @@ The Telegram bot starts with salve-server when `TG_BOT_TOKEN` and `SALVE_TG_USER
 | [docs/api.md](docs/api.md) | the HTTP endpoints: `/consult` (with `role`), `/consilium`, `/research`, `/forget` |
 | [docs/telegram.md](docs/telegram.md) | the bot: access, topics as projects, answers, commands |
 | [docs/eval.md](docs/eval.md) | choosing and building the model: evals, research eval, setup, own quants |
-| [docs/doctor-model.md](docs/doctor-model.md) | every measurement and decision, with its expectation |
+| [docs/doctor-model.md](docs/doctor-model.md) | the model choice: every measurement and decision, with its expectation |
+| [docs/results/research-scores.md](docs/results/research-scores.md) | research loop: scores against expectations, and the results files by date |
 | [docs/research-plan.md](docs/research-plan.md) | the research loop's plan and status |
 | [docs/interim-results.md](docs/interim-results.md) | test results in plain words |

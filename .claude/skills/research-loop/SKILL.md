@@ -8,19 +8,19 @@ description: Continue salve's research-loop work (the open research PR, #20 sinc
 The state lives in files, not in a handoff prompt. Read, in this order, and nothing else up front:
 1. `salve/AGENTS.md` (standing rules: expectation before each batch, held out never shapes anything, local models only).
 2. `docs/research-plan.md` (the plan and order).
-3. `docs/doctor-model.md`, not whole (~1k lines): the list of its `##` headings, the section `## Research loop:
-   scores against expectations` (every row against its expectation), and the last 3 sections (the pending
-   expectations and latest results). Any other section only when a decision or an unchecked PR item needs it, by
-   its heading.
+3. `docs/results/research-scores.md` (the scores table, every row against its expectation, and the index of the
+   results files) and, of the newest results file (the index's last row), its `##` headings and its last 3 sections
+   (the pending expectations and latest results). Any other section only when a decision or an unchecked PR item
+   needs it, by its heading (`grep -n '^## ' docs/results/*.md`).
 4. The open research PR (#20; #9, #10 and #12 are merged), `mcp__devbox-gh__pr_status 20`: its `## Next` and unchecked
    `## Changes` items are the to-do list.
 
 Read 1-3 and run `scripts/research_status.sh` in one Bash call, in parallel with 4 and `mcp__devbox-jobs__serve_list`:
 ```
-cd /home/sigura/salve/.claude/worktrees/research-split; d=docs/doctor-model.md
+cd /home/sigura/salve/.claude/worktrees/research-split; d=$(ls docs/results/research-2*.md | tail -1)
 echo "--- AGENTS"; cat salve/AGENTS.md; echo "--- plan"; cat docs/research-plan.md
-echo "--- headings"; grep -n '^## ' $d
-echo "--- scores"; sed -n '/^## Research loop: scores against expectations/,/^## Research loop: baseline result/p' $d | sed '$d'
+echo "--- scores"; cat docs/results/research-scores.md
+echo "--- headings of $d"; grep -n '^## ' $d
 echo "--- last 3"; tail -n +$(grep -n '^## ' $d | tail -3 | head -1 | cut -d: -f1) $d
 echo "--- status"; scripts/research_status.sh
 ```
@@ -30,9 +30,11 @@ finished since the PR was last updated, what runs, what is on them.
 
 ## Working rules
 - Worktree `.claude/worktrees/research-split`, branch `claude/research-split`, one open PR (#20); commit there, push with `mcp__devbox-gh__push`. After each finished
-  piece: write it in `docs/doctor-model.md` against its expectation, commit, push, then re-fetch the PR body and
-  update its checklist with `mcp__devbox-gh__update_pr`.
-- Write the expectation in `docs/doctor-model.md` and commit it before any run or replay it is for.
+  piece: write it in the newest `docs/results/research-*.md` against its expectation, commit, push, then re-fetch the
+  PR body and update its checklist with `mcp__devbox-gh__update_pr`.
+- Write the expectation in the newest `docs/results/research-*.md` and commit it before any run or replay it is for.
+- A results file past ~900 lines: start `docs/results/research-<date>.md` with the next section and add its row to
+  the index in `research-scores.md`.
 - In the worktree, `salve` imports from the main checkout unless `PYTHONPATH=src` is set: run tests and eval commands
   with it (`PYTHONPATH=src python -m pytest -q`).
 - New devbox services are the user's to start: give the exact `devbox serve ...` command. Commands that worked are in

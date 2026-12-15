@@ -1,10 +1,12 @@
 # Rules for agents in this repo
 
-Drawn from salve's results; sources in brackets (sections of docs/doctor-model.md). Research loop: salve/AGENTS.md.
+Drawn from salve's results; sources in brackets (sections of docs/results/research-*.md, index in
+research-scores.md). Research loop: salve/AGENTS.md.
 
 ## Runs and changes
 
-1. Write the expected result in docs/doctor-model.md and commit it before any run or replay. (salve/AGENTS.md)
+1. Write the expected result in the newest docs/results/research-*.md and commit it before any run or replay.
+   (salve/AGENTS.md)
 2. Held out runs once per version and never shapes a rule; failures are counted on dev only. (Dev +0.089 for
    deepseek writing became +0.011 on held out: held-out writer check)
 3. A same-seed replay is not a second sample (84 of 90 writer answers identical): use `--seed-offset`. (noise floor)
