@@ -838,8 +838,7 @@ def retrieval(args) -> int:
     def fetch(key: tuple[str, str | None]) -> tuple[tuple, list[dict]]:
         for attempt in range(3):
             try:
-                hits = search(web, key[0], size=FETCH, sort=key[1])
-                return key, [{**h, "abstract": h["abstract"] if i < POOL else h["abstract"][:1]} for i, h in enumerate(hits)]
+                return key, search(web, key[0], size=FETCH, sort=key[1])
             except httpx.HTTPError:
                 if attempt == 2:
                     raise
