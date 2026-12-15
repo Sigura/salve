@@ -7,6 +7,7 @@ Arms, reference kept per run and per question against the first:
   doctor       the stored run's read sources (8 kept and the doctor's 2 hop picks), as the loop ran
   embed        the pool's 8 nearest to the question
   embed+picks  the 8 nearest and the stored run's 2 hop picks (as many reads as the loop)
+  union +k     the stored run's reads and the k nearest not among them (k = 2, 4)
 Hop candidates' abstracts are fetched from Europe PMC once, into abstracts.jsonl. Seconds: embedding one run's pool.
 
 usage: pool_rank.py --label L --embed-url http://127.0.0.1:8089/v1 [--misses]"""
@@ -26,6 +27,7 @@ from salve.library import Embedder, dot  # noqa: E402
 from salve.research import MAX_SOURCES, merge, search  # noqa: E402
 
 ABSTRACT_BATCH = 50
+UNION_K = (2, 4)
 # The embedder reads 2048 tokens per text (nomic-embed-text's training context, serve_embed.sh's slot); a longer
 # abstract makes llama-server answer 500. 6000 characters stay under it with room for the task prefix.
 EMBED_CHARS = 6000
@@ -98,6 +100,10 @@ def main() -> int:
                 "loop today (8 kept) + stored picks": runs[key]["loop_found"] or pmid in picks,
                 f"embed: {MAX_SOURCES} nearest": pmid in top,
                 f"embed+picks: {MAX_SOURCES} nearest + stored picks": pmid in top or pmid in picks}
+        read = {h.get("pmid") for h in stored if h.get("pmid")}
+        extra = [h.get("pmid") for h in ranked if h.get("pmid") not in read]
+        for k in UNION_K:
+            arms[f"union +{k}: stored reads + {k} nearest not among them"] = ev.reference_found(item, t) or pmid in extra[:k]
         for name, hit in arms.items():
             per_q = found.setdefault(name, {})
             per_q[qid] = per_q.get(qid, 0) + bool(hit)
