@@ -84,6 +84,8 @@ CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 VERDICT_HEAD_RE = re.compile(r'\s*(?:```(?:json)?\s*)?\{\s*"verdict"\s*:\s*"(yes|no)"')
 
+JUDGE_TRIES = 4
+
 FACT_PROMPT = """You check one answer to a medical question against the fact it must carry.
 Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
 "yes" when the answer states the fact correctly: wording may differ and numbers may be rounded, but the direction,
@@ -336,13 +338,25 @@ def cited_sentences(trace: dict, meta: bool = False) -> list[tuple[str, list[str
     return out
 
 
+def complete_retrying(chat: Chat, messages: list[dict], **params) -> dict:
+    """The shared judge server sometimes drops a connection without an answer (RemoteProtocolError), which ended
+    whole score runs; the same request a moment later is answered. Timeouts are not retried."""
+    for attempt in range(JUDGE_TRIES - 1):
+        try:
+            return chat.complete(messages, **params)
+        except (httpx.RemoteProtocolError, httpx.ConnectError) as e:
+            print(f"judge retry {attempt + 1}/{JUDGE_TRIES - 1}: {type(e).__name__}", file=sys.stderr, flush=True)
+            time.sleep(30 * (attempt + 1))
+    return chat.complete(messages, **params)
+
+
 def judge(chat: Chat, system: str, user: str, **params) -> dict:
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-    d = chat.complete(messages, **{"max_tokens": 300, "temperature": 0, **params})
+    d = complete_retrying(chat, messages, **{"max_tokens": 300, "temperature": 0, **params})
     # A wordy judge (Qwen3.8) can run its "why" past 300 tokens, cutting the JSON; at temperature 0 it does so on
     # every retry, so ask once more with room for it.
     if d.get("finish_reason") == "length" and "max_tokens" not in params:
-        d = chat.complete(messages, **{"max_tokens": 1500, "temperature": 0, **params})
+        d = complete_retrying(chat, messages, **{"max_tokens": 1500, "temperature": 0, **params})
     try:
         out = parse_json_object(d["content"])
     except ValueError:

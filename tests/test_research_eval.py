@@ -126,6 +126,26 @@ def test_judge_asks_again_with_more_tokens_when_its_reply_is_cut():
     assert sent == [300, 1500]
 
 
+def test_judge_asks_again_when_the_server_drops_the_connection(monkeypatch):
+    monkeypatch.setattr(research_eval.time, "sleep", lambda s: None)
+    calls = []
+    class Chat:
+        def complete(self, messages, **kw):
+            calls.append(1)
+            if len(calls) < 3:
+                raise research_eval.httpx.RemoteProtocolError("Server disconnected without sending a response.")
+            return {"content": '{"verdict": "yes", "why": "ok"}', "finish_reason": "stop"}
+    assert research_eval.judge(Chat(), "s", "u")["verdict"] == "yes" and len(calls) == 3
+    class Down:
+        def complete(self, messages, **kw):
+            raise research_eval.httpx.RemoteProtocolError("down")
+    try:
+        research_eval.judge(Down(), "s", "u")
+        raise AssertionError("no error")
+    except research_eval.httpx.RemoteProtocolError:
+        pass
+
+
 def test_judge_takes_the_leading_verdict_from_a_reply_broken_after_it():
     class Chat:
         def complete(self, messages, **kw):
