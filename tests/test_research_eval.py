@@ -1,5 +1,6 @@
 import itertools
 import json
+import shutil
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -32,6 +33,7 @@ def doctor_and_judge(messages, body):
 
 def setup(monkeypatch, tmp_path):
     monkeypatch.setattr(research_eval, "RESULTS", tmp_path)
+    monkeypatch.setattr(research_eval, "WATCH", tmp_path / "watch.jsonl")
     monkeypatch.setattr(research_eval, "load", lambda: ITEMS)
     real = research_eval.Research
     monkeypatch.setattr(research_eval, "Research", lambda *a, **kw: real(*a, web=recorded([]), **kw))
@@ -43,8 +45,8 @@ def args(**kw):
                 rules=research_eval.RULES, role=None, source=None, reviewer_url=None, reviewer_model=None,
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 writer_url=None, writer_model=None, writer_key_file=None,
-                keep=research_eval.MAX_SOURCES, hop=False, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None)
+                keep=research_eval.MAX_SOURCES, hop=False, subs=False, questions=None, draft=False,
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0, allow_diff=False, rounds=1, fact_prompt="base")
     return Namespace(**{**base, **kw})
 
 
@@ -60,6 +62,13 @@ def test_run_score_report(monkeypatch, tmp_path, capsys):
         assert research_eval.run(args(url=fake.url)) == 0
         assert "0 runs to do" in capsys.readouterr().out
         assert research_eval.score(args(judge_url=fake.url)) == 0
+        assert not any("Numbers:" in json.dumps(b) for b in fake.requests)
+        shutil.copytree(tmp_path / "base" / "seed0", tmp_path / "num" / "seed0")
+        before = len(fake.requests)
+        assert research_eval.score(args(judge_url=fake.url, label="num", fact_only=True, fact_prompt="numeric")) == 0
+        assert len(fake.requests) - before == 2 and all("Numbers:" in json.dumps(b) for b in fake.requests[before:])
+    num = [json.loads(l) for l in (tmp_path / "num" / "facts.jsonl").read_text().splitlines()]
+    assert len(num) == 2 and all(r["judge"]["fact_prompt"] == "numeric" for r in num)
     scores = [json.loads(l) for l in (tmp_path / "base" / "scores.jsonl").read_text().splitlines()]
     assert len(scores) == 4
     by = {(s["id"], s["seed"]): s for s in scores}
@@ -192,6 +201,82 @@ def test_replay_reruns_one_role_on_stored_traces(monkeypatch, tmp_path, capsys):
     assert w["replay_of"] == "base" and w["error"] is None
     assert [e for e in w["events"] if "note" in e] == [e for e in base["events"] if "note" in e]
     assert w["events"][-1]["answer"]["text"] == base["events"][-1]["answer"]["text"]
+
+
+def test_second_sample_replay_offsets_the_seed_and_report_counts_discordant_runs(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=2)) == 0
+        before = len(fake.requests)
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="aa", ids="rs-tx-01",
+                                         seed_offset=100)) == 0
+        assert {b["seed"] for b in fake.requests[before:]} == {100, 101}
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        assert research_eval.score(args(judge_url=fake.url, label="aa", fact_only=True)) == 0
+        before = len(fake.requests)
+        assert research_eval.run(args(url=fake.url, label="full-aa", ids="rs-tx-01", seed_offset=100)) == 0
+        assert {b["seed"] for b in fake.requests[before:]} == {100, 101}
+    full = json.loads((tmp_path / "full-aa" / "seed1" / "rs-tx-01.json").read_text())
+    assert full["seed"] == 1 and full["sampling_seed"] == 101
+    aa = json.loads((tmp_path / "aa" / "seed1" / "rs-tx-01.json").read_text())
+    assert aa["seed"] == 1 and aa["sampling_seed"] == 101
+    assert not (tmp_path / "aa" / "seed0" / "rs-tx-02.json").exists()
+    facts = tmp_path / "aa" / "facts.jsonl"
+    rows = [json.loads(l) for l in facts.read_text().splitlines()]
+    facts.write_text("".join(json.dumps({**r, "fact_right": r["seed"] == 0}) + "\n" for r in rows))
+    capsys.readouterr()
+    assert research_eval.report(args(label="aa", base="base", fact_only=True)) == 0
+    out = capsys.readouterr().out
+    assert "paired by id and seed: 2, right only in aa 0, only in base 1 (discordant 1, sign test p 1.000)" in out
+    assert "without the watch list" not in out
+    (tmp_path / "watch.jsonl").write_text(json.dumps({"id": "rs-tx-02", "date": "2026-12-13", "why": "test"}) + "\n")
+    assert research_eval.report(args(label="aa", base="base", fact_only=True)) == 0
+    out = capsys.readouterr().out.split("without the watch list (1 questions):")
+    assert len(out) == 2 and "(discordant 1," in out[1]
+    assert research_eval.same(args(label="aa", base="base")) == 0
+    assert "fact verdicts on identical answers: 2 judged in both, flipped 1" in capsys.readouterr().out
+
+
+def test_traces_and_scores_record_their_servers_and_report_refuses_to_pair_different_records(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    props = {"model_path": "/m/Reasoning-Medical-27B-Q5_K_M-imat.gguf", "build_info": "b12247-c1a4feb", "total_slots": 1,
+             "default_generation_settings": {"params": {"top_k": 40}}}
+    with FakeLLM(doctor_and_judge, props=props) as fake:
+        assert research_eval.run(args(url=fake.url, seeds=1)) == 0
+        assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="w")) == 0
+        assert research_eval.score(args(judge_url=fake.url, fact_only=True)) == 0
+        assert research_eval.score(args(judge_url=fake.url, label="w", fact_only=True)) == 0
+    t = json.loads((tmp_path / "w" / "seed0" / "rs-tx-01.json").read_text())
+    assert t["provenance"]["doctor"]["model_file"] == "Reasoning-Medical-27B-Q5_K_M-imat.gguf"
+    assert t["provenance"]["doctor"]["slots"] == 1 and set(t["provenance"]["files"]) >= {"writer.md", "prompt.md"}
+    row = json.loads((tmp_path / "w" / "facts.jsonl").read_text().splitlines()[0])
+    assert row["judge"]["model"] == ["fake-model"] and row["judge"]["build"] == "b12247-c1a4feb"
+    assert research_eval.report(args(label="w", base="base", fact_only=True)) == 0
+    for p in (tmp_path / "w" / "seed0").glob("*.json"):
+        d = json.loads(p.read_text())
+        d["provenance"]["doctor"]["slots"] = 4
+        p.write_text(json.dumps(d))
+    capsys.readouterr()
+    assert research_eval.report(args(label="w", base="base", fact_only=True)) == 1
+    assert "doctor.slots: w ['4'] vs base ['1']" in capsys.readouterr().err
+    assert research_eval.report(args(label="w", base="base", fact_only=True, allow_diff=True)) == 0
+
+
+def test_gate_fact_counts_answers_whose_rewrite_lost_the_fact(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    (tmp_path / "g" / "seed0").mkdir(parents=True)
+    for qid, first in (("rs-tx-01", "It is rare [1]."), ("rs-tx-02", "It is common [1].")):
+        gates = [{"turn": 0, "failures": [{"sentence": "s", "problem": "p"}], "unchecked": [], "text": first},
+                 {"turn": 1, "failures": [], "unchecked": [], "text": "It happens [1]."}]
+        (tmp_path / "g" / "seed0" / f"{qid}.json").write_text(json.dumps(
+            {"id": qid, "seed": 0, "error": None, "seconds": 1.0,
+             "events": [{"gate": g} for g in gates] + [{"answer": {"text": "It happens [1]."}}]}))
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.score(args(label="g", judge_url=fake.url, fact_only=True)) == 0
+        assert research_eval.gate_fact(args(label="g", judge_url=fake.url)) == 0
+    out = capsys.readouterr().out
+    assert "rewritten answers judged before and after: 2; fact right before and after 0, lost by the rewrite 1, gained 0" in out
+    assert "lost: rs-tx-01 seed 0" in out
 
 
 def test_draft_first_run_and_writer_replay_with_drafts_from_a_no_research_label(monkeypatch, tmp_path):
@@ -406,7 +491,7 @@ def test_support_check_scores_each_judge_against_the_labels(monkeypatch, tmp_pat
     (tmp_path / "L" / "support_labels.jsonl").write_text("".join(json.dumps(r) + "\n" for r in labels))
     sent = []
     class Chat:
-        def __init__(self, *a):
+        def __init__(self, *a, **kw):
             pass
         def complete(self, messages, **kw):
             sent.append((messages[0]["content"], kw))

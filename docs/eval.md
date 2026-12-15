@@ -1,6 +1,6 @@
 # Choosing and building the model
 
-Every measurement and decision: [doctor-model.md](doctor-model.md). Research loop: [research-plan.md](research-plan.md), rules in `salve/AGENTS.md`.
+Every measurement and decision: [doctor-model.md](doctor-model.md) (model choice), [results/research-scores.md](results/research-scores.md) (research loop). Research loop: [research-plan.md](research-plan.md), rules in `salve/AGENTS.md`.
 
 ## Candidates
 

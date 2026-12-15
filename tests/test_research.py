@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from urllib.parse import unquote_plus
 
 import httpx
 from fastapi.testclient import TestClient
@@ -311,6 +312,8 @@ def test_gate_sends_failures_back_and_keeps_only_cited_sources():
     assert gates[0]["failures"] == [{"sentence": "Lactic acidosis occurs in 45% of users [1].",
                                      "problem": "45% is not in the text of [1]"}]
     assert gates[1]["failures"] == []
+    assert [g["text"] for g in gates] == ["Lactic acidosis occurs in 45% of users [1]. It is rare [2].",
+                                          "Lactic acidosis on metformin is rare [1]."]
     answer = evs[-1]["answer"]
     assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
     assert [s["pmid"] for s in answer["sources"]] == ["31618624"]
@@ -441,3 +444,61 @@ def test_writers_in_order_first_loaded_writes_and_a_failing_one_hands_over_to_th
         chain = [research.Member("kt", asleep.url), research.Member("gpu2", failing.url), research.Member("q2", second.url)]
         evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, fallback=True, writer=chain).run(QUESTION))
     assert evs[-1]["answer"]["writer"] == "q2" and asleep.requests == []
+
+
+def test_a_broad_question_is_split_and_each_sub_question_planned_and_read_on_its_own():
+    subs = ["Does metformin cause lactic acidosis?", "Does kidney disease raise lactate?"]
+    calls = []
+
+    def broad(messages, body):
+        schema = (body.get("response_format") or {}).get("json_schema", {}).get("name")
+        calls.append((schema, messages[-1]["content"], messages[0]["content"]))
+        if schema == "subquestions":
+            return json.dumps({"subquestions": subs})
+        return doctor(messages, body)
+
+    with FakeLLM(broad) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), hop=True, split=True)
+                   .run("What raises the risk of lactic acidosis?"))
+    assert next(e["split"] for e in evs if "split" in e) == subs
+    assert [c[1] for c in calls if c[0] == "queries"] == subs
+    assert not any("hop" in e for e in evs)
+    hits = next(e["hits"] for e in evs if "hits" in e)
+    assert len(hits) == len({h["id"] for h in hits}) and {h["sub"] for h in hits} <= set(subs)
+    assert all(sum(h["sub"] == s for h in hits) <= research.SUB_KEEP for s in subs)
+    reads = [c[1] for c in calls if c[0] == "note"]
+    assert reads and all(r.startswith(f"Question: {s}\n") for r, s in zip(reads, [h["sub"] for h in hits]))
+    write = next(c for c in calls if c[0] is None)
+    assert write[2].startswith(research.LIST_WRITE_PROMPT) and f"Sub-question: {hits[0]['sub']}\n[1]" in write[1]
+
+
+def test_a_narrow_question_is_not_split():
+    def narrow(messages, body):
+        if (body.get("response_format") or {}).get("json_schema", {}).get("name") == "subquestions":
+            return json.dumps({"subquestions": []})
+        return doctor(messages, body)
+
+    with FakeLLM(narrow) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded([]), keep=2, split=True).run(QUESTION))
+    assert not any("split" in e for e in evs)
+    assert all("sub" not in h for h in next(e["hits"] for e in evs if "hits" in e))
+    assert next(e["answer"] for e in evs if "answer" in e)["text"].startswith("Lactic acidosis on metformin is rare [1].")
+
+
+def test_a_second_planning_round_sees_the_first_queries_and_kept_titles_and_adds_new_queries():
+    asked = []
+    def replanning(messages, body):
+        if messages[0]["content"].startswith("You planned literature searches"):
+            asked.append(messages[-1]["content"])
+            return json.dumps({"queries": [{"terms": "metformin lactic acidosis", "kind": "main"},
+                                           {"terms": "metformin renal impairment lactate", "kind": "main"}]})
+        return doctor(messages, body)
+
+    seen: list[str] = []
+    with FakeLLM(replanning) as fake:
+        evs = list(Research(httpx.Client(), fake.url, recorded(seen), keep=2, rounds=2).run(QUESTION))
+    assert len(asked) == 1 and "- main: metformin lactic acidosis: " in asked[0] and "Kept for reading:\n- " in asked[0]
+    more = next(e["replan"] for e in evs if "replan" in e)
+    assert [q["terms"] for q in more] == ["metformin renal impairment lactate"] * 2
+    assert sum("renal impairment lactate" in unquote_plus(u) for u in seen) == 2
+    assert next(e["answer"] for e in evs if "answer" in e)["text"].startswith("Lactic acidosis on metformin is rare [1].")

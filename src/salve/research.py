@@ -30,6 +30,7 @@ SEARCH_WORKERS = 4
 TRIES = 3
 RETRY_WAIT = 5.0
 MAX_SOURCES = 8
+SUB_KEEP = 3  # merged hits read per sub-question of a split question
 HOP_REFS, HOP_CITES, HOP_ADD = 100, 25, 2
 READ_CHARS = 12000
 REVIEW_TYPES = ("Review", "Systematic Review", "Meta-Analysis", "Guideline", "Practice Guideline")
@@ -54,6 +55,26 @@ PLAN_SCHEMA = {"type": "object", "properties": {"queries": {"type": "array", "mi
     "required": ["terms", "kind"]}},
     "drugs": {"type": "array", "maxItems": 3, "items": {"type": "string"}}}, "required": ["queries", "drugs"]}
 
+REPLAN_PROMPT = """You planned literature searches for a medical question. Below are your queries, how many papers each
+returned, and the titles of the papers kept for reading. Give 1 to 3 more queries for what the kept papers miss: the
+trial, systematic review or guideline that would answer the question directly, or other terms for the same thing. Each
+query is a few search terms, never a sentence, and none repeats an earlier one. Kinds as before: "main", "harms",
+"review", "recent". Reply with JSON only."""
+
+REPLAN_SCHEMA = {"type": "object", "properties": {"queries": {**PLAN_SCHEMA["properties"]["queries"], "minItems": 1,
+                                                              "maxItems": 3}}, "required": ["queries"]}
+
+SPLIT_PROMPT = """You decide whether a medical question needs one literature search or several.
+It needs several when it asks for a list, a ranking or an overview of many factors, causes, treatments or ways (like
+"what are the most effective ways to ...", "what affects ..."), so that no single paper answers it. A question about
+one condition, one test, one treatment or a comparison of two or three named options needs one search: then
+"subquestions" is empty. Otherwise give 4 to 8 subquestions, each about one factor and the question's outcome,
+answerable by one literature search; include the factors the question gives as examples. Reply with JSON only."""
+
+SPLIT_SCHEMA = {"type": "object", "properties": {"subquestions": {"type": "array", "maxItems": 8,
+                                                                  "items": {"type": "string"}}},
+                "required": ["subquestions"]}
+
 READ_PROMPT = """You read one source for a medical question and write a note on what it says about the question.
 "fact": what this source found that bears on the question, in one or two sentences, with its numbers.
 "quotes": up to 3 sentences copied character for character from the source that carry the fact.
@@ -72,6 +93,12 @@ WRITE_PROMPT = """You answer a medical question from numbered notes on sources, 
 Every sentence that states a finding ends with the number of the note it comes from, like [2] or [1][3].
 Name the study type and population when they limit the finding. If the notes do not answer the question, say so.
 Do not list the sources; the service adds them."""
+
+LIST_WRITE_PROMPT = """You answer a broad medical question from numbered notes on sources, and from nothing else.
+The notes are grouped by sub-question, one factor each. Give a list of the factors, from the strongest evidence of an
+effect to the weakest (study type, size, effect), each with its finding; every finding ends with the number of the
+note it comes from, like [2] or [1][3]. Name the study type and population when they limit the finding. End with one
+line naming the sub-questions the notes do not answer. Do not list the sources; the service adds them."""
 
 DRAFT_WRITE_PROMPT = """You revise a doctor's draft answer to a medical question with numbered notes on sources.
 Keep the draft's content and order. Where a note supports a sentence, end it with the note's number, like [2] or [1][3].
@@ -282,6 +309,19 @@ def keep_cited(text: str, sources: list[dict]) -> tuple[str, list[dict]]:
             [sources[n - 1] for n in used])
 
 
+def expand(planned: list[dict]) -> list[dict]:
+    year = date.today().year
+    queries = []
+    for q in [q for q in planned if q.get("terms", "").strip()]:
+        terms = q["terms"].strip()
+        queries.append({**q, "query": query_string(terms, q["kind"], year)})
+        # Europe PMC's default ranking favours the newest papers; the most cited ones on the same terms in title
+        # or abstract bring back the classic trials and reviews.
+        if q["kind"] != "recent":
+            queries.append({**q, "query": query_string(f"TITLE_ABS:({terms})", q["kind"], year), "sort": "CITED desc"})
+    return queries
+
+
 def merge(results: list[list[dict]], limit: int = MAX_SOURCES) -> list[dict]:
     """Round robin over the queries' ranked hits, the same paper once (by PMID, DOI or id), sources without any
     text left out, at most `limit`."""
@@ -374,7 +414,8 @@ class Research:
                  wait_loaded: Callable[[], Iterator[dict]] = lambda: iter(()), seed: int | None = None,
                  gate: bool = False, rules: Path = RULES, reviewer: Member | None = None, keep: int = MAX_SOURCES,
                  draft: Callable[[str], str] | None = None, plan_prompt: str = PLAN_PROMPT, hop: bool = False,
-                 reader: Member | None = None, writer: Member | list[Member] | None = None, fallback: bool = False):
+                 reader: Member | None = None, writer: Member | list[Member] | None = None, fallback: bool = False,
+                 split: bool = False, rounds: int = 1):
         """`wait_loaded` is Pipeline.wait_loaded: {"loading"} events until the model server is up. `seed` goes with
         every model call (the eval's seeds). `gate`: check the answer (see `check`) and send failures back to the
         writer. `rules`: the folder of {planner,reader,writer,reviewer}.md, each appended to its role's prompt.
@@ -385,7 +426,12 @@ class Research:
         by, picked by the model from their titles, also go to the reader. `reader`: another model that writes the notes
         (the doctor still plans, writes and checks). `writer`: another model that writes the answer, judges the
         reviewer's flags and rewrites; a list is an order of preference. `fallback`: each answer takes the first writer
-        loaded at its start, the next loaded one when that fails while writing, and the doctor when none is left."""
+        loaded at its start, the next loaded one when that fails while writing, and the doctor when none is left.
+        `split`: a broad question (a list or ranking of many factors) goes out as 4-8 sub-questions, each planned,
+        searched and read on its own (SUB_KEEP sources each, no hop), and the writer ranks the factors. `rounds=2`: a
+        question that does not split gets a second planning round (see `replan`) before the merge."""
+        self.split = split
+        self.rounds = rounds
         self.hop = hop
         self.plan_prompt = plan_prompt
         self.keep = keep
@@ -436,17 +482,23 @@ class Research:
 
     def plan(self, question: str) -> list[dict]:
         out = self._json(self.plan_prompt + self.rules("planner"), question, "queries", PLAN_SCHEMA, 400)
-        year = date.today().year
-        queries = []
-        for q in [q for q in out.get("queries", []) if q.get("terms", "").strip()][:6]:
-            terms = q["terms"].strip()
-            queries.append({**q, "query": query_string(terms, q["kind"], year)})
-            # Europe PMC's default ranking favours the newest papers; the most cited ones on the same terms in title
-            # or abstract bring back the classic trials and reviews.
-            if q["kind"] != "recent":
-                queries.append({**q, "query": query_string(f"TITLE_ABS:({terms})", q["kind"], year), "sort": "CITED desc"})
         drugs = list(dict.fromkeys(d.strip().lower() for d in out.get("drugs", []) if d.strip()))[:3]
-        return [{"terms": d, "kind": "label", "query": d} for d in drugs] + queries
+        return [{"terms": d, "kind": "label", "query": d} for d in drugs] + expand(out.get("queries", [])[:6])
+
+    def replan(self, question: str, queries: list[dict], fetched: list[list[dict]], kept: list[dict]) -> list[dict]:
+        """The second planning round: up to 3 more queries, from the first ones, their hit counts and the kept titles."""
+        lines = [f'- {q["kind"]}: {q["terms"]}' + (" (most cited)" if q.get("sort") else "") + f": {len(h)} papers"
+                 for q, h in zip(queries, fetched)]
+        user = (f"Question: {question}\n\nQueries:\n" + "\n".join(lines) + "\n\nKept for reading:\n"
+                + ("\n".join(f"- {h['title']}" for h in kept) or "(none)"))
+        out = self._json(REPLAN_PROMPT + self.rules("planner"), user, "queries", REPLAN_SCHEMA, 300)
+        before = {q["query"] for q in queries}
+        return [q for q in expand(out.get("queries", [])[:3]) if q["query"] not in before]
+
+    def subquestions(self, question: str) -> list[str]:
+        out = self._json(SPLIT_PROMPT, question, "subquestions", SPLIT_SCHEMA, 600)
+        subs = list(dict.fromkeys(q.strip() for q in out.get("subquestions", []) if q.strip()))[:8]
+        return subs if len(subs) >= 2 else []
 
     def read(self, question: str, h: dict) -> dict | None:
         """The source's note, on its open-access text when there is one, else the abstract; None without either.
@@ -470,7 +522,8 @@ class Research:
 
     def listing(self, notes: list[dict]) -> str:
         return "\n\n".join(
-            f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
+            (f"Sub-question: {n['sub']}\n" if n.get("sub") and (i == 1 or notes[i - 2].get("sub") != n["sub"]) else "")
+            + f"[{i}] {n['study_type']}, n={n['n']}, {n['population']}, {n['year']}"
             f"{' (preprint)' if n.get('preprint') else ''}\n{n['fact']}\nQuotes: " + " | ".join(n["quotes"])
             for i, n in enumerate(notes, 1))
 
@@ -508,7 +561,8 @@ class Research:
                         {"role": "user", "content": f"Question: {question}\n\nDraft:\n{self.drafted}\n\n"
                                                     f"Notes:\n\n{self.listing(notes)}"}]
         else:
-            messages = [{"role": "system", "content": WRITE_PROMPT + self.rules("writer")},
+            prompt = LIST_WRITE_PROMPT if any(n.get("sub") for n in notes) else WRITE_PROMPT
+            messages = [{"role": "system", "content": prompt + self.rules("writer")},
                         {"role": "user", "content": f"Question: {question}\n\nNotes:\n\n{self.listing(notes)}"}]
         if fix:
             lines = "\n".join(f'- "{f["sentence"]}": {f["problem"]}' for f in fix[1])
@@ -557,13 +611,14 @@ class Research:
 
     def checked(self, question: str, notes: list[dict], sources: list[dict], text: str):
         """The gate: up to GATE_TURNS rewrites on its failures, then what still fails is stripped of citations and
-        marked; only cited sources stay. Yields {"gate": {turn, failures, unchecked}}; returns (text, sources)."""
+        marked; only cited sources stay. Yields {"gate": {turn, failures, unchecked, text}} (text: the answer that turn
+        checked); returns (text, sources)."""
         problems, unchecked = self.records(sources)
         for h, n in zip(sources, notes):
             n["preprint"] = h["preprint"]
         for turn in range(GATE_TURNS + 1):
             failures = check(text, sources, problems, question)
-            yield {"gate": {"turn": turn, "failures": failures, "unchecked": unchecked}}
+            yield {"gate": {"turn": turn, "failures": failures, "unchecked": unchecked, "text": text}}
             if not failures:
                 break
             if turn < GATE_TURNS:
@@ -573,19 +628,24 @@ class Research:
         return keep_cited(text, sources)
 
     def run(self, question: str, trace: bool = False) -> Iterator[dict]:
-        """Yields {"loading"} while the model loads, {"plan"}, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
+        """Yields {"loading"} while the model loads, {"split": sub-questions} for a split question, {"plan"}, {"replan"} with rounds=2, {"search_failed"} per query that failed, {"hits"}, per source a {"note"} or {"skipped": {source, read}}, then
         {"answer": {text, sources, seconds, stages}}; stages are the seconds of plan, search, read, write and check
         (reviewer and gate). With `trace`, each note carries the text it was read on (eval only)."""
         t0 = time.monotonic()
         yield from self.wait_loaded()
+        def planned() -> tuple[list[str], list[dict]]:
+            subs = self.subquestions(question) if self.split else []
+            return subs, [{**q, "sub": s} for s in subs for q in self.plan(s)] if subs else self.plan(question)
         try:
-            queries = self.plan(question)
+            subs, queries = planned()
         except RuntimeError as e:
             if not loading(e):
                 raise
             yield from self.wait_loaded()
-            queries = self.plan(question)
+            subs, queries = planned()
         stages = {"plan": round(time.monotonic() - t0, 2)}
+        if subs:
+            yield {"split": subs}
         yield {"plan": queries}
         def fetch(q: dict) -> tuple[list[dict], str | None]:
             try:
@@ -596,12 +656,26 @@ class Research:
                 return [], f"{type(e).__name__}: {str(e)[:200]}"
         with ThreadPoolExecutor(max(1, min(SEARCH_WORKERS, len(queries)))) as pool:
             fetched = list(pool.map(fetch, queries))
+        if self.rounds > 1 and not subs:
+            more = self.replan(question, queries, [h for h, _ in fetched], merge([h for h, _ in fetched], limit=self.keep))
+            yield {"replan": more}
+            with ThreadPoolExecutor(max(1, min(SEARCH_WORKERS, len(more)))) as pool:
+                fetched += list(pool.map(fetch, more))
+            queries = queries + more
         stages["search"] = round(time.monotonic() - t0 - stages["plan"], 2)
         for q, (_, error) in zip(queries, fetched):
             if error:
                 yield {"search_failed": {"query": q["query"], "kind": q["kind"], "error": error}}
-        hits = merge([h for h, _ in fetched], limit=self.keep)
-        if self.hop:
+        if subs:
+            hits, ids = [], set()
+            for s in subs:
+                for h in merge([h for q, (h, _) in zip(queries, fetched) if q["sub"] == s], limit=SUB_KEEP):
+                    if h["id"] not in ids:
+                        ids.add(h["id"])
+                        hits.append({**h, "sub": s})
+        else:
+            hits = merge([h for h, _ in fetched], limit=self.keep)
+        if self.hop and not subs:
             lap = time.monotonic()
             extra, event = self.hopped(question, hits)
             hits += extra
@@ -659,7 +733,7 @@ class Research:
                 kept = stored.get(h["id"])
                 note = {k: v for k, v in kept.items() if k not in ("source", "read", "text", "quotes_dropped")} if kept else None
             else:
-                note = self.read(question, h)
+                note = self.read(h.get("sub") or question, h)
             if note is None:
                 yield {"skipped": {"source": h["id"], "read": h["read"]}}
                 continue
@@ -668,7 +742,7 @@ class Research:
                 note = {**note, "quotes": kept, "quotes_dropped": len(note["quotes"]) - len(kept)}
             yield {"note": {"source": h["id"], "read": h["read"], **note, **({"text": h["text"]} if trace else {})}}
             if note.get("relevant") and note.get("fact", "").strip():
-                notes.append({**note, "preprint": h["preprint"]})
+                notes.append({**note, "preprint": h["preprint"], **({"sub": h["sub"]} if h.get("sub") else {})})
                 sources.append(h)
         stages["read"] = round(time.monotonic() - lap, 2)
         if notes:
