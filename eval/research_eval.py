@@ -68,6 +68,7 @@ sys.path.insert(1, str(HERE.parent / "src"))  # this checkout's salve, not the i
 from llm import Chat, parse_json_object, read_key  # noqa: E402
 from research_set import load, source_text  # noqa: E402
 from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
+from search_tape import Tape, TapeMiss, info  # noqa: E402
 from stats import bootstrap, sign_test  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
@@ -167,11 +168,12 @@ def provenance(args) -> dict:
                for role in ("reader", "writer", "reviewer") if getattr(args, f"{role}_url")},
             "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest()[:12] for f in files if f.exists()},
             "commit": git("rev-parse", "--short", "HEAD") + ("+dirty" if git("status", "--porcelain", "--", "src", "eval/research_eval.py", "salve") else ""),
-            "date": date.today().isoformat()}
+            "date": date.today().isoformat(),
+            **({"tape": {"name": args.tape, "mode": args.tape_mode, **info(RESULTS / "tapes" / args.tape)}} if args.tape else {})}
 
 
 # Differ between arms without changing what the model sees or how it samples.
-PROVENANCE_FREE = ("commit", "date", "doctor.url", "reader.url", "writer.url", "reviewer.url")
+PROVENANCE_FREE = ("commit", "date", "doctor.url", "reader.url", "writer.url", "reviewer.url", "tape.mode")
 
 
 def flatten(d: dict, prefix: str = "") -> dict:
@@ -203,6 +205,7 @@ def record_diffs(a: str, b: str) -> list[str]:
 
 def run(args) -> int:
     settings = Settings(model_url=args.url, key_file=args.key_file)
+    tape = Tape(RESULTS / "tapes" / args.tape, args.tape_mode, args.split) if args.tape else None
     prov = provenance(args)
     pipe = Pipeline(settings)
     def done(seed: int, qid: str) -> bool:
@@ -233,7 +236,9 @@ def run(args) -> int:
                                     reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop, split=args.subs, rounds=args.rounds,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed + args.seed_offset, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
-                                    if args.draft else None)
+                                    if args.draft else None,
+                                    **({"web": httpx.Client(timeout=httpx.Timeout(60, connect=10), headers={"User-Agent": "salve/0.1"},
+                                                            transport=tape)} if tape else {}))
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
@@ -281,7 +286,7 @@ def attempt(fn, events: list[dict], what: str, model_url: str) -> str | None:
             if not doctor_back(model_url):
                 raise SystemExit(f"the doctor at {model_url} did not answer /health for {DOCTOR_WAIT} s after {error};"
                                  " stopping, a rerun resumes from the stored traces")
-        except (httpx.HTTPError, RuntimeError) as e:
+        except (httpx.HTTPError, RuntimeError, TapeMiss) as e:
             return f"{type(e).__name__}: {str(e)[:300]}"
     return None
 
@@ -988,8 +993,9 @@ def answer_of(trace: dict) -> str | None:
 
 
 def same(args) -> int:
-    """Runs of --label and --base paired by id and seed: how many answers are identical, and among those, the fact
-    verdicts that differ (the judge's own noise when the answers are the same)."""
+    """Runs of --label and --base paired by id and seed: how many plans, hits (the kept sources with the hop's picks)
+    and answers are identical, and among identical answers, the fact verdicts that differ (the judge's own noise when
+    the answers are the same)."""
     def runs(label: str) -> dict:
         return {(t["id"], t["seed"]): t for t in (json.loads(p.read_text()) for p in (RESULTS / label).glob("seed*/*.json"))
                 if t["error"] is None}
@@ -1001,6 +1007,11 @@ def same(args) -> int:
     if not both:
         print(f"no runs of {args.label} and {args.base} share an id and seed", file=sys.stderr)
         return 1
+    def event(t: dict, name: str):
+        return next((e[name] for e in t["events"] if name in e), None)
+    for name in ("plan", "hits"):
+        differ = [k for k in both if event(a[k], name) != event(b[k], name)]
+        print(f"identical {name}: {len(both) - len(differ)}/{len(both)}" + "".join(f"\n  {name} differs: {k[0]} seed {k[1]}" for k in differ))
     identical = [k for k in both if answer_of(a[k]) == answer_of(b[k])]
     print(f"{args.label} vs {args.base}: {len(both)} paired runs, identical answers {len(identical)}")
     for k in both:
@@ -1097,6 +1108,11 @@ def main() -> int:
                     help="run: a broad question is split into sub-questions, each searched and read on its own")
     ap.add_argument("--questions", type=Path,
                     help="run: a jsonl of {id, question} instead of the set (no reference: traces only, not scored)")
+    ap.add_argument("--tape", help="run: a recording of the search's answers in eval/results/research/tapes/<name>/ "
+                                   "(Europe PMC, Crossref, openFDA, one file per request)")
+    ap.add_argument("--tape-mode", choices=["record", "replay"], default="replay",
+                    help="run: record keeps live answers the tape lacks (and serves those it has); replay serves only "
+                         "the tape, a request it lacks fails the run (TapeMiss)")
     ap.add_argument("--search-only", action="store_true",
                     help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
                          "reference found without an answer")
