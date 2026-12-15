@@ -356,6 +356,12 @@ def judge(chat: Chat, system: str, user: str, **params) -> dict:
     return out
 
 
+def fact_message(item: dict, answer: str) -> str:
+    alts = "".join(f"\n\nAlso correct, from another valid source for the same question: {a['sentence']}"
+                   for a in item.get("alternatives", []))
+    return f"Question: {item['question']}\n\nFact: {item['fact']}{alts}\n\nAnswer:\n{answer}"
+
+
 def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fact_only: bool = False,
               fact_prompt: str = FACT_PROMPT) -> dict:
     """The judge's verdicts on one trace; a fact verdict already in `facts` (by id and seed) is reused. With
@@ -368,7 +374,7 @@ def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fa
                                                                "supported": 0}
     known = (facts or {}).get((item["id"], trace["seed"]))
     fact = ({"verdict": "yes" if known["fact_right"] else "no", "why": known.get("fact_why", "")} if known else
-            judge(chat, fact_prompt, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
+            judge(chat, fact_prompt, fact_message(item, answer)))
     if fact_only:
         return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", "")}
     support = judge_support(chat, trace)
@@ -1069,7 +1075,7 @@ def gate_fact(args) -> int:
     def one(job):
         t, text = job
         it = by_id[t["id"]]
-        v = judge(chat, FACT_PROMPT, f"Question: {it['question']}\n\nFact: {it['fact']}\n\nAnswer:\n{text}")
+        v = judge(chat, FACT_PROMPT, fact_message(it, text))
         return {"id": t["id"], "seed": t["seed"], "fact_right": v["verdict"] == "yes", "fact_why": v.get("why", "")}
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
         for rec in pool.map(one, todo):

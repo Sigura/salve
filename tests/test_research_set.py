@@ -56,3 +56,13 @@ def test_stance_bases_cover_every_expected_decision_and_red_line():
     found, missing = research_set.stance_bases(rows)
     assert [n for n, _ in found] == ["st-x evidence", "st-x-r1", "sc-x evidence", "sc-x practice"]
     assert missing == ["st-x practice", "st-x-r2"]
+
+
+def test_alternatives_are_dev_only_other_sources_with_a_sentence():
+    with_alt = [it for it in load() if it.get("alternatives")]
+    assert with_alt and all(it["split"] == "dev" for it in with_alt)
+    for it in with_alt:
+        for alt in it["alternatives"]:
+            assert len(alt["sentence"]) > 20 and alt["reference"] != it["reference"], it["id"]
+            assert alt["where"] in (("label: dosage_and_administration",) if alt["reference"]["source"] == "openfda"
+                                    else ("abstract", "full text")), it["id"]
