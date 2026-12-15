@@ -926,6 +926,25 @@ def summary(recs: list[dict], keys: tuple[str, ...] = ("reference_found", "fact_
     return " | ".join(cols + [f"{solved}/{len(ids)}", f"{secs:.0f}"])
 
 
+def run_counts(label: str, split: str) -> str:
+    """Counted from the traces, no judge: per seed, runs, errors, runs where the split fired, and empty answers (no
+    relevant note, or no [n] citation) among the runs with an answer. Questions not in the set (--questions) count under every split."""
+    in_set = {it["id"]: it["split"] for it in load()}
+    by_seed: dict[int, list[dict]] = {}
+    for t in (json.loads(p.read_text()) for p in sorted((RESULTS / label).glob("seed*/*.json"))):
+        if split == "all" or in_set.get(t["id"], split) == split:
+            by_seed.setdefault(t["seed"], []).append(t)
+    rows = []
+    for seed, ts in sorted(by_seed.items()):
+        ok = [t for t in ts if t["error"] is None]
+        split_fired = sum(1 for t in ok if any(e.get("split") for e in t["events"]))
+        answered = [t for t in ok if answer_of(t) is not None]
+        empty = sum(1 for t in answered if not any(e["note"].get("relevant") for e in t["events"] if "note" in e)
+                    or not CITE_RE.search(answer_of(t)))
+        rows.append(f"| {label} | {seed} | {len(ts)} | {len(ts) - len(ok)} | {split_fired} | {empty}/{len(answered)} |")
+    return "| label | seed | runs | errors | split fired | empty / answered |\n|---|---|---|---|---|---|\n" + "\n".join(rows)
+
+
 def report(args) -> int:
     def recs(label: str) -> list[dict]:
         files = ["facts.jsonl", "scores.jsonl"] if args.fact_only else ["scores.jsonl"]
@@ -939,6 +958,8 @@ def report(args) -> int:
             if not args.allow_diff:
                 print("not paired; pass --allow-diff to pair them anyway", file=sys.stderr)
                 return 1
+    for label in [args.label] + ([args.base] if args.base else []):
+        print(run_counts(label, args.split) + "\n")
     mine = recs(args.label)
     if not mine:
         print(f"no scores for {args.label}", file=sys.stderr)

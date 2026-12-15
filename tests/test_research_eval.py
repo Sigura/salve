@@ -78,6 +78,7 @@ def test_run_score_report(monkeypatch, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "| base | heldout | 0.500 (0.500, 0.500) | 1.000 (1.000, 1.000) | 1.000 (1.000, 1.000) | 2/2 |" in out
     assert "quality: base - base = +0.000 over 2 questions" in out
+    assert "| base | 0 | 2 | 0 | 0 | 0/2 |" in out and "| base | 1 | 2 | 0 | 0 | 0/2 |" in out
 
 
 def test_no_research_run_answers_without_search_and_scores_fact_only(monkeypatch, tmp_path):
