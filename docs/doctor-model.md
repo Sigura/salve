@@ -2749,9 +2749,12 @@ help where the search finds little. Time is a little under the expected 2-4x.
 fires on ≤ 2 of 30 narrow dev questions (1, `research-dev-split-trigger`). **Both parts met.** By that rule, this
 commit turns `split=True` back on in `server.py` (`research_maker`).
 
-Not measured: whether the split answers are right. The broad set has no reference, so the owner's reading of the 8
-answers is the open check. It is not part of the bar, but it can still send the split back off. Seconds come from one
-seed on one card.
+Not measured: whether the split answers are right. The broad set has no reference, so the owner read the 8 answers
+(2026-12-15: "answers look fine"); that reading is not a score. 0 of 8 empty still allows an empty rate up to ~37%,
+and 1 of 30 narrow splits up to ~10%. One seed, one card for the seconds. Held out: not run (the broad set is its own
+8 questions; the trigger count is dev).
 
 Labels `research-broad-base`, `research-broad-split`, `research-dev-split-trigger`; traces in
-`eval/results/research/`.
+`eval/results/research/` (untracked, kept on disk until removed). No repo command recounts these rows: `report` has no
+split or empty counts, and the counts came from a scratch script over the traces' `split`, `note` and `answer`
+events.
