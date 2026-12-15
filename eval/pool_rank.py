@@ -26,6 +26,9 @@ from salve.library import Embedder, dot  # noqa: E402
 from salve.research import MAX_SOURCES, merge, search  # noqa: E402
 
 ABSTRACT_BATCH = 50
+# The embedder reads 2048 tokens per text (nomic-embed-text's training context, serve_embed.sh's slot); a longer
+# abstract makes llama-server answer 500. 6000 characters stay under it with room for the task prefix.
+EMBED_CHARS = 6000
 
 
 def fetch_abstracts(web: httpx.Client, pmids: list[str], path: Path) -> dict[str, dict]:
@@ -84,7 +87,7 @@ def main() -> int:
         have = {h["pmid"] for h in pool if h.get("pmid")}
         pool += [{"pmid": p, "title": abstracts[p]["title"] or titles.get(p, [""])[0], "abstract": abstracts[p]["abstract"]}
                  for p in runs[key]["hop"] if p not in have]
-        texts = [f"{h['title']}. {h['abstract']}".strip() for h in pool]
+        texts = [f"{h['title']}. {h['abstract']}".strip()[:EMBED_CHARS] for h in pool]
         t0 = time.monotonic()
         vq = embed([item["question"]], "query")[0]
         vd = embed(texts, "document")
