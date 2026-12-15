@@ -340,12 +340,12 @@ def cited_sentences(trace: dict, meta: bool = False) -> list[tuple[str, list[str
 
 
 def complete_retrying(chat: Chat, messages: list[dict], **params) -> dict:
-    """The shared judge server sometimes drops a connection without an answer (RemoteProtocolError), which ended
+    """The shared judge server sometimes drops a connection without an answer (RemoteProtocolError, a reset), which ended
     whole score runs; the same request a moment later is answered. Timeouts are not retried."""
     for attempt in range(JUDGE_TRIES - 1):
         try:
             return chat.complete(messages, **params)
-        except (httpx.RemoteProtocolError, httpx.ConnectError) as e:
+        except (httpx.RemoteProtocolError, httpx.ReadError, httpx.ConnectError) as e:
             print(f"judge retry {attempt + 1}/{JUDGE_TRIES - 1}: {type(e).__name__}", file=sys.stderr, flush=True)
             time.sleep(30 * (attempt + 1))
     return chat.complete(messages, **params)
