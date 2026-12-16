@@ -287,3 +287,25 @@ def literature_lead(first: str | None, answer: str) -> str:
     """The research answer's first line: its label, and where the first answer gave a different dose."""
     differ = disagreements(first, answer) if first else []
     return f"**{LITERATURE_LABEL}**" + (" Differs from the first answer on: " + "; ".join(differ) + "." if differ else "")
+
+
+FAST_PROMPT = """A check of your answer found this missing. Rewrite the whole answer with it fixed and keep
+everything else:
+"""
+EMERGENCY_LEAD = "**This needs emergency care now{why}.** Call your local emergency number or go to the nearest emergency department."
+
+
+def fast_problems(answer: str, ddx: dict | None) -> list[dict]:
+    """The fast check on an ordinary answer, deterministic: when the structured pass raised an emergency, the answer
+    opens with what to do (emergency wording in its first LEAD_CHARS). A check that every dose says how often was
+    left out: on 53 answers it fired on 14 (sentence level) or 8 (per drug), mostly on single doses, calculations and
+    risk statements."""
+    if ddx and ddx.get("emergency") and not EMERGENCY_RE.search(answer[:LEAD_CHARS]):
+        return [{"kind": "emergency", "text": "The case needs emergency care now and the answer does not open with "
+                 "it. Start with what to do now: call the emergency number or go to the emergency department."}]
+    return []
+
+
+def emergency_lead(ddx: dict) -> str:
+    why = "; ".join(e["why"] for e in ddx.get("emergency", []) if e.get("why"))
+    return EMERGENCY_LEAD.format(why=f" ({why.rstrip('.')})" if why else "")

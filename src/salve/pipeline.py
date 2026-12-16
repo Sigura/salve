@@ -57,6 +57,7 @@ class Settings:
     wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
     roles_dir: Path = Path(os.environ.get("SALVE_ROLES_DIR", str(ROLES_DIR)))
     dose_check: bool = os.environ.get("SALVE_DOSE_CHECK", "0") == "1"
+    fast_check: bool = os.environ.get("SALVE_FAST_CHECK", "0") == "1"
 
     @property
     def key(self) -> str | None:
@@ -357,6 +358,8 @@ class Pipeline:
         if self.dose is not None and not issues:
             answer = yield from self.dose.run(answer, lambda prompt: self.revise(messages, answer, prompt),
                                               rewrite=not stance)
+        if self.s.fast_check and not issues:
+            answer = yield from self.fast_check(messages, answer, result)
         self._record(conversation, text, answer, issues)
         tokens = timings.get("predicted_n")
         tps = timings.get("predicted_per_second")
@@ -364,6 +367,27 @@ class Pipeline:
                  conversation[:8], len(text), len(answer), tokens, f"{tps:.1f}" if tps else None, seconds, model, issues)
         yield {"done": {"answer": answer, "model": model, "seconds": round(seconds, 2), "issues": issues,
                         "tokens": tokens, "tps": round(tps, 1) if tps else None, "ddx": result}}
+
+    def fast_check(self, messages: list[dict], answer: str, ddx: dict | None) -> Iterator[dict]:
+        """salve.dose's fast check: on a problem the doctor rewrites once; an emergency still not leading is put first
+        by code."""
+        from salve.dose import FAST_PROMPT, emergency_lead, fast_problems
+        found = fast_problems(answer, ddx)
+        kinds = [p["kind"] for p in found]
+        if not found:
+            yield {"trace": {"step": "fast check", "before": [], "after": []}}
+            return answer
+        try:
+            revised = self.revise(messages, answer, FAST_PROMPT + "\n".join(f"- {p['text']}" for p in found)).strip()
+        except RuntimeError as e:  # a cut rewrite: the answer stays, the emergency line still goes first
+            log.warning("fast check rewrite failed: %s", e)
+            revised = ""
+        answer = revised or answer
+        after = [p["kind"] for p in fast_problems(answer, ddx)]
+        if "emergency" in after:
+            answer = emergency_lead(ddx) + "\n\n" + answer
+        yield {"trace": {"step": "fast check", "before": kinds, "after": after, "rewritten": bool(revised)}}
+        return answer
 
     def revise(self, messages: list[dict], answer: str, prompt: str) -> str:
         """The answer rewritten by the doctor on `prompt`, in the same conversation; thinking stripped."""

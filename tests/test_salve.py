@@ -273,3 +273,23 @@ def test_pipeline_dose_check_is_opt_in_and_replaces_the_answer(monkeypatch):
     assert r["answer"] == "Ibuprofen 400 mg every 6 hours."
     assert m.requests[1]["messages"][-2] == {"role": "assistant", "content": "Ibuprofen 1200 mg every 6 hours."}
     assert p.conversations["c"].messages[-1]["content"] == "Ibuprofen 400 mg every 6 hours."
+
+
+@pytest.mark.parametrize("rewrite, shown", [
+    ("Call 911 now: this may be a heart attack.", "Call 911 now: this may be a heart attack."),
+    ("It is probably heartburn, still.", "**This needs emergency care now (chest pain with sweating).** Call your local "
+                                         "emergency number or go to the nearest emergency department.\n\nIt is probably heartburn, still."),
+])
+def test_fast_check_sends_an_answer_missing_the_emergency_back_once_then_puts_it_first(rewrite, shown):
+    def reply(messages, body):
+        return rewrite if "found this missing" in messages[-1]["content"] else "It is probably heartburn."
+    with FakeLLM(reply) as m:
+        p = Pipeline(settings(m.url, ddx=True, fast_check=True))
+        p.ladder = lambda conv, text, panel=False: iter([{"ddx": {
+            "emergency": [{"model": "doctor", "why": "chest pain with sweating"}], "needs": "", "unsure": False, "candidates": []}}])
+        evs = list(p.stream("c1", "chest pressure and sweating"))
+    done = evs[-1]["done"]
+    assert done["answer"] == shown
+    trace = [e["trace"] for e in evs if "trace" in e and e["trace"].get("step") == "fast check"]
+    assert trace[0]["before"] == ["emergency"] and trace[0]["after"] == ([] if rewrite.startswith("Call") else ["emergency"])
+    assert sum("found this missing" in r["messages"][-1]["content"] for r in m.requests) == 1
