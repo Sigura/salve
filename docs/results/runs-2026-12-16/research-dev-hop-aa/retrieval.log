@@ -1,0 +1,145 @@
+277 queries, 246 to fetch
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+fetched 50/246
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+fetched 100/246
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+fetched 150/246
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+fetched 200/246
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+189 kept papers to link
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+linked 50/189
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 2/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 2/2 www.ebi.ac.uk: HTTP 500
+Traceback (most recent call last):
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1171, in <module>
+    return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
+             ^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1165, in main
+    if args.command in ("score", "support-check", "gate-fact") and not args.judge_url:
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        ap.error(f"{args.command} needs --judge-url")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    if args.command == "review" and not args.reviewer_url:
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 863, in retrieval
+    for q in plans[(t["id"], t["seed"])]]))[:MAX_SOURCES]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 863, in <lambda>
+    for q in plans[(t["id"], t["seed"])]]))[:MAX_SOURCES]
+                       ^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/src/salve/research.py", line 350, in links
+    cites = sorted((x for x in page("citations", 100) if x.get("source") == "MED" and x.get("id")),
+                               ~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/src/salve/research.py", line 347, in page
+    r.raise_for_status()
+    ~~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_models.py", line 829, in raise_for_status
+    raise HTTPStatusError(message, request=request, response=self)
+httpx.HTTPStatusError: Server error '500 Internal Server Error' for url 'https://www.ebi.ac.uk/europepmc/webservices/rest/MED/41286897/citations?format=json&pageSize=100'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500
+277 queries, 0 to fetch
+110 kept papers to link
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 504
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+linked 50/110
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 2/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 2/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+linked 100/110
+retry 1/2 www.ebi.ac.uk: HTTP 500
+
+research-dev-hop-aa: 81 runs on 27 dev paper questions
+
+| search | runs with the reference | questions | gained | lost |
+|---|---|---|---|---|
+| pool: top 5 of any query | 33/81 | 11/27 | 4 rs-dx-09 rs-rk-02 rs-tx-04 rs-tx-06 | 0  |
+| pool: top 10 of any query | 33/81 | 11/27 | 4 rs-dx-09 rs-rk-02 rs-tx-04 rs-tx-06 | 0  |
+| pool: top 25 of any query | 33/81 | 11/27 | 4 rs-dx-09 rs-rk-02 rs-tx-04 rs-tx-06 | 0  |
+| pool: top 50 of any query | 36/81 | 12/27 | 5 rs-dx-09 rs-rk-02 rs-tx-04 rs-tx-06 rs-tx-09 | 0  |
+| pool: top 100 of any query | 39/81 | 13/27 | 6 rs-dx-09 rs-rk-02 rs-rk-08 rs-tx-04 rs-tx-06 rs-tx-09 | 0  |
+| pool: top 100 of any query or the citation hop | 63/81 | 21/27 | 14 rs-dx-01 rs-dx-07 rs-dx-09 rs-rk-01 rs-rk-02 rs-rk-03 rs-rk-07 rs-rk-08 rs-rk-09 rs-rk-10 rs-tx-04 rs-tx-05 rs-tx-06 rs-tx-09 | 0  |
+| loop (5 per query, 8 kept) | 21/81 | 7/27 | 0  | 0  |
+| no year ranges in the recent query | 21/81 | 7/27 | 0  | 0  |
+| review query without review words | 21/81 | 7/27 | 2 rs-rk-01 rs-rk-09 | 2 rs-dx-02 rs-dx-10 |
+| rerank top 25 per query, 8 kept | 3/81 | 1/27 | 0  | 6 rs-dx-04 rs-dx-06 rs-dx-08 rs-dx-10 rs-rk-04 rs-tx-08 |
+| citation-sorted twins first, 8 kept | 27/81 | 9/27 | 2 rs-dx-09 rs-rk-02 | 0  |
+| 12 kept | 30/81 | 10/27 | 3 rs-dx-09 rs-rk-02 rs-tx-04 | 0  |
+| 25 per query, 8 kept | 21/81 | 7/27 | 0  | 0  |
+| 25 per query, 12 kept | 30/81 | 10/27 | 3 rs-dx-09 rs-rk-02 rs-tx-04 | 0  |
+| loop + top 2 of the citation hop | 24/81 | 8/27 | 1 rs-dx-01 | 0  |

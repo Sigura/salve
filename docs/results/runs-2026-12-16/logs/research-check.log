@@ -1,0 +1,200 @@
+--- 2026-12-16T10:01:36+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA2 :8097 -> work/serve-research-dev-tape-check.log
+llama-server died:
+0.02.258.048 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.02.258.072 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.02.258.079 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.02.258.086 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.02.258.093 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.02.258.099 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.02.258.106 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.02.258.114 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.02.258.122 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.02.258.129 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.02.258.150 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.303.965 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 2: cudaMalloc failed: out of memory
+0.05.303.972 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA2 buffer of size 18346024960
+0.06.749.508 E llama_model_load: error loading model: unable to allocate CUDA2 buffer
+0.06.749.536 E llama_model_load_from_file_impl: failed to load model
+0.06.749.544 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.749.548 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.749.550 I srv    operator(): operator(): cleaning up before exit...
+0.06.757.471 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-16T10:03:22+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA2 :8097 -> work/serve-research-dev-tape-check.log
+llama-server died:
+0.02.285.274 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.02.285.298 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.02.285.305 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.02.285.312 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.02.285.319 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.02.285.326 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.02.285.332 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.02.285.340 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.02.285.348 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.02.285.356 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.02.285.376 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.360.952 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 2: cudaMalloc failed: out of memory
+0.05.360.966 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA2 buffer of size 18346024960
+0.06.801.155 E llama_model_load: error loading model: unable to allocate CUDA2 buffer
+0.06.801.179 E llama_model_load_from_file_impl: failed to load model
+0.06.801.184 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.801.187 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.801.191 I srv    operator(): operator(): cleaning up before exit...
+0.06.809.586 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-16T10:04:36+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA2 :8097 -> work/serve-research-dev-tape-check.log
+llama-server died:
+0.02.220.825 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.02.220.849 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.02.220.856 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.02.220.863 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.02.220.870 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.02.220.877 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.02.220.884 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.02.220.892 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.02.220.899 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.02.220.907 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.02.220.927 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.282.389 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 2: cudaMalloc failed: out of memory
+0.05.282.396 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA2 buffer of size 18346024960
+0.06.728.185 E llama_model_load: error loading model: unable to allocate CUDA2 buffer
+0.06.728.209 E llama_model_load_from_file_impl: failed to load model
+0.06.728.215 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.728.218 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.728.220 I srv    operator(): operator(): cleaning up before exit...
+0.06.736.665 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-16T10:05:50+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA2 :8097 -> work/serve-research-dev-tape-check.log
+llama-server died:
+0.02.289.013 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.02.289.037 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.02.289.044 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.02.289.051 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.02.289.057 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.02.289.064 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.02.289.071 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.02.289.078 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.02.289.086 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.02.289.094 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.02.289.114 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.321.020 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 2: cudaMalloc failed: out of memory
+0.05.321.029 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA2 buffer of size 18346024960
+0.06.758.107 E llama_model_load: error loading model: unable to allocate CUDA2 buffer
+0.06.758.134 E llama_model_load_from_file_impl: failed to load model
+0.06.758.153 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.758.155 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.06.758.158 I srv    operator(): operator(): cleaning up before exit...
+0.06.769.826 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-16T10:07:35+03:00 started
+== check prerequisites
+curl: (28) Operation timed out after 60000 milliseconds with 0 bytes received
+Europe PMC unreachable from this container
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-12-16T11:43:39+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA3 :8097 -> work/serve-research-dev-tape-check.log
+== run research-dev-tape-check (dev, 3 seeds)
+90 runs to do for research-dev-tape-check
+[1/90] rs-tx-01 seed 0: 20.1 s
+[2/90] rs-tx-02 seed 0: 10.7 s
+[3/90] rs-tx-03 seed 0: 18.7 s
+[4/90] rs-tx-04 seed 0: 18.0 s
+[5/90] rs-tx-05 seed 0: 21.0 s
+[6/90] rs-tx-06 seed 0: 19.8 s
+[7/90] rs-tx-07 seed 0: 16.6 s
+[8/90] rs-tx-08 seed 0: 18.5 s
+[9/90] rs-tx-09 seed 0: 16.7 s
+[10/90] rs-tx-10 seed 0: 19.2 s
+[11/90] rs-dx-01 seed 0: 19.5 s
+[12/90] rs-dx-02 seed 0: 17.3 s
+[13/90] rs-dx-03 seed 0: 11.5 s
+[14/90] rs-dx-04 seed 0: 15.9 s
+[15/90] rs-dx-05 seed 0: 23.8 s
+[16/90] rs-dx-06 seed 0: 22.5 s
+[17/90] rs-dx-07 seed 0: 17.8 s
+[18/90] rs-dx-08 seed 0: 18.7 s
+[19/90] rs-dx-09 seed 0: 16.3 s
+[20/90] rs-dx-10 seed 0: 14.6 s
+[21/90] rs-rk-01 seed 0: 12.0 s
+[22/90] rs-rk-02 seed 0: 15.4 s
+[23/90] rs-rk-03 seed 0: 25.0 s
+[24/90] rs-rk-04 seed 0: 21.3 s
+[25/90] rs-rk-05 seed 0: 15.3 s
+[26/90] rs-rk-06 seed 0: 20.3 s
+[27/90] rs-rk-07 seed 0: 18.9 s
+[28/90] rs-rk-08 seed 0: 21.6 s
+[29/90] rs-rk-09 seed 0: 21.1 s
+[30/90] rs-rk-10 seed 0: 20.8 s
+[31/90] rs-tx-01 seed 1: 16.5 s
+[32/90] rs-tx-02 seed 1: 8.8 s
+[33/90] rs-tx-03 seed 1: 16.8 s
+[34/90] rs-tx-04 seed 1: 16.6 s
+[35/90] rs-tx-05 seed 1: 19.6 s
+[36/90] rs-tx-06 seed 1: 18.9 s
+[37/90] rs-tx-07 seed 1: 15.3 s
+[38/90] rs-tx-08 seed 1: 17.4 s
+[39/90] rs-tx-09 seed 1: 15.8 s
+[40/90] rs-tx-10 seed 1: 18.4 s
+[41/90] rs-dx-01 seed 1: 18.5 s
+[42/90] rs-dx-02 seed 1: 16.6 s
+[43/90] rs-dx-03 seed 1: 11.1 s
+[44/90] rs-dx-04 seed 1: 15.4 s
+[45/90] rs-dx-05 seed 1: 22.7 s
+[46/90] rs-dx-06 seed 1: 21.7 s
+[47/90] rs-dx-07 seed 1: 17.2 s
+[48/90] rs-dx-08 seed 1: 17.4 s
+[49/90] rs-dx-09 seed 1: 15.3 s
+[50/90] rs-dx-10 seed 1: 14.1 s
+[51/90] rs-rk-01 seed 1: 11.6 s
+[52/90] rs-rk-02 seed 1: 13.4 s
+[53/90] rs-rk-03 seed 1: 24.0 s
+[54/90] rs-rk-04 seed 1: 20.6 s
+[55/90] rs-rk-05 seed 1: 14.7 s
+[56/90] rs-rk-06 seed 1: 18.9 s
+[57/90] rs-rk-07 seed 1: 18.4 s
+[58/90] rs-rk-08 seed 1: 20.9 s
+[59/90] rs-rk-09 seed 1: 16.3 s
+[60/90] rs-rk-10 seed 1: 20.5 s
+[61/90] rs-tx-01 seed 2: 16.2 s
+[62/90] rs-tx-02 seed 2: 8.6 s
+[63/90] rs-tx-03 seed 2: 15.9 s
+[64/90] rs-tx-04 seed 2: 16.2 s
+[65/90] rs-tx-05 seed 2: 19.2 s
+[66/90] rs-tx-06 seed 2: 17.7 s
+[67/90] rs-tx-07 seed 2: 14.9 s
+[68/90] rs-tx-08 seed 2: 17.3 s
+[69/90] rs-tx-09 seed 2: 15.6 s
+[70/90] rs-tx-10 seed 2: 18.2 s
+[71/90] rs-dx-01 seed 2: 18.3 s
+[72/90] rs-dx-02 seed 2: 16.4 s
+[73/90] rs-dx-03 seed 2: 11.1 s
+[74/90] rs-dx-04 seed 2: 15.3 s
+[75/90] rs-dx-05 seed 2: 22.7 s
+[76/90] rs-dx-06 seed 2: 22.1 s
+[77/90] rs-dx-07 seed 2: 17.2 s
+[78/90] rs-dx-08 seed 2: 17.7 s
+[79/90] rs-dx-09 seed 2: 15.8 s
+[80/90] rs-dx-10 seed 2: 14.4 s
+[81/90] rs-rk-01 seed 2: 11.7 s
+[82/90] rs-rk-02 seed 2: 13.5 s
+[83/90] rs-rk-03 seed 2: 24.7 s
+[84/90] rs-rk-04 seed 2: 20.8 s
+[85/90] rs-rk-05 seed 2: 15.6 s
+[86/90] rs-rk-06 seed 2: 19.2 s
+[87/90] rs-rk-07 seed 2: 18.6 s
+[88/90] rs-rk-08 seed 2: 22.2 s
+[89/90] rs-rk-09 seed 2: 16.9 s
+[90/90] rs-rk-10 seed 2: 20.8 s
+== traces done; score with JUDGE=only
+== done
+== idling until devbox serve stop research-eval

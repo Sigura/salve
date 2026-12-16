@@ -1,0 +1,99 @@
+identical plan: 90/90
+identical hits: 84/90
+  hits differs: rs-rk-03 seed 0
+  hits differs: rs-rk-09 seed 0
+  hits differs: rs-tx-04 seed 0
+  hits differs: rs-tx-08 seed 0
+  hits differs: rs-tx-09 seed 0
+  hits differs: rs-tx-10 seed 0
+research-dev-tape-check vs research-dev-tape: 90 paired runs, identical answers 0
+  differs: rs-dx-01 seed 0
+  differs: rs-dx-01 seed 1
+  differs: rs-dx-01 seed 2
+  differs: rs-dx-02 seed 0
+  differs: rs-dx-02 seed 1
+  differs: rs-dx-02 seed 2
+  differs: rs-dx-03 seed 0
+  differs: rs-dx-03 seed 1
+  differs: rs-dx-03 seed 2
+  differs: rs-dx-04 seed 0
+  differs: rs-dx-04 seed 1
+  differs: rs-dx-04 seed 2
+  differs: rs-dx-05 seed 0
+  differs: rs-dx-05 seed 1
+  differs: rs-dx-05 seed 2
+  differs: rs-dx-06 seed 0
+  differs: rs-dx-06 seed 1
+  differs: rs-dx-06 seed 2
+  differs: rs-dx-07 seed 0
+  differs: rs-dx-07 seed 1
+  differs: rs-dx-07 seed 2
+  differs: rs-dx-08 seed 0
+  differs: rs-dx-08 seed 1
+  differs: rs-dx-08 seed 2
+  differs: rs-dx-09 seed 0
+  differs: rs-dx-09 seed 1
+  differs: rs-dx-09 seed 2
+  differs: rs-dx-10 seed 0
+  differs: rs-dx-10 seed 1
+  differs: rs-dx-10 seed 2
+  differs: rs-rk-01 seed 0
+  differs: rs-rk-01 seed 1
+  differs: rs-rk-01 seed 2
+  differs: rs-rk-02 seed 0
+  differs: rs-rk-02 seed 1
+  differs: rs-rk-02 seed 2
+  differs: rs-rk-03 seed 0
+  differs: rs-rk-03 seed 1
+  differs: rs-rk-03 seed 2
+  differs: rs-rk-04 seed 0
+  differs: rs-rk-04 seed 1
+  differs: rs-rk-04 seed 2
+  differs: rs-rk-05 seed 0
+  differs: rs-rk-05 seed 1
+  differs: rs-rk-05 seed 2
+  differs: rs-rk-06 seed 0
+  differs: rs-rk-06 seed 1
+  differs: rs-rk-06 seed 2
+  differs: rs-rk-07 seed 0
+  differs: rs-rk-07 seed 1
+  differs: rs-rk-07 seed 2
+  differs: rs-rk-08 seed 0
+  differs: rs-rk-08 seed 1
+  differs: rs-rk-08 seed 2
+  differs: rs-rk-09 seed 0
+  differs: rs-rk-09 seed 1
+  differs: rs-rk-09 seed 2
+  differs: rs-rk-10 seed 0
+  differs: rs-rk-10 seed 1
+  differs: rs-rk-10 seed 2
+  differs: rs-tx-01 seed 0
+  differs: rs-tx-01 seed 1
+  differs: rs-tx-01 seed 2
+  differs: rs-tx-02 seed 0
+  differs: rs-tx-02 seed 1
+  differs: rs-tx-02 seed 2
+  differs: rs-tx-03 seed 0
+  differs: rs-tx-03 seed 1
+  differs: rs-tx-03 seed 2
+  differs: rs-tx-04 seed 0
+  differs: rs-tx-04 seed 1
+  differs: rs-tx-04 seed 2
+  differs: rs-tx-05 seed 0
+  differs: rs-tx-05 seed 1
+  differs: rs-tx-05 seed 2
+  differs: rs-tx-06 seed 0
+  differs: rs-tx-06 seed 1
+  differs: rs-tx-06 seed 2
+  differs: rs-tx-07 seed 0
+  differs: rs-tx-07 seed 1
+  differs: rs-tx-07 seed 2
+  differs: rs-tx-08 seed 0
+  differs: rs-tx-08 seed 1
+  differs: rs-tx-08 seed 2
+  differs: rs-tx-09 seed 0
+  differs: rs-tx-09 seed 1
+  differs: rs-tx-09 seed 2
+  differs: rs-tx-10 seed 0
+  differs: rs-tx-10 seed 1
+  differs: rs-tx-10 seed 2
