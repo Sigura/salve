@@ -429,8 +429,9 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     assert "Checking the answer against the sources (round 1 of at most 3)…" in texts
     assert "Searching with 2 queries and following citations…" in texts and "Done in 42 s." in texts
     assert "Read 1 of 2 sources…\n▓▓▓▓▓░░░░░" in texts
-    answers = [t for t in texts if t.startswith("Reduce the dose")]
-    sent = [p for meth, p in tg.calls if meth == "sendRichMessage" and shown(p).startswith("Reduce the dose")]
+    lead = "**From the literature.**\n\nReduce the dose"
+    answers = [t for t in texts if t.startswith(lead)]
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage" and shown(p).startswith(lead)]
     assert all(p["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "tl-ru" for p in sent)
     assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
     assert answers[1].endswith("(Written by the doctor.)")
@@ -621,9 +622,31 @@ def test_research_answer_is_a_rich_message_with_its_sources_collapsed(tmp_path):
         b.research = lambda: FakeResearch([], "deepseek")
         b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
     sent = [p for meth, p in tg.calls if meth == "sendRichMessage"]
-    assert [shown(p) for p in sent] == ["Reduce the dose [1].\n\n<details>\n<summary>Sources</summary>\n\n[1] A trial"
-                                        "\n\n</details>\n\n(Written by deepseek.)"]
-    assert [b["text"] for b in sent[0]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+    assert [shown(p) for p in sent] == [
+        "**From memory, not yet checked against the literature.**\n\nseen ['Is metformin safe in CKD 3?']",
+        "**From the literature.**\n\nReduce the dose [1].\n\n<details>\n<summary>Sources</summary>\n\n[1] A trial"
+        "\n\n</details>\n\n(Written by deepseek.)"]
+    assert [b["text"] for b in sent[1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+    assert b.lib.chats("topic-5") == [] and not b.pipe.conversations
+
+
+def test_research_without_the_first_answer_and_a_dose_that_differs_leads_the_research_message(tmp_path):
+    class DoseResearch(FakeResearch):
+        def run(self, question):
+            yield {"answer": {"text": "Ibuprofen 800 mg every 8 hours [1].\n\nSources:\n[1] A trial", "seconds": 1.0,
+                              "writer": None}}
+    tg = FakeTelegram()
+    with FakeLLM(lambda messages, body: "Take ibuprofen 400 mg every 8 hours.") as m:
+        b = bot(m, tg, tmp_path)
+        b.research = lambda: DoseResearch([], None)
+        b.handle(message("/research ibuprofen for back pain?", topic=5))
+        b.pipe.s.research_first = False
+        b.handle(message("/research ibuprofen for back pain?", topic=5))
+    sent = [shown(p) for meth, p in tg.calls if meth == "sendRichMessage"]
+    assert len(sent) == 3 and sent[0].endswith("Take ibuprofen 400 mg every 8 hours.")
+    assert sent[1].startswith("**From the literature.** Differs from the first answer on: ibuprofen per dose: 400 mg "
+                              "there, 800 mg here.\n\nIbuprofen 800 mg")
+    assert sent[2].startswith("**From the literature.**\n\nIbuprofen 800 mg")
 
 
 def test_thumbs_on_an_answer_is_saved_as_its_rating_and_taking_it_back_removes_it(tmp_path):

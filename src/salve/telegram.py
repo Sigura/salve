@@ -21,6 +21,7 @@ from typing import Callable
 import httpx
 
 from salve.library import DEFAULT_PROJECT, DOC_SUFFIXES, Library, NotFound, slugify, write_json
+from salve.dose import FIRST_LABEL, literature_lead
 from salve.examples import telegram_text
 from salve.pipeline import CHARS_PER_TOKEN, Pipeline, trim
 from salve.research import GATE_TURNS, OUTCOMES, OWN_KNOWLEDGE, Research, failure_log, logged
@@ -1137,6 +1138,11 @@ class Bot:
             self._research_answer(where, text, mid)
 
     def _research_answer(self, where: dict, text: str, mid: int | None) -> None:
+        first = self.pipe.first_answer(text)
+        if first:
+            for piece in split(f"**{FIRST_LABEL}**\n\n{first}", RICH_CHARS):
+                self.call("sendRichMessage", **where, **replying(mid), rich_message={"markdown": piece},
+                          reply_markup=DELETE_KEYS)
         status = self.call("sendMessage", **where, **replying(mid), text="Planning the search…",
                            reply_markup=NO_KEYS)["message_id"]
         last, read, total = time.monotonic(), 0, 0
@@ -1170,7 +1176,8 @@ class Bot:
                 elif "answer" in ev:
                     a = ev["answer"]
                     progress(f"Done in {a['seconds']:.0f} s.", True, True)
-                    for piece in research_markdown(a["text"], a["writer"] or "the doctor"):
+                    for piece in research_markdown(literature_lead(first, a["text"]) + "\n\n" + a["text"],
+                                                   a["writer"] or "the doctor"):
                         self.call("sendRichMessage", **where, rich_message={"markdown": piece}, reply_markup=RESEARCH_KEYS)
                     self.react(where["chat_id"], mid, DONE)
                     log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],

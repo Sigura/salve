@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from dataclasses import dataclass, field
@@ -51,6 +52,7 @@ class Settings:
     panel: str = os.environ.get("SALVE_PANEL", "")
     panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
     research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
+    research_first: bool = os.environ.get("SALVE_RESEARCH_FIRST", "1") != "0"
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
     wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
     roles_dir: Path = Path(os.environ.get("SALVE_ROLES_DIR", str(ROLES_DIR)))
@@ -373,6 +375,20 @@ class Pipeline:
         if choice.get("finish_reason") == "length":
             raise RuntimeError("the revision was cut off")
         return visible(choice["message"]["content"] or "")
+
+    def first_answer(self, text: str) -> str | None:
+        """The ordinary answer to a /research question, sent before the research one and kept in no chat; None when
+        SALVE_RESEARCH_FIRST=0, empty or failed."""
+        if not self.s.research_first:
+            return None
+        conv = f"first/{secrets.token_hex(6)}"
+        try:
+            return self.consult(conv, text)["answer"] or None
+        except (httpx.HTTPError, RuntimeError) as e:
+            log.warning("first answer failed: %s", type(e).__name__)
+            return None
+        finally:
+            self.forget(conv)
 
     def consult(self, conversation: str, text: str, mode: str | None = None, role: str | None = None) -> dict:
         for ev in self.stream(conversation, text, mode, role=role):

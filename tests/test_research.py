@@ -215,8 +215,10 @@ def test_research_endpoint_streams_events(tmp_path):
         assert c.post("/research", json={"text": " "}).status_code == 400
         with c.stream("POST", "/research", json={"text": QUESTION}) as s:
             events = [json.loads(l[6:]) for l in s.iter_lines() if l.startswith("data: ")]
-    assert events[0]["plan"] and events[-1]["answer"]["sources"]
-    assert not list(tmp_path.iterdir())
+    assert events[0]["first"]["label"] == "From memory, not yet checked against the literature."
+    assert events[1]["plan"] and events[-1]["answer"]["sources"]
+    assert events[-1]["answer"]["lead"] == "**From the literature.**"
+    assert not list(tmp_path.iterdir()) and not pipe.conversations
 
 
 def test_research_waits_for_a_loading_model(tmp_path, monkeypatch):

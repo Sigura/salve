@@ -254,3 +254,36 @@ def note(found: list[dict]) -> str:
         seen.add((m["drug"], m["said"]))
         lines.append(f'- {m["drug"]} {m["said"]}: {m["problem"]}. Label ({m["label"]}): "{m["label_sentence"]}"')
     return "\n\n---\n*Label check (openFDA):*\n" + "\n".join(lines)
+
+
+def fmt(lo: float, hi: float, unit: str) -> str:
+    def one(x: float) -> str:
+        return f"{x:g} {unit}" if unit != "h" else f"every {x:g} h"
+    return one(lo) if lo == hi else f"{lo:g}-{one(hi)}"
+
+
+def disagreements(first: str, second: str) -> list[str]:
+    """Where two answers give doses for the same drug (one of DRUGS) that cannot both hold: per drug, kind (dose, per
+    day, interval) and unit, the span of what each states does not overlap. No model reads them."""
+    def spans(text: str) -> dict[tuple, tuple[float, float]]:
+        out: dict[tuple, tuple[float, float]] = {}
+        for q in attach(text):
+            k = (q["drug"], q["kind"], q["unit"])
+            lo, hi = out.get(k, (q["lo"], q["hi"]))
+            out[k] = (min(lo, q["lo"]), max(hi, q["hi"]))
+        return out
+    a, b = spans(first), spans(second)
+    kinds = {"dose": "per dose", "daily": "per day", "interval": "interval"}
+    return [f"{drug} {kinds[kind]}: {fmt(*a[k], unit)} there, {fmt(*b[k], unit)} here"
+            for k in sorted(a.keys() & b.keys()) for drug, kind, unit in [k]
+            if a[k][1] < b[k][0] or b[k][1] < a[k][0]]
+
+
+FIRST_LABEL = "From memory, not yet checked against the literature."
+LITERATURE_LABEL = "From the literature."
+
+
+def literature_lead(first: str | None, answer: str) -> str:
+    """The research answer's first line: its label, and where the first answer gave a different dose."""
+    differ = disagreements(first, answer) if first else []
+    return f"**{LITERATURE_LABEL}**" + (" Differs from the first answer on: " + "; ".join(differ) + "." if differ else "")

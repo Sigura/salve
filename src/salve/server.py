@@ -13,7 +13,8 @@ and the ladder's SALVE_DDX (0 = off), SALVE_CALIBRATION, SALVE_MERGE_URL,
 SALVE_PANEL (JSON list of {"name", "url", "model"?, "key_file"?}), SALVE_PANEL_TIMEOUT_SEC,
 SALVE_CONSILIUM (1: with SALVE_PANEL set, /consult asks the loaded panel too, as /consilium does;
 0 = only on /consilium); /research's SALVE_RESEARCH_WRITER (JSON {"name", "url", "model"?, "key_file"?, "timeout"?}, or a list of them in
-order of preference: the first one loaded writes the answer, the doctor when none is); the page's library:
+order of preference: the first one loaded writes the answer, the doctor when none is) and SALVE_RESEARCH_FIRST (0: no
+ordinary answer before it); the page's library:
 SALVE_DATA_DIR (~/.local/share/salve), SALVE_EMBED_URL (llama-server --embedding, e.g. http://127.0.0.1:8089/v1;
 without it search and picking document parts are off); the Telegram bot: TG_BOT_TOKEN (or in the repo's .env;
 without it the bot is off), SALVE_TG_USERS (comma-separated Telegram user ids allowed to chat; also read from .env),
@@ -37,6 +38,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from salve.examples import EXAMPLES
 from salve.library import Embedder, Library, NotFound
 from salve.consilium import Member
+from salve.dose import FIRST_LABEL, literature_lead
 from salve.pipeline import Pipeline, Settings
 from salve.research import Research, failure_log, logged
 from salve.telegram import Bot
@@ -135,15 +137,21 @@ def create_app(pipeline: Pipeline | None = None, token: str | None = None, libra
 
     @app.post("/research")
     async def research(request: Request):
-        """An answer from the literature, as server-sent events: {"plan"}, {"hits"}, {"note"} per source, {"answer"}."""
+        """An answer from the literature, as server-sent events: {"first"} (the ordinary answer, unless
+        SALVE_RESEARCH_FIRST=0), {"plan"}, {"hits"}, {"note"} per source, {"answer"} with its "lead" line."""
         text = ((await request.json()).get("text") or "").strip()
         if not text:
             raise HTTPException(400, "text is required")
 
         def events():
             try:
+                first = pipe.first_answer(text)
+                if first:
+                    yield f"data: {json.dumps({'first': {'text': first, 'label': FIRST_LABEL}}, ensure_ascii=False)}\n\n"
                 run = new_research().run(text)
                 for ev in (logged(run, failure_log(lib.root), "web") if lib is not None else run):
+                    if "answer" in ev:
+                        ev = {"answer": {**ev["answer"], "lead": literature_lead(first, ev["answer"]["text"])}}
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
             except Exception as e:
                 log.warning("research failed: %s", type(e).__name__)
