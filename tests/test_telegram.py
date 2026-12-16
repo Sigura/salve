@@ -392,6 +392,25 @@ class FakeResearch:
                           "writer": self.writer}}
 
 
+def test_research_runs_are_logged_as_counts_only_and_failures_shows_them_to_the_admin(tmp_path):
+    tg = FakeTelegram()
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path, users={7}, admin=7)
+        b.research = lambda: FakeResearch([], None)
+        b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
+        b.handle(message("/failures", user=7, chat=8))
+        assert tg.texts()[-1] == "/failures works only in the admin's chat."
+        b.handle(message("/failures", chat=7))
+    log = (b.lib.root / "failures").glob("*.jsonl")
+    lines = [line for f in log for line in f.read_text().splitlines()]
+    assert len(lines) == 1 and "metformin" not in lines[0] and "Reduce" not in lines[0]
+    rec = json.loads(lines[0])
+    assert (rec["via"], rec["queries"], rec["hits"], rec["read"], rec["skipped"], rec["outcome"]) == (
+        "telegram", 2, 2, 1, 1, "nothing relevant")
+    table = tg.texts()[-1]
+    assert "| nothing relevant | 1 (100%) | 1 (100%) |" in table and "| **runs** | 1 | 1 |" in table
+
+
 def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     tg = FakeTelegram()
     asked: list[str] = []
@@ -564,7 +583,7 @@ def test_setup_sets_the_command_menu_in_english_russian_and_with_users_for_the_a
     assert b.username == "salve_bot"
     assert [(p.get("language_code"), "scope" in p) for p in sets] == [(None, False), (None, True), ("ru", False), ("ru", True)]
     assert [c["command"] for c in sets[0]["commands"]] == ["project", "new", "resume", "consilium", "research", "polish", "role", "context", "help"]
-    assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and sets[1]["commands"][-1]["command"] == "users"
+    assert sets[1]["scope"] == {"type": "chat", "chat_id": -100} and [c["command"] for c in sets[1]["commands"][-2:]] == ["users", "failures"]
     assert sets[2]["commands"][-1]["description"] == "Как пользоваться salve"
 
 

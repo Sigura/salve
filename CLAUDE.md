@@ -41,6 +41,13 @@ the reviewer (balanced accuracy 0.500) and reviewer only on failure, four suppor
 role, token confidence as a flag or a hint (llm_coder AUC 0.55), more prompt rules for the doctor as planner or
 writer. Reopen only with a new idea.
 
+From llm_coder's loop experiments, Dec 13-15 (DeepSeek writing code against hidden tests; `docs/rounds-study.md`
+C1-C5 and D1-D3, `docs/prompt-repeat.md`, commit cefdad3), none beyond its noise: more than four rounds (rounds 5-6
+solved 1 of 5 unsolved, +6% minutes per solve), a fresh start after failed rounds, naming what got worse (the
+regressed tests), the prompt sent twice (8 of 24 against controls 5 and 6; short prompts 14 against 16 of 25),
+stopping at a repeated failure (would have cut 11 later solves to save 4% of rounds), a model-made check in place of
+a real one (probe output 6 against test output 19 of 24, and it broke passing files).
+
 ## Owner's rules
 
 - Don't switch the owner's working branch; research work goes in a worktree and one open PR.

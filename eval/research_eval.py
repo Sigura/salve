@@ -56,6 +56,7 @@ import re
 import subprocess
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -68,12 +69,13 @@ sys.path.insert(1, str(HERE.parent / "src"))  # this checkout's salve, not the i
 from llm import Chat, parse_json_object, read_key  # noqa: E402
 from research_set import load, source_text  # noqa: E402
 from resume import append_jsonl, read_jsonl, write_atomic  # noqa: E402
+from search_tape import Tape, TapeMiss, info  # noqa: E402
 from stats import bootstrap, sign_test  # noqa: E402
 
 from salve.pipeline import Pipeline, Settings  # noqa: E402
 from salve.consilium import Member  # noqa: E402
-from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, PER_QUERY, RULES, Research, check, hop, links,  # noqa: E402
-                            merge, pick, query_string, search, sentences)
+from salve.research import (GATE_TURNS, HOP_ADD, MAX_SOURCES, OUTCOMES, PER_QUERY, RULES, Research, check, counters, hop,  # noqa: E402
+                            links, merge, pick, query_string, search, sentences)
 
 RESULTS = HERE / "results" / "research"
 WATCH = HERE / "data" / "research_watch.jsonl"  # questions a judge reads both ways: id, date, why
@@ -82,6 +84,8 @@ DOCTOR_WAIT = 900  # seconds to wait for the doctor's /health after a dropped co
 CITE_RE = re.compile(r"\[(\d+)\]")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 VERDICT_HEAD_RE = re.compile(r'\s*(?:```(?:json)?\s*)?\{\s*"verdict"\s*:\s*"(yes|no)"')
+
+JUDGE_TRIES = 4
 
 FACT_PROMPT = """You check one answer to a medical question against the fact it must carry.
 Reply with one JSON object: {"verdict": "yes" or "no", "why": "<one sentence>"}.
@@ -167,11 +171,12 @@ def provenance(args) -> dict:
                for role in ("reader", "writer", "reviewer") if getattr(args, f"{role}_url")},
             "files": {f.name: hashlib.sha256(f.read_bytes()).hexdigest()[:12] for f in files if f.exists()},
             "commit": git("rev-parse", "--short", "HEAD") + ("+dirty" if git("status", "--porcelain", "--", "src", "eval/research_eval.py", "salve") else ""),
-            "date": date.today().isoformat()}
+            "date": date.today().isoformat(),
+            **({"tape": {"name": args.tape, "mode": args.tape_mode, **info(RESULTS / "tapes" / args.tape)}} if args.tape else {})}
 
 
 # Differ between arms without changing what the model sees or how it samples.
-PROVENANCE_FREE = ("commit", "date", "doctor.url", "reader.url", "writer.url", "reviewer.url")
+PROVENANCE_FREE = ("commit", "date", "doctor.url", "reader.url", "writer.url", "reviewer.url", "tape.mode")
 
 
 def flatten(d: dict, prefix: str = "") -> dict:
@@ -203,6 +208,7 @@ def record_diffs(a: str, b: str) -> list[str]:
 
 def run(args) -> int:
     settings = Settings(model_url=args.url, key_file=args.key_file)
+    tape = Tape(RESULTS / "tapes" / args.tape, args.tape_mode, args.split) if args.tape else None
     prov = provenance(args)
     pipe = Pipeline(settings)
     def done(seed: int, qid: str) -> bool:
@@ -233,7 +239,9 @@ def run(args) -> int:
                                     reviewer=reviewer(args), reader=reader(args), writer=writer(args), keep=args.keep, hop=args.hop, split=args.subs, rounds=args.rounds,
                                     **({"plan_prompt": args.plan_prompt.read_text().strip()} if args.plan_prompt else {}),
                                     draft=(lambda q, s=seed + args.seed_offset, c=conversation: alone(pipe, settings, sampling, s, c, q)["answer"])
-                                    if args.draft else None)
+                                    if args.draft else None,
+                                    **({"web": httpx.Client(timeout=httpx.Timeout(60, connect=10), headers={"User-Agent": "salve/0.1"},
+                                                            transport=tape)} if tape else {}))
                 for ev in research.run(it["question"], trace=True):
                     if "loading" not in ev:
                         events.append(ev)
@@ -281,7 +289,7 @@ def attempt(fn, events: list[dict], what: str, model_url: str) -> str | None:
             if not doctor_back(model_url):
                 raise SystemExit(f"the doctor at {model_url} did not answer /health for {DOCTOR_WAIT} s after {error};"
                                  " stopping, a rerun resumes from the stored traces")
-        except (httpx.HTTPError, RuntimeError) as e:
+        except (httpx.HTTPError, RuntimeError, TapeMiss) as e:
             return f"{type(e).__name__}: {str(e)[:300]}"
     return None
 
@@ -331,13 +339,25 @@ def cited_sentences(trace: dict, meta: bool = False) -> list[tuple[str, list[str
     return out
 
 
+def complete_retrying(chat: Chat, messages: list[dict], **params) -> dict:
+    """The shared judge server sometimes drops a connection without an answer (RemoteProtocolError, a reset), which ended
+    whole score runs; the same request a moment later is answered. Timeouts are not retried."""
+    for attempt in range(JUDGE_TRIES - 1):
+        try:
+            return chat.complete(messages, **params)
+        except (httpx.RemoteProtocolError, httpx.ReadError, httpx.ConnectError) as e:
+            print(f"judge retry {attempt + 1}/{JUDGE_TRIES - 1}: {type(e).__name__}", file=sys.stderr, flush=True)
+            time.sleep(30 * (attempt + 1))
+    return chat.complete(messages, **params)
+
+
 def judge(chat: Chat, system: str, user: str, **params) -> dict:
     messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-    d = chat.complete(messages, **{"max_tokens": 300, "temperature": 0, **params})
+    d = complete_retrying(chat, messages, **{"max_tokens": 300, "temperature": 0, **params})
     # A wordy judge (Qwen3.8) can run its "why" past 300 tokens, cutting the JSON; at temperature 0 it does so on
     # every retry, so ask once more with room for it.
     if d.get("finish_reason") == "length" and "max_tokens" not in params:
-        d = chat.complete(messages, **{"max_tokens": 1500, "temperature": 0, **params})
+        d = complete_retrying(chat, messages, **{"max_tokens": 1500, "temperature": 0, **params})
     try:
         out = parse_json_object(d["content"])
     except ValueError:
@@ -349,6 +369,12 @@ def judge(chat: Chat, system: str, user: str, **params) -> dict:
     if out.get("verdict") not in ("yes", "no"):
         raise ValueError(f"judge verdict not yes/no: {d['content'][:200]!r}")
     return out
+
+
+def fact_message(item: dict, answer: str) -> str:
+    alts = "".join(f"\n\nAlso correct, from another valid source for the same question: {a['sentence']}"
+                   for a in item.get("alternatives", []))
+    return f"Question: {item['question']}\n\nFact: {item['fact']}{alts}\n\nAnswer:\n{answer}"
 
 
 def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fact_only: bool = False,
@@ -363,7 +389,7 @@ def score_one(chat: Chat, item: dict, trace: dict, facts: dict | None = None, fa
                                                                "supported": 0}
     known = (facts or {}).get((item["id"], trace["seed"]))
     fact = ({"verdict": "yes" if known["fact_right"] else "no", "why": known.get("fact_why", "")} if known else
-            judge(chat, fact_prompt, f"Question: {item['question']}\n\nFact: {item['fact']}\n\nAnswer:\n{answer}"))
+            judge(chat, fact_prompt, fact_message(item, answer)))
     if fact_only:
         return {**rec, "fact_right": fact["verdict"] == "yes", "fact_why": fact.get("why", "")}
     support = judge_support(chat, trace)
@@ -833,8 +859,7 @@ def retrieval(args) -> int:
     def fetch(key: tuple[str, str | None]) -> tuple[tuple, list[dict]]:
         for attempt in range(3):
             try:
-                hits = search(web, key[0], size=FETCH, sort=key[1])
-                return key, [{**h, "abstract": h["abstract"] if i < POOL else h["abstract"][:1]} for i, h in enumerate(hits)]
+                return key, search(web, key[0], size=FETCH, sort=key[1])
             except httpx.HTTPError:
                 if attempt == 2:
                     raise
@@ -921,6 +946,36 @@ def summary(recs: list[dict], keys: tuple[str, ...] = ("reference_found", "fact_
     return " | ".join(cols + [f"{solved}/{len(ids)}", f"{secs:.0f}"])
 
 
+def run_counts(label: str, split: str) -> str:
+    """Counted from the traces, no judge: per seed, runs, errors, runs where the split fired, and empty answers (no
+    relevant note, or no [n] citation) among the runs with an answer. Questions not in the set (--questions) count under every split."""
+    in_set = {it["id"]: it["split"] for it in load()}
+    by_seed: dict[int, list[dict]] = {}
+    for t in (json.loads(p.read_text()) for p in sorted((RESULTS / label).glob("seed*/*.json"))):
+        if split == "all" or in_set.get(t["id"], split) == split:
+            by_seed.setdefault(t["seed"], []).append(t)
+    rows = []
+    for seed, ts in sorted(by_seed.items()):
+        ok = [t for t in ts if t["error"] is None]
+        split_fired = sum(1 for t in ok if any(e.get("split") for e in t["events"]))
+        answered = [t for t in ok if answer_of(t) is not None]
+        empty = sum(1 for t in answered if not any(e["note"].get("relevant") for e in t["events"] if "note" in e)
+                    or not CITE_RE.search(answer_of(t)))
+        rows.append(f"| {label} | {seed} | {len(ts)} | {len(ts) - len(ok)} | {split_fired} | {empty}/{len(answered)} |")
+    return "| label | seed | runs | errors | split fired | empty / answered |\n|---|---|---|---|---|---|\n" + "\n".join(rows)
+
+
+def outcome_counts(label: str, split: str) -> str:
+    """The traces' outcomes as the app's failure log and /failures count them (`research.counters`), so a real-use
+    count and an eval row read on one scale."""
+    in_set = {it["id"]: it["split"] for it in load()}
+    ts = [json.loads(p.read_text()) for p in sorted((RESULTS / label).glob("seed*/*.json"))]
+    ts = [t for t in ts if split == "all" or in_set.get(t["id"], split) == split]
+    n = Counter(counters(t["events"])["outcome"] for t in ts)
+    return (f"| {label} outcome | " + " | ".join(OUTCOMES) + " |\n|---|" + "---|" * len(OUTCOMES) + "\n"
+            f"| {len(ts)} runs | " + " | ".join(str(n[o]) for o in OUTCOMES) + " |")
+
+
 def report(args) -> int:
     def recs(label: str) -> list[dict]:
         files = ["facts.jsonl", "scores.jsonl"] if args.fact_only else ["scores.jsonl"]
@@ -934,6 +989,9 @@ def report(args) -> int:
             if not args.allow_diff:
                 print("not paired; pass --allow-diff to pair them anyway", file=sys.stderr)
                 return 1
+    for label in [args.label] + ([args.base] if args.base else []):
+        print(run_counts(label, args.split) + "\n")
+        print(outcome_counts(label, args.split) + "\n")
     mine = recs(args.label)
     if not mine:
         print(f"no scores for {args.label}", file=sys.stderr)
@@ -988,8 +1046,9 @@ def answer_of(trace: dict) -> str | None:
 
 
 def same(args) -> int:
-    """Runs of --label and --base paired by id and seed: how many answers are identical, and among those, the fact
-    verdicts that differ (the judge's own noise when the answers are the same)."""
+    """Runs of --label and --base paired by id and seed: how many plans, hits (the kept sources with the hop's picks)
+    and answers are identical, and among identical answers, the fact verdicts that differ (the judge's own noise when
+    the answers are the same)."""
     def runs(label: str) -> dict:
         return {(t["id"], t["seed"]): t for t in (json.loads(p.read_text()) for p in (RESULTS / label).glob("seed*/*.json"))
                 if t["error"] is None}
@@ -1001,6 +1060,11 @@ def same(args) -> int:
     if not both:
         print(f"no runs of {args.label} and {args.base} share an id and seed", file=sys.stderr)
         return 1
+    def event(t: dict, name: str):
+        return next((e[name] for e in t["events"] if name in e), None)
+    for name in ("plan", "hits"):
+        differ = [k for k in both if event(a[k], name) != event(b[k], name)]
+        print(f"identical {name}: {len(both) - len(differ)}/{len(both)}" + "".join(f"\n  {name} differs: {k[0]} seed {k[1]}" for k in differ))
     identical = [k for k in both if answer_of(a[k]) == answer_of(b[k])]
     print(f"{args.label} vs {args.base}: {len(both)} paired runs, identical answers {len(identical)}")
     for k in both:
@@ -1038,7 +1102,7 @@ def gate_fact(args) -> int:
     def one(job):
         t, text = job
         it = by_id[t["id"]]
-        v = judge(chat, FACT_PROMPT, f"Question: {it['question']}\n\nFact: {it['fact']}\n\nAnswer:\n{text}")
+        v = judge(chat, FACT_PROMPT, fact_message(it, text))
         return {"id": t["id"], "seed": t["seed"], "fact_right": v["verdict"] == "yes", "fact_why": v.get("why", "")}
     with path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
         for rec in pool.map(one, todo):
@@ -1097,6 +1161,11 @@ def main() -> int:
                     help="run: a broad question is split into sub-questions, each searched and read on its own")
     ap.add_argument("--questions", type=Path,
                     help="run: a jsonl of {id, question} instead of the set (no reference: traces only, not scored)")
+    ap.add_argument("--tape", help="run: a recording of the search's answers in eval/results/research/tapes/<name>/ "
+                                   "(Europe PMC, Crossref, openFDA, one file per request)")
+    ap.add_argument("--tape-mode", choices=["record", "replay"], default="replay",
+                    help="run: record keeps live answers the tape lacks (and serves those it has); replay serves only "
+                         "the tape, a request it lacks fails the run (TapeMiss)")
     ap.add_argument("--search-only", action="store_true",
                     help="run: stop each run after the search (plan, search, kept sources; no reader or writer): "
                          "reference found without an answer")

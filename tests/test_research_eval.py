@@ -46,7 +46,7 @@ def args(**kw):
                 reviewer_key_file=None, reader_url=None, reader_model=None, reader_key_file=None,
                 writer_url=None, writer_model=None, writer_key_file=None,
                 keep=research_eval.MAX_SOURCES, hop=False, subs=False, questions=None, draft=False,
-                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0, allow_diff=False, rounds=1, fact_prompt="base")
+                draft_from=None, fact_only=False, reasons=False, plan_prompt=None, search_only=False, reverse=False, labels=None, seed_offset=0, allow_diff=False, rounds=1, fact_prompt="base", tape=None, tape_mode="replay")
     return Namespace(**{**base, **kw})
 
 
@@ -78,6 +78,7 @@ def test_run_score_report(monkeypatch, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "| base | heldout | 0.500 (0.500, 0.500) | 1.000 (1.000, 1.000) | 1.000 (1.000, 1.000) | 2/2 |" in out
     assert "quality: base - base = +0.000 over 2 questions" in out
+    assert "| base | 0 | 2 | 0 | 0 | 0/2 |" in out and "| base | 1 | 2 | 0 | 0 | 0/2 |" in out
 
 
 def test_no_research_run_answers_without_search_and_scores_fact_only(monkeypatch, tmp_path):
@@ -123,6 +124,26 @@ def test_judge_asks_again_with_more_tokens_when_its_reply_is_cut():
             return {"content": '{"verdict": "no", "why": "long"}', "finish_reason": "stop"}
     assert research_eval.judge(Chat(), "s", "u") == {"verdict": "no", "why": "long"}
     assert sent == [300, 1500]
+
+
+def test_judge_asks_again_when_the_server_drops_the_connection(monkeypatch):
+    monkeypatch.setattr(research_eval.time, "sleep", lambda s: None)
+    calls = []
+    class Chat:
+        def complete(self, messages, **kw):
+            calls.append(1)
+            if len(calls) < 3:
+                raise research_eval.httpx.RemoteProtocolError("Server disconnected without sending a response.")
+            return {"content": '{"verdict": "yes", "why": "ok"}', "finish_reason": "stop"}
+    assert research_eval.judge(Chat(), "s", "u")["verdict"] == "yes" and len(calls) == 3
+    class Down:
+        def complete(self, messages, **kw):
+            raise research_eval.httpx.RemoteProtocolError("down")
+    try:
+        research_eval.judge(Down(), "s", "u")
+        raise AssertionError("no error")
+    except research_eval.httpx.RemoteProtocolError:
+        pass
 
 
 def test_judge_takes_the_leading_verdict_from_a_reply_broken_after_it():
@@ -526,6 +547,33 @@ def test_pick_asks_in_chunks_then_once_among_the_chunk_picks(monkeypatch):
     cands = [(str(n), f"title {n}", "2020") for n in range(1, 7)]
     assert research_mod.pick(None, "u", "q", cands, {}) == ["6", "3"]
     assert asked == [3, 3, 4]
+
+
+def test_tape_records_the_search_then_replays_it_without_the_hosts(monkeypatch, tmp_path, capsys):
+    setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(research_eval, "Research", research_mod.Research)
+    seen = []
+    real = research_eval.Tape
+    monkeypatch.setattr(research_eval, "Tape", lambda folder, mode, split: real(folder, mode, split, inner=recorded(seen)._transport))
+    with FakeLLM(doctor_and_judge) as fake:
+        assert research_eval.run(args(url=fake.url, label="rec", tape="t", tape_mode="record")) == 0
+        live = len(seen)
+        assert live and len(set(seen)) == live
+        assert research_eval.run(args(url=fake.url, label="rep", tape="t")) == 0
+        assert len(seen) == live
+        for f in (tmp_path / "rec").glob("seed*/*.json"):
+            rec, rep = json.loads(f.read_text()), json.loads((tmp_path / "rep" / f.parent.name / f.name).read_text())
+            assert rep["error"] is None and rep["provenance"]["tape"]["date"] == rec["provenance"]["tape"]["date"]
+            assert [e for e in rep["events"] if "plan" in e or "hits" in e] == [e for e in rec["events"] if "plan" in e or "hits" in e]
+        assert research_eval.same(args(label="rep", base="rec")) == 0
+        out = capsys.readouterr().out
+        assert "identical plan: 4/4" in out and "identical hits: 4/4" in out
+        for f in (tmp_path / "tapes" / "t").glob("*.json"):
+            if f.name != "tape.json" and "/search" in json.loads(f.read_text())["key"]:
+                f.unlink()
+        assert research_eval.run(args(url=fake.url, label="miss", tape="t", seeds=1)) == 0
+    errors = [json.loads(f.read_text())["error"] for f in (tmp_path / "miss").glob("seed*/*.json")]
+    assert errors and all(e and e.startswith("TapeMiss: GET https://www.ebi.ac.uk/") for e in errors)
 
 
 def test_run_skips_runs_another_process_finished_and_reverse_starts_from_the_end(monkeypatch, tmp_path, capsys):

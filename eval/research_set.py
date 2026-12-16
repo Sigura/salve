@@ -2,7 +2,8 @@
 """The research eval set, eval/data/research.jsonl: 90 questions, 30 per kind (treatment, diagnosis, risk), each with
 a reference (a Europe PMC record or an openFDA label section), the fact the answer must carry and the sentence of the
 reference that holds it, verbatim, in the text the research loop reads (the abstract, the open-access full text or
-the label section).
+the label section). "alternatives" (optional): {sentence, where, reference} of a valid second source that answers the
+same question for the same population and measure with another number; the fact judge accepts it too.
 
 split "dev" (10 per kind): failures are counted and rules written from these only.
 split "heldout" (20 per kind): every result row; never read to write a rule. "audit": true marks the 15 held-out
@@ -66,13 +67,15 @@ def check(ids: list[str]) -> int:
     if unknown:
         print(f"not in the set: {' '.join(sorted(unknown))}", file=sys.stderr)
         return 2
+    named = [(it["id"], it) for it in items] + [(f"{it['id']} alternative {k}", alt) for it in items
+                                                 for k, alt in enumerate(it.get("alternatives", []), 1)]
     with ThreadPoolExecutor(4) as pool:  # Europe PMC takes ~20 s per request and drops connections above that
-        verdicts = list(pool.map(lambda it: verdict(web, it), items))
-    for item, v in zip(items, verdicts):
+        verdicts = list(pool.map(lambda na: verdict(web, na[1]), named))
+    for (name, _), v in zip(named, verdicts):
         if v:
-            print(f"{item['id']}: {v}")
+            print(f"{name}: {v}")
     missing = sum(v is not None for v in verdicts)
-    print(f"{len(items) - missing} of {len(items)} sentences found")
+    print(f"{len(named) - missing} of {len(named)} sentences found")
     return 1 if missing else 0
 
 
