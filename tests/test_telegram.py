@@ -9,7 +9,7 @@ from fake_server import FakeLLM
 from salve.library import Library
 from salve.pipeline import POLISH_PROMPT, Pipeline
 from salve.server import create_app
-from salve.telegram import RICH_CHARS, Bot, rich_text, split
+from salve.telegram import RICH_CHARS, Bot, rich_text, separating_question, split
 from test_salve import settings
 
 
@@ -755,3 +755,36 @@ def test_other_view_answers_as_a_reply_without_changing_the_stance_or_the_saved_
     chat = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
     assert [x["content"] for x in chat["messages"] if x["role"] == "user"] == ["cough", "fever", "rash"]
     assert "role" not in b.topics["-100/5"] and not [c for c in b.pipe.conversations if c.startswith("view/")]
+
+
+def test_separating_question_only_when_asked_for_and_not_in_the_answer():
+    ddx = {"needs": "Is the pain worse when you breathe in?", "emergency": []}
+    assert separating_question(ddx, "It may be a strain.") == ddx["needs"]
+    assert separating_question(ddx, "Does the pain get worse when you breathe in deeply?") == ""
+    assert separating_question({**ddx, "emergency": [{"model": "doctor", "why": "x"}]}, "Call 911.") == ""
+    assert separating_question({**ddx, "needs": "Troponin level"}, "It may be a strain.") == ""
+    assert separating_question(None, "It may be a strain.") == ""
+
+
+def test_the_separating_question_button_puts_it_into_the_chat_as_the_doctors(tmp_path):
+    tg = FakeTelegram()
+    needs = "Is the pain worse when you breathe in?"
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.pipe.s.ddx = True
+        b.pipe.ladder = lambda conv, text, panel=False: iter([{"ddx": {"needs": needs, "emergency": [], "unsure": False,
+                                                                        "candidates": []}}])
+        b.handle(message("chest pain", topic=5))
+        marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+        mid, keys = marks[-1]["message_id"], marks[-1]["reply_markup"]
+        ask = keys["inline_keyboard"][1][0]
+        assert ask["text"] == "❓ " + needs
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": ask["callback_data"],
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
+        assert tg.messages[tg.next_id] == needs
+        assert len([p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["reply_markup"]["inline_keyboard"]) == 1
+        b.handle(message("yes, a lot", topic=5))
+    last = m.requests[-1]["messages"]
+    assert [x["content"] for x in last if x["role"] == "user"][-1] == "yes, a lot"
+    assert [x["content"] for x in last if x["role"] == "assistant"][-1].endswith("\n\n" + needs)

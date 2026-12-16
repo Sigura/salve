@@ -271,6 +271,17 @@ class Library:
              "seconds": done["seconds"], "tps": done["tps"], "issues": done["issues"], "ddx": done["ddx"],
              "sources": sources, **extra}])
 
+    def amend_answer(self, slug: str, chat_id: str, answer: int, text: str, telegram: int) -> None:
+        """Add `text` to the answer at index `answer`, and the Telegram message that showed it."""
+        with self.lock:
+            p = self.chat_path(slug, chat_id)
+            c = json.loads(p.read_text())
+            m = c["messages"][answer]
+            m["content"] += text
+            m["telegram"] = m.get("telegram", []) + [telegram]
+            c["updated"] = time.time()
+            write_json(p, c)
+
     def remove_turn(self, slug: str, chat_id: str, answer: int) -> None:
         """Remove the answer at index `answer` of a chat's messages, with its question."""
         with self.lock:
