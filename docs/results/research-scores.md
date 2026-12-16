@@ -8,7 +8,8 @@ are in the order they were written; a section is found by its heading.
 |---|---|
 | [research-2026-12-01.md](research-2026-12-01.md) | 2026-12-01 to 12-03: baseline, gate, reviewer, no-research control, search retry, planner rule and prompts, 12 kept sources, draft writer, writer rules, support judge |
 | [research-2026-12-03.md](research-2026-12-03.md) | 2026-12-03 to 12-08: search side (more hits, citation hop), support judges and hand labels, deepseek as reader and writer, the doctor alone, MedQA, reviewer, held-out writer check |
-| [research-2026-12-11.md](research-2026-12-11.md) | 2026-12-11 on: split of broad questions, stances, noise floor, search and gate rounds, records, judge prompts, held-out size, numeric fact judge, full-loop A/A, split rows. New sections go at its end. |
+| [research-2026-12-11.md](research-2026-12-11.md) | 2026-12-11 on: split of broad questions, stances, noise floor, search and gate rounds, records, judge prompts, held-out size, numeric fact judge, full-loop A/A, split rows, the 16 Dec plan parts 1-3. |
+| [research-2026-12-16.md](research-2026-12-16.md) | 2026-12-16 on: the owner's seven improvements (source strength, question button, plain answer first, fast check, planted dose errors, planted dangers, stage times). New sections go at its end. |
 
 ## Research loop: scores against expectations (kept up to date; each row's details in its own sections, files above)
 

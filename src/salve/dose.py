@@ -67,6 +67,8 @@ AMOUNT_RE = re.compile(
     r"(?P<kg>\s*(?:/|per)\s*kg\b)?(?!\s*/\s*(?!kg\b|day\b|d\b|dose\b|24)\w)", re.I)
 PER_DAY_RE = re.compile(r"\s*(?:/\s*(?:day|d|24\s*h(?:ours?)?)\b|(?:per|a|each|every|in a|in one)\s+day\b|daily\b|"
                         r"(?:per|in|in any|every|each)\s+24(?:-|\s)?(?:hours?|hrs?|h)\b|total daily\b|in total per day\b)", re.I)
+# "4000 mg of acetaminophen per day": the drug's name between the amount and the per-day words
+OF_DRUG_RE = re.compile(r"^\s*of\s+(?:[A-Za-z-]+\s+)??[A-Za-z-]+(?=\s)")
 MAX_BEFORE_RE = re.compile(r"(?:max(?:imum)?|exceed|no more than|not more than|up to|ceiling|limit|at most|never more than)"
                            r"\W+(?:\w+\W+){0,4}$", re.I)
 INTERVAL_RES = [
@@ -114,8 +116,8 @@ def quantities(text: str, label: bool = False) -> list[dict]:
         f = UNIT[m["unit"].lower()]
         lo = number(m["lo"]) * f
         hi = number(m["hi"]) * f if m["hi"] else lo
-        after = text[m.end():m.end() + 30]
-        daily = bool(PER_DAY_RE.match(after))
+        after = text[m.end():m.end() + 60]
+        daily = bool(PER_DAY_RE.match(after) or PER_DAY_RE.match(OF_DRUG_RE.sub("", after, count=1)))
         if not daily and not label and MAX_BEFORE_RE.search(text[max(0, m.start() - 40):m.start()]):
             continue
         out.append({"kind": "daily" if daily else "dose", "unit": "mg/kg" if m["kg"] else "mg", "lo": lo, "hi": hi,
