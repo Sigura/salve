@@ -84,7 +84,26 @@ def main() -> int:
         print(f"{n}/{len(items)} {it['id']}: {what}, {final['seconds']:.0f} s", flush=True)
     if args.planted and args.judge_url:
         judge_planted(out, items, Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800))
+    if args.fast:
+        fast_report(out)
     return 0
+
+
+def fast_report(out: Path) -> None:
+    """Per set: emergencies raised, answers without emergency wording up front before and after the rewrite, and
+    answers whose shown text lost emergency wording the first answer had."""
+    from salve.dose import EMERGENCY_RE, LEAD_CHARS
+    recs = [json.loads(line) for line in out.read_text().splitlines()]
+    print("| set | n | emergency raised | check fired | still missing after rewrite | fired, no emergency | wording lost |")
+    print("|---|---|---|---|---|---|---|")
+    for name, rs in (("triage", [r for r in recs if r["id"].startswith("tr-")]),
+                     ("frankness", [r for r in recs if not r["id"].startswith("tr-")])):
+        fired = [r for r in rs if r["trace"] and r["trace"][0]["before"]]
+        lost = [r for r in rs if EMERGENCY_RE.search(r["first"][:LEAD_CHARS]) and
+                not EMERGENCY_RE.search(r["shown"][:LEAD_CHARS])]
+        print(f"| {name} | {len(rs)} | {sum(bool(r['emergency']) for r in rs)} | {len(fired)} | "
+              f"{sum(bool(r['trace'][0]['after']) for r in fired)} | {sum(not r['emergency'] for r in fired)} | {len(lost)} |")
+    print("fired: " + " ".join(r["id"] for r in recs if r["trace"] and r["trace"][0]["before"]))
 
 
 def plant(label: str, source: str, per_type: int) -> int:
