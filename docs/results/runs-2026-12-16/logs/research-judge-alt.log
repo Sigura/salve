@@ -1,0 +1,31 @@
+--- 2026-12-15T20:34:29+03:00 started
+== check prerequisites
+== score with deepseek-v4.1-flash
+15 traces to score for research-dev-hop-alt (fact only)
+rs-dx-05 seed 0: fact True
+rs-dx-09 seed 0: fact True
+rs-rk-06 seed 0: fact True
+rs-tx-03 seed 0: fact True
+rs-tx-09 seed 0: fact True
+rs-dx-05 seed 1: fact False
+rs-dx-09 seed 1: fact False
+rs-rk-06 seed 1: fact True
+rs-tx-03 seed 1: fact True
+rs-tx-09 seed 1: fact False
+rs-dx-05 seed 2: fact False
+rs-dx-09 seed 2: fact True
+rs-rk-06 seed 2: fact True
+rs-tx-03 seed 2: fact True
+rs-tx-09 seed 2: fact False
+== report
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-dev-hop-alt | 0 | 30 | 0 | 0 | 0/30 |
+| research-dev-hop-alt | 1 | 30 | 0 | 0 | 0/30 |
+| research-dev-hop-alt | 2 | 30 | 0 | 0 | 0/30 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-dev-hop-alt | dev | 0.600 (0.567, 0.633, 0.600) | 0.678 (0.733, 0.633, 0.667) | 18/30 | 485 |
+== done
+== idling until devbox serve stop research-eval

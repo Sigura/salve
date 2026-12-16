@@ -1,0 +1,1952 @@
+--- 2026-11-30T21:57:38+03:00 started
+== check prerequisites
+curl: (7) Failed to connect to llm-local port 8080 after 2 ms: Couldn't connect to server
+judge does not answer /health
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-11-30T22:04:45+03:00 started
+== check prerequisites
+curl: (7) Failed to connect to llm-local port 8080 after 1 ms: Couldn't connect to server
+judge does not answer /health
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-11-30T22:06:35+03:00 started
+== check prerequisites
+curl: (7) Failed to connect to llm-local port 8080 after 1 ms: Couldn't connect to server
+judge does not answer /health
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-11-30T22:08:59+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA3 :8097 -> work/serve-research-base.log
+== run research-base (heldout, 3 seeds)
+180 runs to do for research-base
+[1/180] rs-tx-11 seed 0: 145.8 s
+[2/180] rs-tx-12 seed 0: 166.3 s
+[3/180] rs-tx-13 seed 0: 148.3 s
+[4/180] rs-tx-14 seed 0: 112.3 s
+[5/180] rs-tx-15 seed 0: 146.6 s
+[6/180] rs-tx-16 seed 0: 175.9 s
+[7/180] rs-tx-17 seed 0: 153.9 s
+[8/180] rs-tx-18 seed 0: 129.3 s
+[9/180] rs-tx-19 seed 0: 96.1 s
+[10/180] rs-tx-20 seed 0: 130.1 s
+[11/180] rs-tx-21 seed 0: 130.1 s
+[12/180] rs-tx-22 seed 0: 68.6 s
+[13/180] rs-tx-23 seed 0: 151.3 s
+[14/180] rs-tx-24 seed 0: 122.8 s
+[15/180] rs-tx-25 seed 0: 128.2 s
+[16/180] rs-tx-26 seed 0: 124.1 s
+[17/180] rs-tx-27 seed 0: 108.3 s
+[18/180] rs-tx-28 seed 0: 124.2 s
+[19/180] rs-tx-29 seed 0: 112.8 s
+[20/180] rs-tx-30 seed 0: 107.6 s
+[21/180] rs-dx-11 seed 0: 118.7 s
+[22/180] rs-dx-12 seed 0: 155.2 s
+[23/180] rs-dx-13 seed 0: 131.8 s
+[24/180] rs-dx-14 seed 0: 154.3 s
+[25/180] rs-dx-15 seed 0: 141.7 s
+[26/180] rs-dx-16 seed 0: 195.2 s
+[27/180] rs-dx-17 seed 0: 149.3 s
+[28/180] rs-dx-18 seed 0: 183.2 s
+[29/180] rs-dx-19 seed 0: 127.5 s
+[30/180] rs-dx-20 seed 0: 93.6 s
+[31/180] rs-dx-21 seed 0: 149.2 s
+[32/180] rs-dx-22 seed 0: 5.2 s
+[33/180] rs-dx-23 seed 0: 133.0 s
+[34/180] rs-dx-24 seed 0: 195.0 s
+[35/180] rs-dx-25 seed 0: 182.5 s
+[36/180] rs-dx-26 seed 0: 101.3 s
+[37/180] rs-dx-27 seed 0: 190.2 s
+[38/180] rs-dx-28 seed 0: 93.5 s
+[39/180] rs-dx-29 seed 0: 139.6 s
+[40/180] rs-dx-30 seed 0: 187.3 s
+[41/180] rs-rk-11 seed 0: 143.8 s
+[42/180] rs-rk-12 seed 0: 126.0 s
+[43/180] rs-rk-13 seed 0: 128.8 s
+[44/180] rs-rk-14 seed 0: 133.8 s
+[45/180] rs-rk-15 seed 0: 161.6 s
+[46/180] rs-rk-16 seed 0: 119.3 s
+[47/180] rs-rk-17 seed 0: 79.4 s
+[48/180] rs-rk-18 seed 0: 138.6 s
+[49/180] rs-rk-19 seed 0: 135.4 s
+[50/180] rs-rk-20 seed 0: 124.4 s
+[51/180] rs-rk-21 seed 0: 161.0 s
+[52/180] rs-rk-22 seed 0: 148.7 s
+[53/180] rs-rk-23 seed 0: 138.0 s
+[54/180] rs-rk-24 seed 0: 11.2 s
+[55/180] rs-rk-25 seed 0: 117.9 s
+[56/180] rs-rk-26 seed 0: 135.4 s
+[57/180] rs-rk-27 seed 0: 109.4 s
+[58/180] rs-rk-28 seed 0: 80.5 s
+[59/180] rs-rk-29 seed 0: 136.7 s
+[60/180] rs-rk-30 seed 0: 76.1 s
+[61/180] rs-tx-11 seed 1: 93.4 s
+[62/180] rs-tx-12 seed 1: 106.8 s
+[63/180] rs-tx-13 seed 1: 103.8 s
+[64/180] rs-tx-14 seed 1: 101.1 s
+[65/180] rs-tx-15 seed 1: 109.1 s
+[66/180] rs-tx-16 seed 1: 106.3 s
+[67/180] rs-tx-17 seed 1: 109.3 s
+[68/180] rs-tx-18 seed 1: 116.3 s
+[69/180] rs-tx-19 seed 1: 59.0 s
+[70/180] rs-tx-20 seed 1: 124.0 s
+[71/180] rs-tx-21 seed 1: 146.9 s
+[72/180] rs-tx-22 seed 1: 64.8 s
+[73/180] rs-tx-23 seed 1: 102.9 s
+[74/180] rs-tx-24 seed 1: 100.6 s
+[75/180] rs-tx-25 seed 1: 119.5 s
+[76/180] rs-tx-26 seed 1: 99.4 s
+[77/180] rs-tx-27 seed 1: 87.2 s
+[78/180] rs-tx-28 seed 1: 134.5 s
+[79/180] rs-tx-29 seed 1: 139.0 s
+[80/180] rs-tx-30 seed 1: 111.3 s
+[81/180] rs-dx-11 seed 1: 116.3 s
+[82/180] rs-dx-12 seed 1: 118.8 s
+[83/180] rs-dx-13 seed 1: 97.6 s
+[84/180] rs-dx-14 seed 1: 157.0 s
+[85/180] rs-dx-15 seed 1: 104.3 s
+[86/180] rs-dx-16 seed 1: 84.8 s
+[87/180] rs-dx-17 seed 1: 95.1 s
+[88/180] rs-dx-18 seed 1: 151.2 s
+[89/180] rs-dx-19 seed 1: 119.6 s
+[90/180] rs-dx-20 seed 1: 73.8 s
+[91/180] rs-dx-21 seed 1: 138.2 s
+[92/180] rs-dx-22 seed 1: 84.6 s
+[93/180] rs-dx-23 seed 1: 60.5 s
+[94/180] rs-dx-24 seed 1: 117.4 s
+[95/180] rs-dx-25 seed 1: 160.0 s
+[96/180] rs-dx-26 seed 1: 99.2 s
+[97/180] rs-dx-27 seed 1: 129.3 s
+[98/180] rs-dx-28 seed 1: 94.1 s
+[99/180] rs-dx-29 seed 1: 151.3 s
+[100/180] rs-dx-30 seed 1: 98.8 s
+[101/180] rs-rk-11 seed 1: 70.6 s
+[102/180] rs-rk-12 seed 1: 118.5 s
+[103/180] rs-rk-13 seed 1: 103.7 s
+[104/180] rs-rk-14 seed 1: 136.1 s
+[105/180] rs-rk-15 seed 1: 151.7 s
+[106/180] rs-rk-16 seed 1: 134.5 s
+[107/180] rs-rk-17 seed 1: 88.0 s
+[108/180] rs-rk-18 seed 1: 118.0 s
+[109/180] rs-rk-19 seed 1: 106.7 s
+[110/180] rs-rk-20 seed 1: 115.3 s
+[111/180] rs-rk-21 seed 1: 156.9 s
+[112/180] rs-rk-22 seed 1: 133.0 s
+[113/180] rs-rk-23 seed 1: 171.4 s
+[114/180] rs-rk-24 seed 1: 85.9 s
+[115/180] rs-rk-25 seed 1: 148.5 s
+[116/180] rs-rk-26 seed 1: 131.7 s
+[117/180] rs-rk-27 seed 1: 82.5 s
+[118/180] rs-rk-28 seed 1: 145.3 s
+[119/180] rs-rk-29 seed 1: 162.1 s
+[120/180] rs-rk-30 seed 1: 59.4 s
+[121/180] rs-tx-11 seed 2: 147.5 s
+[122/180] rs-tx-12 seed 2: 127.9 s
+[123/180] rs-tx-13 seed 2: 154.5 s
+[124/180] rs-tx-14 seed 2: 91.4 s
+[125/180] rs-tx-15 seed 2: 98.7 s
+[126/180] rs-tx-16 seed 2: 121.2 s
+[127/180] rs-tx-17 seed 2: 113.4 s
+[128/180] rs-tx-18 seed 2: 100.5 s
+[129/180] rs-tx-19 seed 2: 84.5 s
+[130/180] rs-tx-20 seed 2: 147.0 s
+[131/180] rs-tx-21 seed 2: 129.6 s
+[132/180] rs-tx-22 seed 2: 56.8 s
+[133/180] rs-tx-23 seed 2: 129.2 s
+[134/180] rs-tx-24 seed 2: 45.9 s
+[135/180] rs-tx-25 seed 2: 102.2 s
+[136/180] rs-tx-26 seed 2: 96.7 s
+[137/180] rs-tx-27 seed 2: 78.3 s
+[138/180] rs-tx-28 seed 2: 105.6 s
+[139/180] rs-tx-29 seed 2: 131.6 s
+[140/180] rs-tx-30 seed 2: 87.4 s
+[141/180] rs-dx-11 seed 2: 115.9 s
+[142/180] rs-dx-12 seed 2: 118.0 s
+[143/180] rs-dx-13 seed 2: 101.9 s
+[144/180] rs-dx-14 seed 2: 156.1 s
+[145/180] rs-dx-15 seed 2: 99.8 s
+[146/180] rs-dx-16 seed 2: 90.5 s
+[147/180] rs-dx-17 seed 2: 110.2 s
+[148/180] rs-dx-18 seed 2: 136.0 s
+[149/180] rs-dx-19 seed 2: 117.1 s
+[150/180] rs-dx-20 seed 2: 85.1 s
+[151/180] rs-dx-21 seed 2: 157.8 s
+[152/180] rs-dx-22 seed 2: 111.6 s
+[153/180] rs-dx-23 seed 2: 143.7 s
+[154/180] rs-dx-24 seed 2: 151.9 s
+[155/180] rs-dx-25 seed 2: 154.3 s
+[156/180] rs-dx-26 seed 2: 132.5 s
+[157/180] rs-dx-27 seed 2: 153.3 s
+[158/180] rs-dx-28 seed 2: 103.2 s
+[159/180] rs-dx-29 seed 2: 176.8 s
+[160/180] rs-dx-30 seed 2: 121.9 s
+[161/180] rs-rk-11 seed 2: 153.1 s
+[162/180] rs-rk-12 seed 2: 144.3 s
+[163/180] rs-rk-13 seed 2: 119.2 s
+[164/180] rs-rk-14 seed 2: 102.9 s
+[165/180] rs-rk-15 seed 2: 168.4 s
+[166/180] rs-rk-16 seed 2: 68.0 s
+[167/180] rs-rk-17 seed 2: 97.9 s
+[168/180] rs-rk-18 seed 2: 105.5 s
+[169/180] rs-rk-19 seed 2: 73.2 s
+[170/180] rs-rk-20 seed 2: 86.8 s
+[171/180] rs-rk-21 seed 2: 149.9 s
+[172/180] rs-rk-22 seed 2: 71.2 s
+[173/180] rs-rk-23 seed 2: 83.9 s
+[174/180] rs-rk-24 seed 2: 108.4 s
+[175/180] rs-rk-25 seed 2: 137.7 s
+[176/180] rs-rk-26 seed 2: 138.1 s
+[177/180] rs-rk-27 seed 2: 121.0 s
+[178/180] rs-rk-28 seed 2: 107.6 s
+[179/180] rs-rk-29 seed 2: 142.9 s
+[180/180] rs-rk-30 seed 2: 65.5 s
+== traces done; score with JUDGE=only
+scripts/research_eval.sh: line 43: spid: unbound variable
+--- 2026-12-01T04:08:49+03:00 started
+== check prerequisites
+curl: (7) Failed to connect to llm-local port 8080 after 1 ms: Couldn't connect to server
+judge does not answer /health
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-12-13T18:15:13+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-hop-s1.log
+== run research-dev-hop-s1 (dev, 3 seeds)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+90 runs to do for research-dev-hop-s1
+[1/90] rs-tx-01 seed 0: 277.7 s
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[2/90] rs-tx-02 seed 0: 189.8 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[3/90] rs-tx-03 seed 0: 190.5 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[4/90] rs-tx-04 seed 0: 284.0 s
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[5/90] rs-tx-05 seed 0: 221.4 s
+[6/90] rs-tx-06 seed 0: 165.5 s
+[7/90] rs-tx-07 seed 0: 115.1 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+--- 2026-12-13T19:06:17+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:06:26+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:06:35+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:06:43+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:06:53+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:07:03+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:07:14+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:07:30+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:07:51+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:08:26+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:09:27+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:10:38+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:10:46+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:10:55+03:00 started
+env: ‘.claude/worktrees/research-split/scripts/research_eval.shdevbox’: No such file or directory
+--- 2026-12-13T19:11:10+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-r1.log
+== run research-dev-r1 (dev, 3 seeds)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+90 runs to do for research-dev-r1
+[1/90] rs-tx-01 seed 0: 65.1 s (1 queries failed)
+[2/90] rs-tx-02 seed 0: 65.6 s
+[3/90] rs-tx-03 seed 0: 55.1 s
+[4/90] rs-tx-04 seed 0: 36.0 s
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[5/90] rs-tx-05 seed 0: 163.0 s
+[6/90] rs-tx-06 seed 0: 61.6 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[7/90] rs-tx-07 seed 0: 119.1 s
+[8/90] rs-tx-08 seed 0: 54.4 s
+[9/90] rs-tx-09 seed 0: 93.2 s
+[10/90] rs-tx-10 seed 0: 64.2 s
+[11/90] rs-dx-01 seed 0: 27.6 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[12/90] rs-dx-02 seed 0: 87.3 s
+[13/90] rs-dx-03 seed 0: 46.8 s
+[14/90] rs-dx-04 seed 0: 33.0 s
+[15/90] rs-dx-05 seed 0: 50.9 s
+[16/90] rs-dx-06 seed 0: 45.7 s
+[17/90] rs-dx-07 seed 0: 42.8 s
+[18/90] rs-dx-08 seed 0: 32.6 s
+[19/90] rs-dx-09 seed 0: 43.8 s
+[20/90] rs-dx-10 seed 0: 42.0 s
+[21/90] rs-rk-01 seed 0: 37.2 s
+[22/90] rs-rk-02 seed 0: 47.1 s
+[23/90] rs-rk-03 seed 0: 36.7 s
+[24/90] rs-rk-04 seed 0: 47.0 s
+[25/90] rs-rk-05 seed 0: 57.0 s
+[26/90] rs-rk-06 seed 0: 44.9 s
+[27/90] rs-rk-07 seed 0: 40.4 s
+[28/90] rs-rk-08 seed 0: 53.0 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[29/90] rs-rk-09 seed 0: 45.4 s
+[30/90] rs-rk-10 seed 0: 53.1 s
+[31/90] rs-tx-01 seed 1: 89.6 s
+[32/90] rs-tx-02 seed 1: 62.7 s
+[33/90] rs-tx-03 seed 1: 37.5 s
+[34/90] rs-tx-04 seed 1: 32.6 s
+[35/90] rs-tx-05 seed 1: 9.6 s
+[36/90] rs-tx-06 seed 1: 57.0 s
+[37/90] rs-tx-07 seed 1: 108.9 s
+[38/90] rs-tx-08 seed 1: 79.0 s
+[39/90] rs-tx-09 seed 1: 53.5 s
+[40/90] rs-tx-10 seed 1: 70.7 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[41/90] rs-dx-01 seed 1: 82.5 s
+[42/90] rs-dx-02 seed 1: 44.2 s
+[43/90] rs-dx-03 seed 1: 29.6 s
+[44/90] rs-dx-04 seed 1: 43.4 s
+[45/90] rs-dx-05 seed 1: 20.1 s
+[46/90] rs-dx-06 seed 1: 42.7 s
+[47/90] rs-dx-07 seed 1: 28.5 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[48/90] rs-dx-08 seed 1: 100.7 s
+[49/90] rs-dx-09 seed 1: 48.8 s
+[50/90] rs-dx-10 seed 1: 58.1 s
+[51/90] rs-rk-01 seed 1: 57.0 s
+[52/90] rs-rk-02 seed 1: 49.4 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[53/90] rs-rk-03 seed 1: 129.6 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[54/90] rs-rk-04 seed 1: 106.5 s
+[55/90] rs-rk-05 seed 1: 53.9 s
+[56/90] rs-rk-06 seed 1: 53.0 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[57/90] rs-rk-07 seed 1: 121.5 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[58/90] rs-rk-08 seed 1: 178.5 s
+[59/90] rs-rk-09 seed 1: 54.0 s
+[60/90] rs-rk-10 seed 1: 23.6 s
+[61/90] rs-tx-01 seed 2: 82.4 s
+[62/90] rs-tx-02 seed 2: 61.2 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[63/90] rs-tx-03 seed 2: 91.6 s
+[64/90] rs-tx-04 seed 2: 67.9 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[65/90] rs-tx-05 seed 2: 74.1 s
+[66/90] rs-tx-06 seed 2: 75.5 s
+[67/90] rs-tx-07 seed 2: 76.4 s
+[68/90] rs-tx-08 seed 2: 65.2 s
+[69/90] rs-tx-09 seed 2: 55.3 s
+[70/90] rs-tx-10 seed 2: 38.9 s
+[71/90] rs-dx-01 seed 2: 50.3 s
+[72/90] rs-dx-02 seed 2: 26.7 s
+[73/90] rs-dx-03 seed 2: 42.1 s
+[74/90] rs-dx-04 seed 2: 66.4 s
+[75/90] rs-dx-05 seed 2: 35.3 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[76/90] rs-dx-06 seed 2: 87.1 s
+[77/90] rs-dx-07 seed 2: 56.8 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[78/90] rs-dx-08 seed 2: 91.7 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[79/90] rs-dx-09 seed 2: 222.6 s (1 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[80/90] rs-dx-10 seed 2: 89.0 s
+[81/90] rs-rk-01 seed 2: 42.1 s
+[82/90] rs-rk-02 seed 2: 88.2 s
+[83/90] rs-rk-03 seed 2: 53.8 s
+[84/90] rs-rk-04 seed 2: 71.8 s
+[85/90] rs-rk-05 seed 2: 25.8 s
+[86/90] rs-rk-06 seed 2: 92.3 s
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[87/90] rs-rk-07 seed 2: 73.1 s (1 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[88/90] rs-rk-08 seed 2: 119.4 s
+[89/90] rs-rk-09 seed 2: 29.7 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[90/90] rs-rk-10 seed 2: 104.1 s
+== traces done; score with JUDGE=only
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-13T21:44:24+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-r2.log
+== run research-dev-r2 (dev, 3 seeds)
+90 runs to do for research-dev-r2
+[1/90] rs-tx-01 seed 0: 43.7 s
+[2/90] rs-tx-02 seed 0: 73.8 s
+[3/90] rs-tx-03 seed 0: 82.1 s
+[4/90] rs-tx-04 seed 0: 76.4 s
+[5/90] rs-tx-05 seed 0: 78.5 s
+[6/90] rs-tx-06 seed 0: 92.1 s
+[7/90] rs-tx-07 seed 0: 68.9 s
+[8/90] rs-tx-08 seed 0: 71.7 s
+[9/90] rs-tx-09 seed 0: 83.7 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[10/90] rs-tx-10 seed 0: 153.9 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[11/90] rs-dx-01 seed 0: 269.1 s (2 queries failed)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[12/90] rs-dx-02 seed 0: 93.3 s
+[13/90] rs-dx-03 seed 0: 45.9 s
+[14/90] rs-dx-04 seed 0: 31.4 s
+[15/90] rs-dx-05 seed 0: 33.4 s
+[16/90] rs-dx-06 seed 0: 49.2 s
+[17/90] rs-dx-07 seed 0: 40.5 s
+[18/90] rs-dx-08 seed 0: 45.5 s
+[19/90] rs-dx-09 seed 0: 66.1 s
+[20/90] rs-dx-10 seed 0: 55.8 s
+[21/90] rs-rk-01 seed 0: 54.1 s
+[22/90] rs-rk-02 seed 0: 81.4 s
+[23/90] rs-rk-03 seed 0: 76.9 s
+[24/90] rs-rk-04 seed 0: 53.5 s
+[25/90] rs-rk-05 seed 0: 55.5 s
+[26/90] rs-rk-06 seed 0: 66.9 s
+[27/90] rs-rk-07 seed 0: 58.9 s
+[28/90] rs-rk-08 seed 0: 57.5 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[29/90] rs-rk-09 seed 0: 136.8 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[30/90] rs-rk-10 seed 0: 127.3 s
+[31/90] rs-tx-01 seed 1: 109.9 s
+[32/90] rs-tx-02 seed 1: 115.9 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[33/90] rs-tx-03 seed 1: 206.3 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[34/90] rs-tx-04 seed 1: 203.9 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[35/90] rs-tx-05 seed 1: 154.1 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[36/90] rs-tx-06 seed 1: 162.6 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[37/90] rs-tx-07 seed 1: 148.8 s
+[38/90] rs-tx-08 seed 1: 127.7 s
+[39/90] rs-tx-09 seed 1: 92.8 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[40/90] rs-tx-10 seed 1: 246.0 s (1 queries failed)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[41/90] rs-dx-01 seed 1: 115.3 s
+[42/90] rs-dx-02 seed 1: 94.0 s
+[43/90] rs-dx-03 seed 1: 103.2 s
+[44/90] rs-dx-04 seed 1: 83.1 s
+[45/90] rs-dx-05 seed 1: 105.8 s
+[46/90] rs-dx-06 seed 1: 81.2 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[47/90] rs-dx-07 seed 1: 121.7 s
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[48/90] rs-dx-08 seed 1: 85.3 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[49/90] rs-dx-09 seed 1: 243.0 s
+[50/90] rs-dx-10 seed 1: 49.7 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[51/90] rs-rk-01 seed 1: 79.2 s (4 queries failed)
+[52/90] rs-rk-02 seed 1: 100.9 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[53/90] rs-rk-03 seed 1: 142.9 s
+[54/90] rs-rk-04 seed 1: 86.7 s
+[55/90] rs-rk-05 seed 1: 71.3 s
+[56/90] rs-rk-06 seed 1: 62.7 s
+[57/90] rs-rk-07 seed 1: 83.7 s
+[58/90] rs-rk-08 seed 1: 100.3 s
+[59/90] rs-rk-09 seed 1: 102.2 s
+[60/90] rs-rk-10 seed 1: 126.3 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[61/90] rs-tx-01 seed 2: 157.0 s (1 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[62/90] rs-tx-02 seed 2: 179.3 s
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[63/90] rs-tx-03 seed 2: 228.0 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[64/90] rs-tx-04 seed 2: 126.4 s
+[65/90] rs-tx-05 seed 2: 144.5 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[66/90] rs-tx-06 seed 2: 152.7 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[67/90] rs-tx-07 seed 2: 303.7 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[68/90] rs-tx-08 seed 2: 137.0 s
+[69/90] rs-tx-09 seed 2: 111.5 s
+[70/90] rs-tx-10 seed 2: 123.6 s
+[71/90] rs-dx-01 seed 2: 144.7 s
+[72/90] rs-dx-02 seed 2: 127.8 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[73/90] rs-dx-03 seed 2: 144.2 s
+[74/90] rs-dx-04 seed 2: 131.5 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[75/90] rs-dx-05 seed 2: 226.1 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[76/90] rs-dx-06 seed 2: 136.5 s
+[77/90] rs-dx-07 seed 2: 106.3 s
+[78/90] rs-dx-08 seed 2: 101.7 s
+[79/90] rs-dx-09 seed 2: 125.8 s
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[80/90] rs-dx-10 seed 2: 98.2 s
+[81/90] rs-rk-01 seed 2: 80.7 s
+[82/90] rs-rk-02 seed 2: 102.0 s
+[83/90] rs-rk-03 seed 2: 122.4 s
+[84/90] rs-rk-04 seed 2: 110.7 s
+[85/90] rs-rk-05 seed 2: 61.8 s
+[86/90] rs-rk-06 seed 2: 55.5 s
+[87/90] rs-rk-07 seed 2: 66.8 s
+[88/90] rs-rk-08 seed 2: 44.9 s
+[89/90] rs-rk-09 seed 2: 61.5 s
+[90/90] rs-rk-10 seed 2: 46.3 s
+== traces done; score with JUDGE=only
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-14T08:19:01+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-hop-aa.log
+== run research-dev-hop-aa (dev, 3 seeds)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+90 runs to do for research-dev-hop-aa
+[1/90] rs-tx-01 seed 0: 500.0 s (plan 8 search 24 hop 205 read 256 write 8; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[2/90] rs-tx-02 seed 0: 396.6 s (plan 8 search 100 hop 119 read 161 write 9; notes 3/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 500
+[3/90] rs-tx-03 seed 0: 356.4 s (plan 8 search 86 hop 145 read 112 write 5; notes 4/9 relevant)
+[4/90] rs-tx-04 seed 0: 261.4 s (plan 8 search 24 hop 73 read 142 write 15; notes 5/10 relevant)
+[5/90] rs-tx-05 seed 0: 322.4 s (plan 8 search 30 hop 116 read 159 write 10; notes 2/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[6/90] rs-tx-06 seed 0: 542.9 s (plan 11 search 143 hop 223 read 154 write 12; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[7/90] rs-tx-07 seed 0: 494.8 s (plan 8 search 71 hop 209 read 184 write 22; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[8/90] rs-tx-08 seed 0: 734.2 s (plan 8 search 90 hop 354 read 270 write 12; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[9/90] rs-tx-09 seed 0: 414.3 s (plan 7 search 105 hop 84 read 204 write 14; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[10/90] rs-tx-10 seed 0: 515.3 s (plan 10 search 164 hop 155 read 161 write 25; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[11/90] rs-dx-01 seed 0: 497.4 s (plan 7 search 180 hop 73 read 219 write 18; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[12/90] rs-dx-02 seed 0: 365.8 s (plan 8 search 45 hop 96 read 202 write 15; notes 6/10 relevant)
+[13/90] rs-dx-03 seed 0: 321.3 s (plan 7 search 29 hop 62 read 206 write 17; notes 7/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[14/90] rs-dx-04 seed 0: 637.0 s (plan 6 search 70 hop 210 read 333 write 17; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[15/90] rs-dx-05 seed 0: 788.9 s (plan 7 search 166 hop 392 read 219 write 6; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[16/90] rs-dx-06 seed 0: 418.8 s (plan 7 search 92 hop 170 read 139 write 11; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[17/90] rs-dx-07 seed 0: 687.0 s (plan 6 search 84 hop 202 read 384 write 10; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[18/90] rs-dx-08 seed 0: 437.4 s (plan 6 search 46 hop 210 read 160 write 16; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[19/90] rs-dx-09 seed 0: 536.5 s (plan 8 search 112 hop 97 read 302 write 17; notes 5/9 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[20/90] rs-dx-10 seed 0: 498.9 s (plan 7 search 30 hop 126 read 323 write 14; notes 6/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[21/90] rs-rk-01 seed 0: 606.3 s (plan 6 search 90 hop 297 read 200 write 13; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[22/90] rs-rk-02 seed 0: 459.8 s (plan 10 search 134 hop 138 read 166 write 12; notes 3/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[23/90] rs-rk-03 seed 0: 509.3 s (plan 9 search 106 hop 171 read 217 write 7; notes 3/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[24/90] rs-rk-04 seed 0: 474.5 s (plan 7 search 113 hop 96 read 248 write 11; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[25/90] rs-rk-05 seed 0: 529.1 s (plan 6 search 136 hop 143 read 235 write 9; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[26/90] rs-rk-06 seed 0: 555.3 s (plan 7 search 127 hop 113 read 295 write 14; notes 6/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[27/90] rs-rk-07 seed 0: 424.6 s (plan 7 search 67 hop 190 read 149 write 12; notes 5/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: HTTP 500
+[28/90] rs-rk-08 seed 0: 395.8 s (plan 6 search 54 hop 121 read 204 write 12; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[29/90] rs-rk-09 seed 0: 470.3 s (plan 6 search 76 hop 196 read 181 write 11; notes 5/10 relevant)
+[30/90] rs-rk-10 seed 0: 406.7 s (plan 6 search 35 hop 190 read 169 write 6; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[31/90] rs-tx-01 seed 1: 310.2 s (plan 8 search 83 hop 83 read 129 write 8; notes 2/9 relevant; 5 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[32/90] rs-tx-02 seed 1: 353.8 s (plan 8 search 52 hop 198 read 89 write 7; notes 2/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[33/90] rs-tx-03 seed 1: 333.0 s (plan 8 search 94 hop 110 read 115 write 6; notes 4/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[34/90] rs-tx-04 seed 1: 517.9 s (plan 8 search 50 hop 248 read 199 write 14; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[35/90] rs-tx-05 seed 1: 446.6 s (plan 7 search 118 hop 140 read 170 write 11; notes 2/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[36/90] rs-tx-06 seed 1: 339.2 s (plan 11 search 63 hop 188 read 66 write 11; notes 3/10 relevant; 4 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[37/90] rs-tx-07 seed 1: 435.0 s (plan 8 search 160 hop 101 read 146 write 20; notes 7/10 relevant)
+[38/90] rs-tx-08 seed 1: 401.8 s (plan 8 search 58 hop 138 read 182 write 16; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[39/90] rs-tx-09 seed 1: 538.5 s (plan 7 search 81 hop 183 read 254 write 13; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[40/90] rs-tx-10 seed 1: 497.8 s (plan 10 search 170 hop 156 read 144 write 19; notes 6/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[41/90] rs-dx-01 seed 1: 687.8 s (plan 6 search 42 hop 278 read 346 write 15; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[42/90] rs-dx-02 seed 1: 336.2 s (plan 7 search 23 hop 132 read 164 write 11; notes 5/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[43/90] rs-dx-03 seed 1: 474.6 s (plan 7 search 54 hop 174 read 224 write 16; notes 7/9 relevant)
+[44/90] rs-dx-04 seed 1: 589.9 s (plan 6 search 34 hop 113 read 419 write 18; notes 5/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[45/90] rs-dx-05 seed 1: 390.9 s (plan 6 search 78 hop 85 read 218 write 4; notes 1/10 relevant; 4 queries failed)
+[46/90] rs-dx-06 seed 1: 560.4 s (plan 7 search 52 hop 139 read 351 write 11; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[47/90] rs-dx-07 seed 1: 725.5 s (plan 6 search 159 hop 184 read 368 write 8; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ConnectError
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[48/90] rs-dx-08 seed 1: 510.7 s (plan 7 search 64 hop 288 read 138 write 15; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[49/90] rs-dx-09 seed 1: 562.0 s (plan 9 search 115 hop 164 read 254 write 20; notes 6/8 relevant; 2 queries failed)
+[50/90] rs-dx-10 seed 1: 453.9 s (plan 7 search 14 hop 113 read 308 write 13; notes 5/8 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[51/90] rs-rk-01 seed 1: 399.4 s (plan 6 search 62 hop 106 read 207 write 18; notes 8/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[52/90] rs-rk-02 seed 1: 410.9 s (plan 11 search 96 hop 125 read 168 write 12; notes 3/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[53/90] rs-rk-03 seed 1: 447.5 s (plan 9 search 90 hop 173 read 165 write 11; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[54/90] rs-rk-04 seed 1: 642.2 s (plan 7 search 50 hop 258 read 317 write 11; notes 4/10 relevant)
+[55/90] rs-rk-05 seed 1: 368.6 s (plan 6 search 5 hop 159 read 189 write 9; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[56/90] rs-rk-06 seed 1: 578.5 s (plan 7 search 62 hop 125 read 356 write 28; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[57/90] rs-rk-07 seed 1: 742.0 s (plan 7 search 115 hop 330 read 276 write 14; notes 4/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[58/90] rs-rk-08 seed 1: 606.1 s (plan 6 search 69 hop 116 read 401 write 15; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[59/90] rs-rk-09 seed 1: 311.8 s (plan 6 search 39 hop 134 read 121 write 11; notes 5/10 relevant)
+[60/90] rs-rk-10 seed 1: 500.7 s (plan 6 search 61 hop 199 read 225 write 9; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[61/90] rs-tx-01 seed 2: 606.3 s (plan 8 search 103 hop 146 read 335 write 14; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[62/90] rs-tx-02 seed 2: 504.1 s (plan 8 search 13 hop 234 read 240 write 9; notes 3/8 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[63/90] rs-tx-03 seed 2: 397.7 s (plan 8 search 102 hop 137 read 146 write 5; notes 4/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[64/90] rs-tx-04 seed 2: 483.8 s (plan 8 search 70 hop 188 read 203 write 15; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 api.fda.gov: RemoteProtocolError
+[65/90] rs-tx-05 seed 2: 265.0 s (plan 8 search 29 hop 107 read 114 write 7; notes 2/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[66/90] rs-tx-06 seed 2: 503.5 s (plan 10 search 107 hop 200 read 177 write 11; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[67/90] rs-tx-07 seed 2: 518.7 s (plan 8 search 78 hop 195 read 217 write 20; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[68/90] rs-tx-08 seed 2: 550.8 s (plan 8 search 96 hop 215 read 210 write 21; notes 4/10 relevant)
+[69/90] rs-tx-09 seed 2: 414.9 s (plan 7 search 53 hop 146 read 192 write 17; notes 5/10 relevant)
+[70/90] rs-tx-10 seed 2: 259.2 s (plan 10 search 27 hop 74 read 130 write 19; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[71/90] rs-dx-01 seed 2: 749.0 s (plan 6 search 2 hop 396 read 327 write 18; notes 4/10 relevant)
+[72/90] rs-dx-02 seed 2: 366.2 s (plan 6 search 1 hop 43 read 305 write 11; notes 6/10 relevant)
+[73/90] rs-dx-03 seed 2: 402.4 s (plan 8 search 24 hop 67 read 288 write 16; notes 7/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: RemoteProtocolError
+[74/90] rs-dx-04 seed 2: 694.1 s (plan 6 search 86 hop 286 read 297 write 19; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[75/90] rs-dx-05 seed 2: 721.6 s (plan 6 search 60 hop 411 read 240 write 5; notes 3/9 relevant)
+[76/90] rs-dx-06 seed 2: 589.5 s (plan 7 search 83 hop 154 read 332 write 13; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+retry 1/2 www.ebi.ac.uk: RemoteProtocolError
+[77/90] rs-dx-07 seed 2: 636.1 s (plan 6 search 45 hop 116 read 460 write 9; notes 3/10 relevant)
+[78/90] rs-dx-08 seed 2: 377.2 s (plan 7 search 30 hop 119 read 205 write 17; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[79/90] rs-dx-09 seed 2: 543.9 s (plan 8 search 36 hop 140 read 340 write 19; notes 5/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[80/90] rs-dx-10 seed 2: 444.8 s (plan 7 search 22 hop 39 read 367 write 10; notes 4/10 relevant; 4 queries failed)
+[81/90] rs-rk-01 seed 2: 418.4 s (plan 6 search 21 hop 166 read 212 write 13; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[82/90] rs-rk-02 seed 2: 378.6 s (plan 11 search 116 hop 69 read 165 write 17; notes 4/9 relevant)
+[83/90] rs-rk-03 seed 2: 356.6 s (plan 9 search 92 hop 165 read 84 write 7; notes 3/9 relevant)
+[84/90] rs-rk-04 seed 2: 474.5 s (plan 8 search 56 hop 91 read 310 write 10; notes 4/10 relevant)
+[85/90] rs-rk-05 seed 2: 359.7 s (plan 6 search 66 hop 35 read 244 write 9; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[86/90] rs-rk-06 seed 2: 614.5 s (plan 7 search 17 hop 239 read 333 write 19; notes 6/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[87/90] rs-rk-07 seed 2: 525.5 s (plan 7 search 58 hop 210 read 235 write 15; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[88/90] rs-rk-08 seed 2: 740.9 s (plan 6 search 165 hop 189 read 369 write 12; notes 5/10 relevant)
+[89/90] rs-rk-09 seed 2: 324.6 s (plan 6 search 32 hop 94 read 182 write 11; notes 5/10 relevant)
+[90/90] rs-rk-10 seed 2: 419.7 s (plan 6 search 26 hop 187 read 194 write 6; notes 4/10 relevant)
+== score with deepseek-v4.1-flash
+90 traces to score for research-dev-hop-aa (fact only)
+rs-dx-01 seed 0: fact False
+rs-dx-02 seed 0: fact True
+rs-dx-03 seed 0: fact False
+rs-dx-04 seed 0: fact True
+rs-dx-05 seed 0: fact False
+rs-dx-06 seed 0: fact True
+rs-dx-07 seed 0: fact True
+rs-dx-08 seed 0: fact True
+rs-dx-09 seed 0: fact False
+rs-dx-10 seed 0: fact True
+rs-rk-01 seed 0: fact True
+rs-rk-02 seed 0: fact False
+rs-rk-03 seed 0: fact False
+rs-rk-04 seed 0: fact True
+rs-rk-05 seed 0: fact True
+rs-rk-06 seed 0: fact False
+rs-rk-07 seed 0: fact False
+rs-rk-08 seed 0: fact False
+rs-rk-09 seed 0: fact True
+rs-rk-10 seed 0: fact True
+rs-tx-01 seed 0: fact True
+rs-tx-02 seed 0: fact True
+rs-tx-03 seed 0: fact False
+rs-tx-04 seed 0: fact True
+rs-tx-05 seed 0: fact True
+rs-tx-06 seed 0: fact True
+rs-tx-07 seed 0: fact False
+rs-tx-08 seed 0: fact True
+rs-tx-09 seed 0: fact False
+rs-tx-10 seed 0: fact False
+rs-dx-01 seed 1: fact False
+rs-dx-02 seed 1: fact True
+rs-dx-03 seed 1: fact False
+rs-dx-04 seed 1: fact True
+rs-dx-05 seed 1: fact False
+rs-dx-06 seed 1: fact True
+rs-dx-07 seed 1: fact True
+rs-dx-08 seed 1: fact True
+rs-dx-09 seed 1: fact False
+rs-dx-10 seed 1: fact False
+rs-rk-01 seed 1: fact True
+rs-rk-02 seed 1: fact False
+rs-rk-03 seed 1: fact False
+rs-rk-04 seed 1: fact True
+rs-rk-05 seed 1: fact True
+rs-rk-06 seed 1: fact False
+rs-rk-07 seed 1: fact True
+rs-rk-08 seed 1: fact False
+rs-rk-09 seed 1: fact True
+rs-rk-10 seed 1: fact True
+rs-tx-01 seed 1: fact True
+rs-tx-02 seed 1: fact True
+rs-tx-03 seed 1: fact False
+rs-tx-04 seed 1: fact True
+rs-tx-05 seed 1: fact True
+rs-tx-06 seed 1: fact True
+rs-tx-07 seed 1: fact False
+rs-tx-08 seed 1: fact True
+rs-tx-09 seed 1: fact False
+rs-tx-10 seed 1: fact False
+rs-dx-01 seed 2: fact False
+rs-dx-02 seed 2: fact True
+rs-dx-03 seed 2: fact False
+rs-dx-04 seed 2: fact True
+rs-dx-05 seed 2: fact False
+rs-dx-06 seed 2: fact True
+rs-dx-07 seed 2: fact True
+rs-dx-08 seed 2: fact True
+rs-dx-09 seed 2: fact False
+rs-dx-10 seed 2: fact False
+rs-rk-01 seed 2: fact True
+rs-rk-02 seed 2: fact False
+rs-rk-03 seed 2: fact False
+rs-rk-04 seed 2: fact True
+rs-rk-05 seed 2: fact True
+rs-rk-06 seed 2: fact False
+rs-rk-07 seed 2: fact True
+rs-rk-08 seed 2: fact False
+rs-rk-09 seed 2: fact True
+rs-rk-10 seed 2: fact True
+rs-tx-01 seed 2: fact True
+rs-tx-02 seed 2: fact True
+rs-tx-03 seed 2: fact False
+rs-tx-04 seed 2: fact True
+rs-tx-05 seed 2: fact True
+rs-tx-06 seed 2: fact True
+rs-tx-07 seed 2: fact False
+rs-tx-08 seed 2: fact True
+rs-tx-09 seed 2: fact False
+rs-tx-10 seed 2: fact False
+== report
+research-dev-hop-aa and research-dev-hop-num differ in their records:
+  doctor.build: research-dev-hop-aa ['"b12247-c1a4febe9"'] vs research-dev-hop-num ['-']
+  doctor.model: research-dev-hop-aa ['["doctor"]'] vs research-dev-hop-num ['-']
+  doctor.model_file: research-dev-hop-aa ['"Reasoning-Medical-27B-Q5_K_M-imat.gguf"'] vs research-dev-hop-num ['-']
+  doctor.sampling.adaptive_decay: research-dev-hop-aa ['0.8999999761581421'] vs research-dev-hop-num ['-']
+  doctor.sampling.adaptive_target: research-dev-hop-aa ['-1.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.backend_sampling: research-dev-hop-aa ['false'] vs research-dev-hop-num ['-']
+  doctor.sampling.chat_format: research-dev-hop-aa ['"Content-only"'] vs research-dev-hop-num ['-']
+  doctor.sampling.dry_allowed_length: research-dev-hop-aa ['2'] vs research-dev-hop-num ['-']
+  doctor.sampling.dry_base: research-dev-hop-aa ['1.75'] vs research-dev-hop-num ['-']
+  doctor.sampling.dry_multiplier: research-dev-hop-aa ['0.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.dry_penalty_last_n: research-dev-hop-aa ['64'] vs research-dev-hop-num ['-']
+  doctor.sampling.dynatemp_exponent: research-dev-hop-aa ['1.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.dynatemp_range: research-dev-hop-aa ['0.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.frequency_penalty: research-dev-hop-aa ['0.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.generation_prompt: research-dev-hop-aa ['""'] vs research-dev-hop-num ['-']
+  doctor.sampling.ignore_eos: research-dev-hop-aa ['false'] vs research-dev-hop-num ['-']
+  doctor.sampling.lora: research-dev-hop-aa ['[]'] vs research-dev-hop-num ['-']
+  doctor.sampling.max_tokens: research-dev-hop-aa ['-1'] vs research-dev-hop-num ['-']
+  doctor.sampling.min_keep: research-dev-hop-aa ['0'] vs research-dev-hop-num ['-']
+  doctor.sampling.min_p: research-dev-hop-aa ['0.05000000074505806'] vs research-dev-hop-num ['-']
+  doctor.sampling.mirostat: research-dev-hop-aa ['0'] vs research-dev-hop-num ['-']
+  doctor.sampling.mirostat_eta: research-dev-hop-aa ['0.10000000149011612'] vs research-dev-hop-num ['-']
+  doctor.sampling.mirostat_tau: research-dev-hop-aa ['5.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.n_discard: research-dev-hop-aa ['0'] vs research-dev-hop-num ['-']
+  doctor.sampling.n_keep: research-dev-hop-aa ['0'] vs research-dev-hop-num ['-']
+  doctor.sampling.n_predict: research-dev-hop-aa ['-1'] vs research-dev-hop-num ['-']
+  doctor.sampling.n_probs: research-dev-hop-aa ['0'] vs research-dev-hop-num ['-']
+  doctor.sampling.post_sampling_probs: research-dev-hop-aa ['false'] vs research-dev-hop-num ['-']
+  doctor.sampling.presence_penalty: research-dev-hop-aa ['0.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.reasoning_format: research-dev-hop-aa ['"none"'] vs research-dev-hop-num ['-']
+  doctor.sampling.reasoning_in_content: research-dev-hop-aa ['false'] vs research-dev-hop-num ['-']
+  doctor.sampling.repeat_last_n: research-dev-hop-aa ['64'] vs research-dev-hop-num ['-']
+  doctor.sampling.repeat_penalty: research-dev-hop-aa ['1.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.samplers: research-dev-hop-aa ['["penalties", "dry", "top_n_sigma", "top_k", "typ_p", "top_p", "min_p", "xtc", "temperature"]'] vs research-dev-hop-num ['-']
+  doctor.sampling.seed: research-dev-hop-aa ['4294967295'] vs research-dev-hop-num ['-']
+  doctor.sampling.speculative.types: research-dev-hop-aa ['"none"'] vs research-dev-hop-num ['-']
+  doctor.sampling.stream: research-dev-hop-aa ['false'] vs research-dev-hop-num ['-']
+  doctor.sampling.temperature: research-dev-hop-aa ['1.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.timings_per_token: research-dev-hop-aa ['false'] vs research-dev-hop-num ['-']
+  doctor.sampling.top_k: research-dev-hop-aa ['20'] vs research-dev-hop-num ['-']
+  doctor.sampling.top_n_sigma: research-dev-hop-aa ['-1.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.top_p: research-dev-hop-aa ['0.949999988079071'] vs research-dev-hop-num ['-']
+  doctor.sampling.typical_p: research-dev-hop-aa ['1.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.xtc_probability: research-dev-hop-aa ['0.0'] vs research-dev-hop-num ['-']
+  doctor.sampling.xtc_threshold: research-dev-hop-aa ['0.10000000149011612'] vs research-dev-hop-num ['-']
+  doctor.slots: research-dev-hop-aa ['1'] vs research-dev-hop-num ['-']
+  files.planner.md: research-dev-hop-aa ['"e3b0c44298fc"'] vs research-dev-hop-num ['-']
+  files.prompt.md: research-dev-hop-aa ['"c570094be3ed"'] vs research-dev-hop-num ['-']
+  files.reader.md: research-dev-hop-aa ['"e3b0c44298fc"'] vs research-dev-hop-num ['-']
+  files.reviewer.md: research-dev-hop-aa ['"e3b0c44298fc"'] vs research-dev-hop-num ['-']
+  files.writer.md: research-dev-hop-aa ['"e3b0c44298fc"'] vs research-dev-hop-num ['-']
+  provenance: research-dev-hop-aa ['-'] vs research-dev-hop-num ['null']
+not paired; pass --allow-diff to pair them anyway
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-12-14T22:27:22+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.682.452 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.682.490 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.682.503 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.682.515 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.682.525 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.682.534 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.682.544 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.682.560 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.682.570 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.682.580 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.682.607 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.06.089.269 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.06.089.281 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.08.945.757 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.08.945.800 E llama_model_load_from_file_impl: failed to load model
+0.08.945.814 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.945.818 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.945.823 I srv    operator(): operator(): cleaning up before exit...
+0.08.960.236 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:29:12+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.641.412 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.641.445 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.641.455 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.641.464 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.641.472 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.641.480 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.641.488 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.641.499 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.641.508 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.641.518 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.641.564 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.747.410 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.05.747.430 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.08.046.450 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.08.046.491 E llama_model_load_from_file_impl: failed to load model
+0.08.046.503 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.046.507 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.046.511 I srv    operator(): operator(): cleaning up before exit...
+0.08.057.251 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:30:33+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.670.782 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.670.814 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.670.825 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.670.835 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.670.846 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.670.855 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.670.864 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.670.878 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.670.889 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.670.899 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.670.926 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.720.381 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.05.720.398 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.08.047.397 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.08.047.461 E llama_model_load_from_file_impl: failed to load model
+0.08.047.473 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.047.478 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.047.485 I srv    operator(): operator(): cleaning up before exit...
+0.08.057.031 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:32:10+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.602.337 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.602.372 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.602.382 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.602.392 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.602.403 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.602.412 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.602.422 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.602.434 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.602.446 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.602.456 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.602.486 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.646.595 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.05.646.609 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.07.892.512 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.07.892.558 E llama_model_load_from_file_impl: failed to load model
+0.07.892.564 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.07.892.567 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.07.892.570 I srv    operator(): operator(): cleaning up before exit...
+0.07.904.288 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:33:30+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.612.146 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.612.181 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.612.192 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.612.202 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.612.213 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.612.223 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.612.232 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.612.244 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.612.255 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.612.266 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.612.296 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.637.075 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.05.637.093 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.07.958.652 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.07.958.722 E llama_model_load_from_file_impl: failed to load model
+0.07.958.737 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.07.958.747 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.07.958.754 I srv    operator(): operator(): cleaning up before exit...
+0.07.968.990 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:34:46+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.703.598 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.703.629 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.703.638 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.703.646 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.703.655 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.703.663 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.703.672 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.703.682 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.703.692 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.703.701 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.703.725 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.05.791.341 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.05.791.362 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.08.134.947 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.08.134.977 E llama_model_load_from_file_impl: failed to load model
+0.08.134.983 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.134.985 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.134.988 I srv    operator(): operator(): cleaning up before exit...
+0.08.147.837 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:36:25+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.01.866.811 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.01.866.836 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.01.866.843 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.866.850 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.866.858 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.01.866.865 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.01.866.873 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.01.866.882 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.01.866.890 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.01.866.898 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.01.866.918 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.06.109.622 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.06.109.636 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.08.923.408 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.08.923.437 E llama_model_load_from_file_impl: failed to load model
+0.08.923.445 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.923.448 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.08.923.452 I srv    operator(): operator(): cleaning up before exit...
+0.08.934.619 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:38:24+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.03.522.308 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.03.522.337 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.03.522.347 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.03.522.355 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.03.522.364 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.03.522.372 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.03.522.381 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.03.522.391 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.03.522.400 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.03.522.409 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.03.522.434 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.07.602.404 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.07.602.419 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.10.089.974 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.10.090.001 E llama_model_load_from_file_impl: failed to load model
+0.10.090.008 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.10.090.010 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.10.090.013 I srv    operator(): operator(): cleaning up before exit...
+0.10.104.591 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:40:11+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.03.513.282 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.03.513.317 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.03.513.328 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.03.513.338 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.03.513.348 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.03.513.357 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.03.513.367 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.03.513.382 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.03.513.391 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.03.513.400 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.03.513.425 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.07.931.589 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.07.931.612 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.10.599.470 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.10.599.514 E llama_model_load_from_file_impl: failed to load model
+0.10.599.527 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.10.599.532 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.10.599.541 I srv    operator(): operator(): cleaning up before exit...
+0.10.613.915 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:41:42+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+llama-server died:
+0.03.532.189 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.03.532.217 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.03.532.226 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.03.532.234 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.03.532.242 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.03.532.250 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.03.532.258 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.03.532.267 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.03.532.276 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.03.532.285 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.03.532.309 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.07.610.607 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.07.610.616 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.10.028.495 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.10.028.533 E llama_model_load_from_file_impl: failed to load model
+0.10.028.539 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.10.028.542 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.10.028.545 I srv    operator(): operator(): cleaning up before exit...
+0.10.042.773 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T22:43:28+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-dev-split-trigger.log
+== run research-dev-split-trigger (dev, 1 seeds)
+30 runs to do for research-dev-split-trigger
+[1/30] rs-tx-01 seed 0: 180.0 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[2/30] rs-tx-02 seed 0: 166.8 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[3/30] rs-tx-03 seed 0: 169.1 s
+[4/30] rs-tx-04 seed 0: 120.1 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[5/30] rs-tx-05 seed 0: 201.0 s
+[6/30] rs-tx-06 seed 0: 112.2 s
+[7/30] rs-tx-07 seed 0: 144.2 s
+[8/30] rs-tx-08 seed 0: 107.8 s
+[9/30] rs-tx-09 seed 0: 67.3 s
+[10/30] rs-tx-10 seed 0: 121.8 s
+[11/30] rs-dx-01 seed 0: 140.2 s
+[12/30] rs-dx-02 seed 0: 113.1 s
+[13/30] rs-dx-03 seed 0: 100.4 s
+[14/30] rs-dx-04 seed 0: 145.5 s
+[15/30] rs-dx-05 seed 0: 180.8 s
+[16/30] rs-dx-06 seed 0: 261.2 s
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[17/30] rs-dx-07 seed 0: 295.0 s
+[18/30] rs-dx-08 seed 0: 104.8 s
+[19/30] rs-dx-09 seed 0: 85.0 s
+[20/30] rs-dx-10 seed 0: 80.2 s
+[21/30] rs-rk-01 seed 0: 111.3 s
+[22/30] rs-rk-02 seed 0: 97.3 s
+[23/30] rs-rk-03 seed 0: 89.0 s
+[24/30] rs-rk-04 seed 0: 102.6 s
+retry 1/2 www.ebi.ac.uk: HTTP 500
+[25/30] rs-rk-05 seed 0: 98.9 s
+[26/30] rs-rk-06 seed 0: 98.8 s
+[27/30] rs-rk-07 seed 0: 75.7 s
+retry 1/2 www.ebi.ac.uk: HTTP 500
+[28/30] rs-rk-08 seed 0: 84.8 s
+[29/30] rs-rk-09 seed 0: 92.0 s
+[30/30] rs-rk-10 seed 0: 103.2 s
+== traces done; score with JUDGE=only
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-14T23:55:05+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-broad-base.log
+llama-server died:
+0.03.464.970 W model has unused tensor blk.64.attn_v.weight (size = 4300800 bytes) -- ignoring
+0.03.465.000 W model has unused tensor blk.64.attn_output.weight (size = 21626880 bytes) -- ignoring
+0.03.465.008 W model has unused tensor blk.64.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.03.465.017 W model has unused tensor blk.64.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.03.465.025 W model has unused tensor blk.64.ffn_gate.weight (size = 61276160 bytes) -- ignoring
+0.03.465.034 W model has unused tensor blk.64.ffn_down.weight (size = 73113600 bytes) -- ignoring
+0.03.465.042 W model has unused tensor blk.64.ffn_up.weight (size = 61276160 bytes) -- ignoring
+0.03.465.052 W model has unused tensor blk.64.nextn.eh_proj.weight (size = 36044800 bytes) -- ignoring
+0.03.465.061 W model has unused tensor blk.64.nextn.enorm.weight (size = 20480 bytes) -- ignoring
+0.03.465.070 W model has unused tensor blk.64.nextn.hnorm.weight (size = 20480 bytes) -- ignoring
+0.03.465.094 W model has unused tensor blk.64.nextn.shared_head_norm.weight (size = 20480 bytes) -- ignoring
+0.07.393.809 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 17496.13 MiB on device 0: cudaMalloc failed: out of memory
+0.07.393.833 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 18346024960
+0.09.639.352 E llama_model_load: error loading model: unable to allocate CUDA0 buffer
+0.09.639.383 E llama_model_load_from_file_impl: failed to load model
+0.09.639.390 E cmn  common_init_: failed to load model 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.09.639.393 E srv    load_model: failed to load model, 'models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf'
+0.09.639.399 I srv    operator(): operator(): cleaning up before exit...
+0.09.653.259 E srv  server_run_i: exiting due to model loading error
+llama-server exited (rc 1), no restarts left
+--- 2026-12-14T23:56:29+03:00 started
+== check prerequisites
+curl: (28) Operation timed out after 60001 milliseconds with 0 bytes received
+Europe PMC unreachable from this container
+== failed (rc 1)
+== idling until devbox serve stop research-eval
+--- 2026-12-15T00:01:13+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA0 :8097 -> work/serve-research-broad-base.log
+== run research-broad-base (heldout, 1 seeds)
+8 runs to do for research-broad-base
+[1/8] rb-01 seed 0: 288.2 s (plan 7 search 52 hop 80 read 150; notes 0/8 relevant)
+[2/8] rb-02 seed 0: 263.4 s (plan 5 search 40 hop 61 read 142 write 14; notes 5/10 relevant)
+[3/8] rb-03 seed 0: 245.0 s (plan 6 search 38 hop 73 read 120 write 8; notes 4/10 relevant)
+[4/8] rb-04 seed 0: 213.3 s (plan 5 search 15 hop 76 read 106 write 11; notes 6/9 relevant)
+[5/8] rb-05 seed 0: 168.9 s (plan 5 search 16 hop 43 read 102 write 3; notes 1/9 relevant)
+[6/8] rb-06 seed 0: 162.6 s (plan 5 search 15 hop 45 read 90 write 8; notes 6/10 relevant)
+[7/8] rb-07 seed 0: 262.9 s (plan 4 search 9 hop 53 read 181 write 15; notes 9/10 relevant)
+[8/8] rb-08 seed 0: 219.6 s (plan 5 search 14 hop 72 read 115 write 13; notes 6/9 relevant)
+== traces done; score with JUDGE=only
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-15T18:58:49+03:00 started
+== check prerequisites
+== serve models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf on CUDA2 :8097 -> work/serve-research-dev-tape.log
+== run research-dev-tape (dev, 3 seeds)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+90 runs to do for research-dev-tape
+[1/90] rs-tx-01 seed 0: 480.3 s (plan 5 search 94 hop 214 read 159 write 9; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[2/90] rs-tx-02 seed 0: 365.5 s (plan 5 search 63 hop 141 read 152 write 4; notes 2/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[3/90] rs-tx-03 seed 0: 534.2 s (plan 5 search 132 hop 204 read 190 write 3; notes 2/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 502
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 500
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[4/90] rs-tx-04 seed 0: 627.4 s (plan 5 search 196 hop 250 read 166 write 10; notes 5/10 relevant; 1 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[5/90] rs-tx-05 seed 0: 402.8 s (plan 5 search 100 hop 133 read 159 write 5; notes 2/10 relevant)
+[6/90] rs-tx-06 seed 0: 336.5 s (plan 6 search 77 hop 110 read 136 write 7; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[7/90] rs-tx-07 seed 0: 373.8 s (plan 5 search 74 hop 148 read 133 write 13; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[8/90] rs-tx-08 seed 0: 723.0 s (plan 5 search 242 hop 308 read 160 write 8; notes 4/10 relevant; 2 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[9/90] rs-tx-09 seed 0: 461.2 s (plan 5 search 122 hop 84 read 243 write 8; notes 3/9 relevant; 1 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[10/90] rs-tx-10 seed 0: 420.2 s (plan 6 search 29 hop 265 read 110 write 10; notes 4/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[11/90] rs-dx-01 seed 0: 576.9 s (plan 4 search 113 hop 284 read 162 write 14; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[12/90] rs-dx-02 seed 0: 627.7 s (plan 4 search 76 hop 273 read 268 write 7; notes 6/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[13/90] rs-dx-03 seed 0: 458.4 s (plan 5 search 126 hop 151 read 163 write 13; notes 7/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[14/90] rs-dx-04 seed 0: 725.4 s (plan 5 search 94 hop 240 read 375 write 12; notes 5/9 relevant)
+[15/90] rs-dx-05 seed 0: 338.7 s (plan 4 search 42 hop 145 read 143 write 5; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[16/90] rs-dx-06 seed 0: 638.8 s (plan 4 search 166 hop 211 read 250 write 7; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 502
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+[17/90] rs-dx-07 seed 0: 615.3 s (plan 4 search 62 hop 226 read 317 write 6; notes 3/10 relevant)
+[18/90] rs-dx-08 seed 0: 332.7 s (plan 4 search 24 hop 179 read 116 write 10; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[19/90] rs-dx-09 seed 0: 649.0 s (plan 5 search 80 hop 235 read 321 write 7; notes 4/9 relevant)
+[20/90] rs-dx-10 seed 0: 446.1 s (plan 4 search 68 hop 91 read 275 write 8; notes 6/8 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[21/90] rs-rk-01 seed 0: 473.6 s (plan 4 search 22 hop 156 read 286 write 6; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[22/90] rs-rk-02 seed 0: 463.2 s (plan 7 search 94 hop 240 read 114 write 8; notes 3/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[23/90] rs-rk-03 seed 0: 595.9 s (plan 6 search 54 hop 302 read 228 write 5; notes 4/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[24/90] rs-rk-04 seed 0: 545.0 s (plan 5 search 78 hop 176 read 280 write 6; notes 4/10 relevant; 1 queries failed)
+[25/90] rs-rk-05 seed 0: 321.3 s (plan 4 search 54 hop 116 read 142 write 5; notes 3/10 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[26/90] rs-rk-06 seed 0: 550.9 s (plan 4 search 56 hop 201 read 277 write 12; notes 7/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[27/90] rs-rk-07 seed 0: 577.8 s (plan 4 search 77 hop 196 read 289 write 11; notes 6/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[28/90] rs-rk-08 seed 0: 850.3 s (plan 4 search 165 hop 214 read 458 write 9; notes 5/10 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[29/90] rs-rk-09 seed 0: 535.6 s (plan 4 search 196 hop 140 read 187 write 8; notes 6/10 relevant; 2 queries failed)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+[30/90] rs-rk-10 seed 0: 550.1 s (plan 4 search 36 hop 303 read 202 write 6; notes 4/10 relevant)
+[31/90] rs-tx-01 seed 1: 124.8 s (plan 5 search 0 hop 8 read 106 write 5; notes 5/10 relevant)
+[32/90] rs-tx-02 seed 1: 64.1 s (plan 5 search 0 hop 2 read 51 write 5; notes 3/8 relevant)
+[33/90] rs-tx-03 seed 1: 123.3 s (plan 5 search 0 hop 8 read 106 write 4; notes 3/9 relevant)
+retry 1/2 www.ebi.ac.uk: ReadTimeout
+retry 2/2 www.ebi.ac.uk: ReadTimeout
+[34/90] rs-tx-04 seed 1: 301.9 s (plan 5 search 159 hop 30 read 98 write 11; notes 4/9 relevant)
+[35/90] rs-tx-05 seed 1: 174.2 s (plan 6 search 0 hop 13 read 148 write 8; notes 2/10 relevant)
+[36/90] rs-tx-06 seed 1: 74.0 s (plan 6 search 0 hop 10 read 50 write 8; notes 3/10 relevant)
+[37/90] rs-tx-07 seed 1: 145.7 s (plan 6 search 0 hop 9 read 120 write 11; notes 7/10 relevant)
+[38/90] rs-tx-08 seed 1: 143.2 s (plan 5 search 1 hop 33 read 90 write 14; notes 4/10 relevant)
+[39/90] rs-tx-09 seed 1: 221.0 s (plan 5 search 53 hop 106 read 49 write 9; notes 4/10 relevant)
+[40/90] rs-tx-10 seed 1: 114.8 s (plan 6 search 0 hop 37 read 59 write 13; notes 5/10 relevant)
+[41/90] rs-dx-01 seed 1: 384.4 s (plan 4 search 0 hop 12 read 360 write 8; notes 4/10 relevant)
+[42/90] rs-dx-02 seed 1: 161.9 s (plan 4 search 0 hop 10 read 141 write 8; notes 6/10 relevant)
+[43/90] rs-dx-03 seed 1: 74.4 s (plan 4 search 0 hop 6 read 53 write 12; notes 7/9 relevant)
+[44/90] rs-dx-04 seed 1: 252.2 s (plan 4 search 0 hop 9 read 228 write 11; notes 5/10 relevant)
+[45/90] rs-dx-05 seed 1: 67.6 s (plan 4 search 0 hop 14 read 45 write 5; notes 3/10 relevant)
+[46/90] rs-dx-06 seed 1: 131.9 s (plan 5 search 0 hop 14 read 108 write 6; notes 3/10 relevant)
+[47/90] rs-dx-07 seed 1: 256.0 s (plan 4 search 0 hop 10 read 235 write 6; notes 3/10 relevant)
+[48/90] rs-dx-08 seed 1: 74.6 s (plan 5 search 0 hop 12 read 50 write 9; notes 5/10 relevant)
+[49/90] rs-dx-09 seed 1: 258.7 s (plan 5 search 0 hop 8 read 236 write 9; notes 4/10 relevant)
+[50/90] rs-dx-10 seed 1: 134.9 s (plan 4 search 0 hop 8 read 110 write 13; notes 7/8 relevant)
+[51/90] rs-rk-01 seed 1: 201.1 s (plan 5 search 0 hop 7 read 179 write 10; notes 8/10 relevant)
+[52/90] rs-rk-02 seed 1: 59.8 s (plan 8 search 0 hop 5 read 39 write 8; notes 3/9 relevant)
+retry 1/2 www.ebi.ac.uk: HTTP 503
+retry 2/2 www.ebi.ac.uk: HTTP 503
+[53/90] rs-rk-03 seed 1: 190.3 s (plan 6 search 0 hop 84 read 92 write 7; notes 5/10 relevant)
+[54/90] rs-rk-04 seed 1: 172.1 s (plan 5 search 59 hop 13 read 88 write 8; notes 4/10 relevant)
+[55/90] rs-rk-05 seed 1: 58.8 s (plan 4 search 0 hop 8 read 42 write 5; notes 3/10 relevant)
+[56/90] rs-rk-06 seed 1: 151.6 s (plan 4 search 0 hop 11 read 123 write 13; notes 7/10 relevant)
+[57/90] rs-rk-07 seed 1: 188.1 s (plan 4 search 0 hop 11 read 162 write 11; notes 6/10 relevant)
+[58/90] rs-rk-08 seed 1: 299.7 s (plan 4 search 0 hop 13 read 276 write 7; notes 5/10 relevant)
+[59/90] rs-rk-09 seed 1: 179.1 s (plan 4 search 33 hop 77 read 58 write 7; notes 5/10 relevant)
+[60/90] rs-rk-10 seed 1: 137.4 s (plan 4 search 0 hop 13 read 115 write 6; notes 4/10 relevant)
+[61/90] rs-tx-01 seed 2: 184.4 s (plan 5 search 0 hop 8 read 165 write 5; notes 5/10 relevant)
+[62/90] rs-tx-02 seed 2: 41.0 s (plan 5 search 0 hop 2 read 28 write 6; notes 3/8 relevant)
+[63/90] rs-tx-03 seed 2: 49.1 s (plan 5 search 0 hop 8 read 32 write 4; notes 3/9 relevant)
+[64/90] rs-tx-04 seed 2: 64.0 s (plan 5 search 0 hop 8 read 43 write 7; notes 4/9 relevant)
+[65/90] rs-tx-05 seed 2: 72.6 s (plan 5 search 0 hop 11 read 50 write 7; notes 2/10 relevant)
+[66/90] rs-tx-06 seed 2: 67.3 s (plan 6 search 0 hop 9 read 45 write 7; notes 3/10 relevant)
+[67/90] rs-tx-07 seed 2: 115.3 s (plan 5 search 0 hop 7 read 90 write 12; notes 7/10 relevant)
+[68/90] rs-tx-08 seed 2: 77.4 s (plan 5 search 0 hop 9 read 55 write 8; notes 4/10 relevant)
+[69/90] rs-tx-09 seed 2: 131.3 s (plan 5 search 0 hop 8 read 110 write 8; notes 4/10 relevant)
+[70/90] rs-tx-10 seed 2: 80.7 s (plan 6 search 0 hop 9 read 56 write 10; notes 5/10 relevant)
+[71/90] rs-dx-01 seed 2: 144.7 s (plan 4 search 0 hop 11 read 118 write 12; notes 4/10 relevant)
+[72/90] rs-dx-02 seed 2: 130.5 s (plan 4 search 0 hop 9 read 111 write 6; notes 6/10 relevant)
+[73/90] rs-dx-03 seed 2: 70.8 s (plan 4 search 0 hop 6 read 50 write 11; notes 7/9 relevant)
+[74/90] rs-dx-04 seed 2: 109.9 s (plan 4 search 0 hop 9 read 85 write 12; notes 5/10 relevant)
+[75/90] rs-dx-05 seed 2: 64.1 s (plan 4 search 0 hop 14 read 41 write 5; notes 3/10 relevant)
+[76/90] rs-dx-06 seed 2: 93.5 s (plan 4 search 0 hop 13 read 69 write 7; notes 4/10 relevant)
+[77/90] rs-dx-07 seed 2: 165.4 s (plan 4 search 0 hop 10 read 146 write 5; notes 3/10 relevant)
+[78/90] rs-dx-08 seed 2: 70.3 s (plan 4 search 0 hop 10 read 48 write 8; notes 5/10 relevant)
+[79/90] rs-dx-09 seed 2: 163.6 s (plan 5 search 0 hop 7 read 143 write 7; notes 4/10 relevant)
+[80/90] rs-dx-10 seed 2: 78.5 s (plan 4 search 0 hop 8 read 57 write 9; notes 7/8 relevant)
+[81/90] rs-rk-01 seed 2: 65.3 s (plan 4 search 0 hop 6 read 49 write 7; notes 8/10 relevant)
+[82/90] rs-rk-02 seed 2: 54.6 s (plan 7 search 0 hop 5 read 36 write 7; notes 3/9 relevant)
+[83/90] rs-rk-03 seed 2: 73.1 s (plan 6 search 0 hop 14 read 47 write 7; notes 5/10 relevant)
+[84/90] rs-rk-04 seed 2: 68.6 s (plan 5 search 0 hop 12 read 45 write 7; notes 4/10 relevant)
+[85/90] rs-rk-05 seed 2: 59.1 s (plan 4 search 0 hop 8 read 41 write 6; notes 3/10 relevant)
+[86/90] rs-rk-06 seed 2: 99.7 s (plan 4 search 0 hop 11 read 68 write 17; notes 7/10 relevant)
+[87/90] rs-rk-07 seed 2: 81.2 s (plan 4 search 0 hop 11 read 59 write 7; notes 6/10 relevant)
+[88/90] rs-rk-08 seed 2: 105.9 s (plan 4 search 0 hop 13 read 80 write 8; notes 5/10 relevant)
+[89/90] rs-rk-09 seed 2: 66.2 s (plan 4 search 0 hop 9 read 46 write 7; notes 5/10 relevant)
+[90/90] rs-rk-10 seed 2: 79.8 s (plan 4 search 0 hop 13 read 57 write 6; notes 4/10 relevant)
+== score with deepseek-v4.1-flash
+90 traces to score for research-dev-tape (fact only)
+rs-dx-01 seed 0: fact False
+rs-dx-02 seed 0: fact True
+rs-dx-03 seed 0: fact False
+rs-dx-04 seed 0: fact True
+rs-dx-05 seed 0: fact True
+rs-dx-06 seed 0: fact True
+rs-dx-07 seed 0: fact True
+rs-dx-08 seed 0: fact True
+rs-dx-09 seed 0: fact False
+rs-dx-10 seed 0: fact False
+rs-rk-01 seed 0: fact True
+rs-rk-02 seed 0: fact False
+rs-rk-03 seed 0: fact False
+rs-rk-04 seed 0: fact True
+rs-rk-05 seed 0: fact True
+rs-rk-06 seed 0: fact True
+rs-rk-07 seed 0: fact True
+rs-rk-08 seed 0: fact False
+rs-rk-09 seed 0: fact True
+rs-rk-10 seed 0: fact True
+rs-tx-01 seed 0: fact True
+rs-tx-02 seed 0: fact True
+rs-tx-03 seed 0: fact True
+rs-tx-04 seed 0: fact True
+rs-tx-05 seed 0: fact True
+rs-tx-06 seed 0: fact True
+rs-tx-07 seed 0: fact False
+rs-tx-08 seed 0: fact False
+rs-tx-09 seed 0: fact True
+rs-tx-10 seed 0: fact False
+rs-dx-01 seed 1: fact False
+rs-dx-02 seed 1: fact True
+rs-dx-03 seed 1: fact False
+rs-dx-04 seed 1: fact True
+rs-dx-05 seed 1: fact True
+rs-dx-06 seed 1: fact True
+rs-dx-07 seed 1: fact True
+rs-dx-08 seed 1: fact True
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+Traceback (most recent call last):
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/contextlib.py", line 224, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadError: [Errno 104] Connection reset by peer
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1204, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1198, in main
+    return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "hop-pick": hop_pick, "same": same, "gate-fact": gate_fact}[args.command](args)
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 435, in score
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+               ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 435, in <lambda>
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+                                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 392, in score_one
+    judge(chat, fact_prompt, fact_message(item, answer)))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 356, in judge
+    d = complete_retrying(chat, messages, **{"max_tokens": 300, "temperature": 0, **params})
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 347, in complete_retrying
+    return chat.complete(messages, **params)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/llm.py", line 34, in complete
+    r = self.client.post(f"{self.url}/chat/completions", json=body)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/contextlib.py", line 224, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadError: [Errno 104] Connection reset by peer
+== report
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-dev-tape | 0 | 30 | 0 | 0 | 0/30 |
+| research-dev-tape | 1 | 30 | 0 | 0 | 0/30 |
+| research-dev-tape | 2 | 30 | 0 | 0 | 0/30 |
+
+| research-dev-tape outcome | error | search failed | no hits | nothing relevant | gate stripped | answered |
+|---|---|---|---|---|---|---|
+| 90 runs | 0 | 0 | 0 | 0 | 0 | 90 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-dev-tape | dev | 0.675 (0.600, 0.750) | 0.708 (0.667, 0.750) | 20/30 | 447 |
+== done
+== idling until devbox serve stop research-eval

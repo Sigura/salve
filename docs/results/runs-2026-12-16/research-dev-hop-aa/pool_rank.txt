@@ -1,0 +1,39 @@
+0 hop candidates without an abstract yet
+
+research-dev-hop-aa: 81 dev paper runs on 27 questions; reference in the pool 63/81 runs; embedding s a run: median 6.9, max 12.9
+
+| arm | runs with the reference | questions | gained | lost |
+|---|---|---|---|---|
+| doctor (stored run: 8 kept + 2 picks) | 45/81 | 16/27 | 0  | 0  |
+| loop today (8 kept) + stored picks | 44/81 | 15/27 | 0  | 1 rs-dx-09 |
+| embed: 8 nearest | 36/81 | 12/27 | 3 rs-rk-07 rs-rk-08 rs-tx-09 | 6 rs-dx-04 rs-dx-07 rs-dx-09 rs-rk-01 rs-tx-04 rs-tx-08 |
+| embed+picks: 8 nearest + stored picks | 45/81 | 15/27 | 3 rs-rk-07 rs-rk-08 rs-tx-09 | 3 rs-dx-04 rs-dx-09 rs-tx-08 |
+
+in the pool, not among the 8 nearest:
+  rs-dx-04 seed 0: reference rank 16 of 654; kept: Comparative Evaluation of Strep A Throat Swab Culture Results Using th | High diagnostic accuracy of automated rapid Strep A test reduces antib | Streptococcus A in paediatric accident and emergency: are rapid strept
+  rs-dx-04 seed 1: reference rank 16 of 654; kept: Comparative Evaluation of Strep A Throat Swab Culture Results Using th | High diagnostic accuracy of automated rapid Strep A test reduces antib | Streptococcus A in paediatric accident and emergency: are rapid strept
+  rs-dx-04 seed 2: reference rank 16 of 654; kept: Comparative Evaluation of Strep A Throat Swab Culture Results Using th | High diagnostic accuracy of automated rapid Strep A test reduces antib | Streptococcus A in paediatric accident and emergency: are rapid strept
+  rs-dx-07 seed 0: reference rank 52 of 749; kept: Field performance of a rapid diagnostic test for influenza in an ambul | Bedside diagnosis of influenzavirus infections in hospitalized childre | Evaluation of a rapid test (QuickVue) compared with the shell vial ass
+  rs-dx-07 seed 1: reference rank 52 of 749; kept: Field performance of a rapid diagnostic test for influenza in an ambul | Bedside diagnosis of influenzavirus infections in hospitalized childre | Evaluation of a rapid test (QuickVue) compared with the shell vial ass
+  rs-dx-07 seed 2: reference rank 52 of 749; kept: Field performance of a rapid diagnostic test for influenza in an ambul | Bedside diagnosis of influenzavirus infections in hospitalized childre | Evaluation of a rapid test (QuickVue) compared with the shell vial ass
+  rs-dx-09 seed 0: reference rank 54 of 810; kept: Emergency room triage of patients with acute chest pain by means of ra | Comparative Evaluation of 2-Hour Rapid Diagnostic Algorithms for Acute | Validity of a Novel Point-of-Care Troponin Assay for Single-Test Rule-
+  rs-dx-09 seed 1: reference rank 54 of 810; kept: Emergency room triage of patients with acute chest pain by means of ra | Comparative Evaluation of 2-Hour Rapid Diagnostic Algorithms for Acute | Validity of a Novel Point-of-Care Troponin Assay for Single-Test Rule-
+  rs-dx-09 seed 2: reference rank 54 of 810; kept: Emergency room triage of patients with acute chest pain by means of ra | Comparative Evaluation of 2-Hour Rapid Diagnostic Algorithms for Acute | Validity of a Novel Point-of-Care Troponin Assay for Single-Test Rule-
+  rs-rk-01 seed 0: reference rank 11 of 517; kept: Bell's palsy. | Bell's palsy. | Bell's palsy.
+  rs-rk-01 seed 1: reference rank 11 of 517; kept: Bell's palsy. | Bell's palsy. | Bell's palsy.
+  rs-rk-01 seed 2: reference rank 11 of 517; kept: Bell's palsy. | Bell's palsy. | Bell's palsy.
+  rs-rk-02 seed 0: reference rank 34 of 999; kept: Preliminary study of two antiviral agents for hepatitis C genotype 1. | Emerging treatments for hepatitis C. | Therapeutic Advances in HCV Genotype 1 Infection: Insights from the So
+  rs-rk-02 seed 1: reference rank 34 of 999; kept: Preliminary study of two antiviral agents for hepatitis C genotype 1. | Emerging treatments for hepatitis C. | Therapeutic Advances in HCV Genotype 1 Infection: Insights from the So
+  rs-rk-02 seed 2: reference rank 34 of 999; kept: Preliminary study of two antiviral agents for hepatitis C genotype 1. | Emerging treatments for hepatitis C. | Therapeutic Advances in HCV Genotype 1 Infection: Insights from the So
+  rs-rk-03 seed 0: reference rank 53 of 1427; kept: Persistent COVID-19 symptoms in a community study of 606,434 people in | Estimated Global Proportions of Individuals With Persistent Fatigue, C | COVID-19 symptom duration: evidence from a survey of infected workers 
+  rs-rk-03 seed 1: reference rank 53 of 1427; kept: Persistent COVID-19 symptoms in a community study of 606,434 people in | Estimated Global Proportions of Individuals With Persistent Fatigue, C | COVID-19 symptom duration: evidence from a survey of infected workers 
+  rs-rk-03 seed 2: reference rank 53 of 1427; kept: Persistent COVID-19 symptoms in a community study of 606,434 people in | Estimated Global Proportions of Individuals With Persistent Fatigue, C | COVID-19 symptom duration: evidence from a survey of infected workers 
+  rs-rk-09 seed 0: reference rank 10 of 744; kept: Prediabetes and lifestyle modification: time to prevent a preventable  | Diagnosis and Management of Prediabetes: A Review. | Differential physical activity responses to diabetes risk reduction in
+  rs-rk-09 seed 1: reference rank 10 of 744; kept: Prediabetes and lifestyle modification: time to prevent a preventable  | Diagnosis and Management of Prediabetes: A Review. | Differential physical activity responses to diabetes risk reduction in
+  rs-rk-09 seed 2: reference rank 10 of 744; kept: Prediabetes and lifestyle modification: time to prevent a preventable  | Diagnosis and Management of Prediabetes: A Review. | Differential physical activity responses to diabetes risk reduction in
+  rs-tx-04 seed 0: reference rank 62 of 864; kept: Randomized controlled trial of diclofenac sodium gel in knee osteoarth | Efficacy and safety of different topical diclofenac formulations for t | Topical nonsteroidal anti-inflammatory drugs in the treatment of knee 
+  rs-tx-04 seed 1: reference rank 62 of 864; kept: Randomized controlled trial of diclofenac sodium gel in knee osteoarth | Efficacy and safety of different topical diclofenac formulations for t | Topical nonsteroidal anti-inflammatory drugs in the treatment of knee 
+  rs-tx-04 seed 2: reference rank 62 of 864; kept: Randomized controlled trial of diclofenac sodium gel in knee osteoarth | Efficacy and safety of different topical diclofenac formulations for t | Topical nonsteroidal anti-inflammatory drugs in the treatment of knee 
+  rs-tx-08 seed 0: reference rank 10 of 1052; kept: The efficacy and safety of lower-dose aspirin for primary and secondar | Adverse effects of low-dose aspirin in a healthy elderly population. | Low-Dose Aspirin and the Risk of Stroke and Intracerebral Bleeding in 
+  rs-tx-08 seed 1: reference rank 10 of 1052; kept: The efficacy and safety of lower-dose aspirin for primary and secondar | Adverse effects of low-dose aspirin in a healthy elderly population. | Low-Dose Aspirin and the Risk of Stroke and Intracerebral Bleeding in 
+  rs-tx-08 seed 2: reference rank 10 of 1052; kept: The efficacy and safety of lower-dose aspirin for primary and secondar | Adverse effects of low-dose aspirin in a healthy elderly population. | Low-Dose Aspirin and the Risk of Stroke and Intracerebral Bleeding in 

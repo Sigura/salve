@@ -1,0 +1,635 @@
+--- 2026-12-15T20:34:31+03:00 started
+== check prerequisites
+== score with deepseek-v4.1-flash
+180 traces to score for research-hop-num (fact only)
+rs-dx-11 seed 0: fact True
+rs-dx-12 seed 0: fact False
+rs-dx-13 seed 0: fact False
+rs-dx-14 seed 0: fact True
+rs-dx-15 seed 0: fact False
+rs-dx-16 seed 0: fact False
+rs-dx-17 seed 0: fact True
+rs-dx-18 seed 0: fact False
+rs-dx-19 seed 0: fact True
+rs-dx-20 seed 0: fact True
+rs-dx-21 seed 0: fact True
+rs-dx-22 seed 0: fact True
+rs-dx-23 seed 0: fact True
+rs-dx-24 seed 0: fact False
+rs-dx-25 seed 0: fact True
+rs-dx-26 seed 0: fact False
+rs-dx-27 seed 0: fact True
+rs-dx-28 seed 0: fact False
+rs-dx-29 seed 0: fact False
+rs-dx-30 seed 0: fact True
+rs-rk-11 seed 0: fact False
+rs-rk-12 seed 0: fact True
+rs-rk-13 seed 0: fact False
+rs-rk-14 seed 0: fact True
+rs-rk-15 seed 0: fact True
+rs-rk-16 seed 0: fact False
+rs-rk-17 seed 0: fact False
+rs-rk-18 seed 0: fact False
+rs-rk-19 seed 0: fact True
+rs-rk-20 seed 0: fact False
+rs-rk-21 seed 0: fact False
+rs-rk-22 seed 0: fact False
+rs-rk-23 seed 0: fact True
+rs-rk-24 seed 0: fact True
+rs-rk-25 seed 0: fact False
+rs-rk-26 seed 0: fact False
+rs-rk-27 seed 0: fact False
+rs-rk-28 seed 0: fact False
+rs-rk-29 seed 0: fact False
+rs-rk-30 seed 0: fact False
+rs-tx-11 seed 0: fact True
+rs-tx-12 seed 0: fact True
+rs-tx-13 seed 0: fact True
+rs-tx-14 seed 0: fact True
+rs-tx-15 seed 0: fact True
+rs-tx-16 seed 0: fact True
+rs-tx-17 seed 0: fact True
+rs-tx-18 seed 0: fact True
+rs-tx-19 seed 0: fact True
+rs-tx-20 seed 0: fact True
+rs-tx-21 seed 0: fact True
+rs-tx-22 seed 0: fact True
+rs-tx-23 seed 0: fact False
+rs-tx-24 seed 0: fact True
+rs-tx-25 seed 0: fact True
+rs-tx-26 seed 0: fact True
+rs-tx-27 seed 0: fact True
+rs-tx-28 seed 0: fact True
+rs-tx-29 seed 0: fact True
+rs-tx-30 seed 0: fact False
+rs-dx-11 seed 1: fact True
+rs-dx-12 seed 1: fact False
+rs-dx-13 seed 1: fact False
+rs-dx-14 seed 1: fact True
+rs-dx-15 seed 1: fact False
+rs-dx-16 seed 1: fact False
+rs-dx-17 seed 1: fact True
+rs-dx-18 seed 1: fact False
+rs-dx-19 seed 1: fact True
+Traceback (most recent call last):
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 231, in _receive_event
+    raise RemoteProtocolError(msg)
+httpcore.RemoteProtocolError: Server disconnected without sending a response.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1177, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1171, in main
+    return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "hop-pick": hop_pick, "same": same, "gate-fact": gate_fact}[args.command](args)
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 420, in score
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+               ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 420, in <lambda>
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+                                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 377, in score_one
+    judge(chat, fact_prompt, fact_message(item, answer)))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 341, in judge
+    d = chat.complete(messages, **{"max_tokens": 300, "temperature": 0, **params})
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/llm.py", line 34, in complete
+    r = self.client.post(f"{self.url}/chat/completions", json=body)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/contextlib.py", line 224, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.RemoteProtocolError: Server disconnected without sending a response.
+== report
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-hop-num | 0 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 1 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 2 | 60 | 0 | 0 | 0/60 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-hop-num | heldout | 0.561 (0.567, 0.556) | 0.514 (0.583, 0.444) | 35/60 | 341 |
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-15T21:07:48+03:00 started
+== check prerequisites
+== score with deepseek-v4.1-flash
+111 traces to score for research-hop-num (fact only)
+rs-dx-20 seed 1: fact True
+rs-dx-21 seed 1: fact True
+rs-dx-22 seed 1: fact True
+rs-dx-23 seed 1: fact True
+rs-dx-24 seed 1: fact False
+rs-dx-25 seed 1: fact True
+rs-dx-26 seed 1: fact False
+rs-dx-27 seed 1: fact True
+rs-dx-28 seed 1: fact False
+rs-dx-29 seed 1: fact False
+rs-dx-30 seed 1: fact True
+rs-rk-11 seed 1: fact False
+rs-rk-12 seed 1: fact True
+rs-rk-13 seed 1: fact True
+rs-rk-14 seed 1: fact True
+rs-rk-15 seed 1: fact True
+rs-rk-16 seed 1: fact False
+rs-rk-17 seed 1: fact False
+rs-rk-18 seed 1: fact False
+rs-rk-19 seed 1: fact True
+rs-rk-20 seed 1: fact False
+rs-rk-21 seed 1: fact False
+rs-rk-22 seed 1: fact False
+rs-rk-23 seed 1: fact True
+rs-rk-24 seed 1: fact True
+rs-rk-25 seed 1: fact False
+rs-rk-26 seed 1: fact False
+rs-rk-27 seed 1: fact False
+rs-rk-28 seed 1: fact False
+rs-rk-29 seed 1: fact False
+rs-rk-30 seed 1: fact False
+rs-tx-11 seed 1: fact True
+rs-tx-12 seed 1: fact True
+rs-tx-13 seed 1: fact True
+rs-tx-14 seed 1: fact True
+rs-tx-15 seed 1: fact True
+rs-tx-16 seed 1: fact True
+rs-tx-17 seed 1: fact True
+rs-tx-18 seed 1: fact True
+rs-tx-19 seed 1: fact True
+Traceback (most recent call last):
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 231, in _receive_event
+    raise RemoteProtocolError(msg)
+httpcore.RemoteProtocolError: Server disconnected without sending a response.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1177, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1171, in main
+    return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "hop-pick": hop_pick, "same": same, "gate-fact": gate_fact}[args.command](args)
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 420, in score
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+               ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 420, in <lambda>
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+                                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 377, in score_one
+    judge(chat, fact_prompt, fact_message(item, answer)))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 341, in judge
+    d = chat.complete(messages, **{"max_tokens": 300, "temperature": 0, **params})
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/llm.py", line 34, in complete
+    r = self.client.post(f"{self.url}/chat/completions", json=body)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/contextlib.py", line 224, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.RemoteProtocolError: Server disconnected without sending a response.
+== report
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-hop-num | 0 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 1 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 2 | 60 | 0 | 0 | 0/60 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-hop-num | heldout | 0.549 (0.567, 0.531) | 0.567 (0.583, 0.551) | 35/60 | 348 |
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-15T21:57:56+03:00 started
+== check prerequisites
+== score with deepseek-v4.1-flash
+71 traces to score for research-hop-num (fact only)
+rs-tx-20 seed 1: fact True
+rs-tx-21 seed 1: fact True
+rs-tx-22 seed 1: fact True
+rs-tx-23 seed 1: fact False
+rs-tx-24 seed 1: fact True
+rs-tx-25 seed 1: fact True
+rs-tx-26 seed 1: fact True
+rs-tx-27 seed 1: fact True
+rs-tx-28 seed 1: fact True
+rs-tx-29 seed 1: fact True
+rs-tx-30 seed 1: fact False
+rs-dx-11 seed 2: fact True
+rs-dx-12 seed 2: fact False
+rs-dx-13 seed 2: fact True
+rs-dx-14 seed 2: fact True
+rs-dx-15 seed 2: fact False
+rs-dx-16 seed 2: fact False
+rs-dx-17 seed 2: fact True
+rs-dx-18 seed 2: fact False
+rs-dx-19 seed 2: fact False
+rs-dx-20 seed 2: fact True
+rs-dx-21 seed 2: fact True
+rs-dx-22 seed 2: fact True
+rs-dx-23 seed 2: fact True
+rs-dx-24 seed 2: fact False
+rs-dx-25 seed 2: fact True
+rs-dx-26 seed 2: fact False
+rs-dx-27 seed 2: fact True
+rs-dx-28 seed 2: fact False
+rs-dx-29 seed 2: fact False
+rs-dx-30 seed 2: fact True
+rs-rk-11 seed 2: fact False
+rs-rk-12 seed 2: fact True
+rs-rk-13 seed 2: fact True
+rs-rk-14 seed 2: fact True
+rs-rk-15 seed 2: fact True
+rs-rk-16 seed 2: fact True
+rs-rk-17 seed 2: fact False
+rs-rk-18 seed 2: fact False
+rs-rk-19 seed 2: fact True
+rs-rk-20 seed 2: fact False
+rs-rk-21 seed 2: fact False
+rs-rk-22 seed 2: fact False
+rs-rk-23 seed 2: fact True
+rs-rk-24 seed 2: fact True
+rs-rk-25 seed 2: fact False
+rs-rk-26 seed 2: fact False
+rs-rk-27 seed 2: fact False
+rs-rk-28 seed 2: fact False
+rs-rk-29 seed 2: fact False
+rs-rk-30 seed 2: fact False
+rs-tx-11 seed 2: fact False
+rs-tx-12 seed 2: fact True
+rs-tx-13 seed 2: fact True
+rs-tx-14 seed 2: fact True
+rs-tx-15 seed 2: fact True
+rs-tx-16 seed 2: fact True
+rs-tx-17 seed 2: fact True
+rs-tx-18 seed 2: fact True
+rs-tx-19 seed 2: fact True
+rs-tx-20 seed 2: fact False
+rs-tx-21 seed 2: fact False
+rs-tx-22 seed 2: fact True
+rs-tx-23 seed 2: fact False
+rs-tx-24 seed 2: fact True
+rs-tx-25 seed 2: fact True
+rs-tx-26 seed 2: fact True
+rs-tx-27 seed 2: fact True
+rs-tx-28 seed 2: fact True
+rs-tx-29 seed 2: fact True
+rs-tx-30 seed 2: fact False
+== report
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-hop-num | 0 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 1 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 2 | 60 | 0 | 0 | 0/60 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-hop-num | heldout | 0.556 (0.567, 0.583, 0.517) | 0.583 (0.583, 0.600, 0.567) | 31/60 | 313 |
+== done
+== idling until devbox serve stop research-eval
+--- 2026-12-16T10:01:49+03:00 started
+== check prerequisites
+== score with deepseek-v4.1-flash
+52 traces to score for research-dev-tape (fact only)
+rs-dx-09 seed 1: fact False
+rs-dx-10 seed 1: fact False
+rs-rk-01 seed 1: fact True
+rs-rk-02 seed 1: fact False
+rs-rk-03 seed 1: fact False
+rs-rk-04 seed 1: fact True
+rs-rk-05 seed 1: fact True
+rs-rk-06 seed 1: fact True
+rs-rk-07 seed 1: fact True
+rs-rk-08 seed 1: fact False
+rs-rk-09 seed 1: fact True
+rs-rk-10 seed 1: fact True
+rs-tx-01 seed 1: fact True
+rs-tx-02 seed 1: fact True
+rs-tx-03 seed 1: fact True
+rs-tx-04 seed 1: fact True
+rs-tx-05 seed 1: fact True
+rs-tx-06 seed 1: fact True
+rs-tx-07 seed 1: fact False
+rs-tx-08 seed 1: fact True
+rs-tx-09 seed 1: fact True
+rs-tx-10 seed 1: fact False
+rs-dx-01 seed 2: fact False
+rs-dx-02 seed 2: fact True
+rs-dx-03 seed 2: fact False
+rs-dx-04 seed 2: fact True
+rs-dx-05 seed 2: fact True
+rs-dx-06 seed 2: fact True
+rs-dx-07 seed 2: fact True
+rs-dx-08 seed 2: fact True
+rs-dx-09 seed 2: fact False
+rs-dx-10 seed 2: fact False
+rs-rk-01 seed 2: fact True
+rs-rk-02 seed 2: fact False
+rs-rk-03 seed 2: fact False
+rs-rk-04 seed 2: fact True
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 1/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 2/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+judge retry 3/3: RemoteProtocolError
+Traceback (most recent call last):
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpcore/_sync/http11.py", line 231, in _receive_event
+    raise RemoteProtocolError(msg)
+httpcore.RemoteProtocolError: Server disconnected without sending a response.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1204, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 1198, in main
+    return {"run": run, "score": score, "report": report, "replay": replay, "review": replay_review, "failures": failures,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "gate": replay_gate, "retrieval": retrieval, "support-check": support_check,
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            "hop-pick": hop_pick, "same": same, "gate-fact": gate_fact}[args.command](args)
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 435, in score
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+               ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 672, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 312, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 435, in <lambda>
+    for rec in pool.map(lambda t: score_one(chat, by_id[t["id"]], t, facts, args.fact_only,
+                                  ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                               FACT_PROMPTS[args.fact_prompt]), todo):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 392, in score_one
+    judge(chat, fact_prompt, fact_message(item, answer)))
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 356, in judge
+    d = complete_retrying(chat, messages, **{"max_tokens": 300, "temperature": 0, **params})
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/research_eval.py", line 351, in complete_retrying
+    return chat.complete(messages, **params)
+           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/salve/.claude/worktrees/research-split/eval/llm.py", line 34, in complete
+    r = self.client.post(f"{self.url}/chat/completions", json=body)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1144, in post
+    return self.request(
+           ~~~~~~~~~~~~^
+        "POST",
+        ^^^^^^^
+    ...<11 lines>...
+        extensions=extensions,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/contextlib.py", line 224, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/home/sigura/.devbox/conda/envs/salve/lib/python3.15/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.RemoteProtocolError: Server disconnected without sending a response.
+== report
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-dev-tape | 0 | 30 | 0 | 0 | 0/30 |
+| research-dev-tape | 1 | 30 | 0 | 0 | 0/30 |
+| research-dev-tape | 2 | 30 | 0 | 0 | 0/30 |
+
+| research-dev-tape outcome | error | search failed | no hits | nothing relevant | gate stripped | answered |
+|---|---|---|---|---|---|---|
+| 90 runs | 0 | 0 | 0 | 0 | 0 | 90 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-dev-tape | dev | 0.603 (0.600, 0.567, 0.643) | 0.646 (0.667, 0.700, 0.571) | 20/30 | 296 |
+== done
+== idling until devbox serve stop research-eval

@@ -1,0 +1,13 @@
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-hop-num | 0 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 1 | 60 | 0 | 0 | 0/60 |
+| research-hop-num | 2 | 60 | 0 | 0 | 0/60 |
+
+| research-hop-num outcome | error | search failed | no hits | nothing relevant | gate stripped | answered |
+|---|---|---|---|---|---|---|
+| 180 runs | 0 | 0 | 0 | 0 | 1 | 179 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-hop-num | heldout | 0.556 (0.567, 0.583, 0.517) | 0.583 (0.583, 0.600, 0.567) | 31/60 | 313 |

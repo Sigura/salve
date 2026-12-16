@@ -1,0 +1,12 @@
+0 hop candidates without an abstract yet
+
+research-dev-hop-aa: 81 dev paper runs on 27 questions; reference in the pool 63/81 runs; embedding s a run: median 6.8, max 13.1
+
+| arm | runs with the reference | questions | gained | lost |
+|---|---|---|---|---|
+| doctor (stored run: 8 kept + 2 picks) | 45/81 | 16/27 | 0  | 0  |
+| loop today (8 kept) + stored picks | 44/81 | 15/27 | 0  | 1 rs-dx-09 |
+| embed: 8 nearest | 36/81 | 12/27 | 3 rs-rk-07 rs-rk-08 rs-tx-09 | 6 rs-dx-04 rs-dx-07 rs-dx-09 rs-rk-01 rs-tx-04 rs-tx-08 |
+| embed+picks: 8 nearest + stored picks | 45/81 | 15/27 | 3 rs-rk-07 rs-rk-08 rs-tx-09 | 3 rs-dx-04 rs-dx-09 rs-tx-08 |
+| union +2: stored reads + 2 nearest not among them | 45/81 | 16/27 | 0  | 0  |
+| union +4: stored reads + 4 nearest not among them | 45/81 | 16/27 | 0  | 0  |

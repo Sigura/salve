@@ -1,0 +1,13 @@
+| label | seed | runs | errors | split fired | empty / answered |
+|---|---|---|---|---|---|
+| research-dev-hop-alt | 0 | 30 | 0 | 0 | 0/30 |
+| research-dev-hop-alt | 1 | 30 | 0 | 0 | 0/30 |
+| research-dev-hop-alt | 2 | 30 | 0 | 0 | 0/30 |
+
+| research-dev-hop-alt outcome | error | search failed | no hits | nothing relevant | gate stripped | answered |
+|---|---|---|---|---|---|---|
+| 90 runs | 0 | 0 | 0 | 0 | 0 | 90 |
+
+| label | split | reference found | fact right | solved in all seeds | seconds |
+|---|---|---|---|---|---|
+| research-dev-hop-alt | dev | 0.600 (0.567, 0.633, 0.600) | 0.678 (0.733, 0.633, 0.667) | 18/30 | 485 |
