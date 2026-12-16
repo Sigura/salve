@@ -43,6 +43,7 @@ def main() -> int:
     ap.add_argument("--planted", action="store_true")
     ap.add_argument("--judge-url")
     ap.add_argument("--judge-key-file")
+    ap.add_argument("--judge-model", default="deepseek-v4.1-flash")
     ap.add_argument("--plant")
     ap.add_argument("--per-type", type=int, default=15)
     args = ap.parse_args()
@@ -82,7 +83,7 @@ def main() -> int:
                 f"{len(found)} flagged, {sum(1 for t in trace if t.get('taken'))} revisions")
         print(f"{n}/{len(items)} {it['id']}: {what}, {final['seconds']:.0f} s", flush=True)
     if args.planted and args.judge_url:
-        judge_planted(out, items, Chat(args.judge_url, read_key(args.judge_key_file)))
+        judge_planted(out, items, Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800))
     return 0
 
 
