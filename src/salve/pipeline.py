@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from dataclasses import dataclass, field
@@ -51,9 +52,12 @@ class Settings:
     panel: str = os.environ.get("SALVE_PANEL", "")
     panel_timeout_sec: float = float(os.environ.get("SALVE_PANEL_TIMEOUT_SEC", "20"))
     research_writer: str = os.environ.get("SALVE_RESEARCH_WRITER", "")
+    research_first: bool = os.environ.get("SALVE_RESEARCH_FIRST", "1") != "0"
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
     wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
     roles_dir: Path = Path(os.environ.get("SALVE_ROLES_DIR", str(ROLES_DIR)))
+    dose_check: bool = os.environ.get("SALVE_DOSE_CHECK", "0") == "1"
+    fast_check: bool = os.environ.get("SALVE_FAST_CHECK", "0") == "1"
 
     @property
     def key(self) -> str | None:
@@ -152,6 +156,10 @@ class Pipeline:
         self.consilium = Consilium(self.client, self.s.model_url, self.s.merge_url,
                                    load_calibration(self.s.calibration_file), parse_members(self.s.panel),
                                    self.s.panel_timeout_sec)
+        self.dose = None
+        if self.s.dose_check:
+            from salve.dose import DoseCheck  # salve.dose imports salve.research, which imports this module
+            self.dose = DoseCheck(httpx.Client(timeout=httpx.Timeout(30, connect=10)))
 
     def model_name(self) -> str:
         r = self.client.get(f"{self.s.model_url}/models", timeout=10)
@@ -347,6 +355,11 @@ class Pipeline:
             issues.append("truncated")
         if not answer:
             issues.append("empty")
+        if self.dose is not None and not issues:
+            answer = yield from self.dose.run(answer, lambda prompt: self.revise(messages, answer, prompt),
+                                              rewrite=not stance)
+        if self.s.fast_check and not issues:
+            answer = yield from self.fast_check(messages, answer, result)
         self._record(conversation, text, answer, issues)
         tokens = timings.get("predicted_n")
         tps = timings.get("predicted_per_second")
@@ -354,6 +367,52 @@ class Pipeline:
                  conversation[:8], len(text), len(answer), tokens, f"{tps:.1f}" if tps else None, seconds, model, issues)
         yield {"done": {"answer": answer, "model": model, "seconds": round(seconds, 2), "issues": issues,
                         "tokens": tokens, "tps": round(tps, 1) if tps else None, "ddx": result}}
+
+    def fast_check(self, messages: list[dict], answer: str, ddx: dict | None) -> Iterator[dict]:
+        """salve.dose's fast check: on a problem the doctor rewrites once; an emergency still not leading is put first
+        by code."""
+        from salve.dose import FAST_PROMPT, emergency_lead, fast_problems
+        found = fast_problems(answer, ddx)
+        kinds = [p["kind"] for p in found]
+        if not found:
+            yield {"trace": {"step": "fast check", "before": [], "after": []}}
+            return answer
+        try:
+            revised = self.revise(messages, answer, FAST_PROMPT + "\n".join(f"- {p['text']}" for p in found)).strip()
+        except RuntimeError as e:  # a cut rewrite: the answer stays, the emergency line still goes first
+            log.warning("fast check rewrite failed: %s", e)
+            revised = ""
+        answer = revised or answer
+        after = [p["kind"] for p in fast_problems(answer, ddx)]
+        if "emergency" in after:
+            answer = emergency_lead(ddx) + "\n\n" + answer
+        yield {"trace": {"step": "fast check", "before": kinds, "after": after, "rewritten": bool(revised)}}
+        return answer
+
+    def revise(self, messages: list[dict], answer: str, prompt: str) -> str:
+        """The answer rewritten by the doctor on `prompt`, in the same conversation; thinking stripped."""
+        body = {"messages": messages + [{"role": "assistant", "content": answer}, {"role": "user", "content": prompt}],
+                "max_tokens": self.s.max_tokens, **self.s.sampling}
+        r = self.client.post(f"{self.s.model_url}/chat/completions", json=body)
+        r.raise_for_status()
+        choice = r.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise RuntimeError("the revision was cut off")
+        return visible(choice["message"]["content"] or "")
+
+    def first_answer(self, text: str) -> str | None:
+        """The ordinary answer to a /research question, sent before the research one and kept in no chat; None when
+        SALVE_RESEARCH_FIRST=0, empty or failed."""
+        if not self.s.research_first:
+            return None
+        conv = f"first/{secrets.token_hex(6)}"
+        try:
+            return self.consult(conv, text)["answer"] or None
+        except (httpx.HTTPError, RuntimeError) as e:
+            log.warning("first answer failed: %s", type(e).__name__)
+            return None
+        finally:
+            self.forget(conv)
 
     def consult(self, conversation: str, text: str, mode: str | None = None, role: str | None = None) -> dict:
         for ev in self.stream(conversation, text, mode, role=role):

@@ -21,6 +21,7 @@ from typing import Callable
 import httpx
 
 from salve.library import DEFAULT_PROJECT, DOC_SUFFIXES, Library, NotFound, slugify, write_json
+from salve.dose import FIRST_LABEL, literature_lead
 from salve.examples import telegram_text
 from salve.pipeline import CHARS_PER_TOKEN, Pipeline, trim
 from salve.research import GATE_TURNS, OUTCOMES, OWN_KNOWLEDGE, Research, failure_log, logged
@@ -117,10 +118,30 @@ class TelegramError(RuntimeError):
     pass
 
 
-def answer_keys(chat_id: str, cut: bool) -> dict:
+def answer_keys(chat_id: str, cut: bool, ask: str = "") -> dict:
     remove = {"text": "🗑 Remove", "callback_data": f"rm-{chat_id}"}
     other = {"text": "🔀 Other view", "callback_data": f"vw-{chat_id}"}
-    return {"inline_keyboard": [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [other, remove]]}
+    rows = [TRANSLATE_KEYS["inline_keyboard"][0] + ([CONTINUE_BUTTON] if cut else []) + [other, remove]]
+    if ask:
+        rows.append([{"text": "❓ " + ask, "callback_data": f"nq-{chat_id}"}])
+    return {"inline_keyboard": rows}
+
+
+def words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]+", text.lower()) if len(w) > 3}
+
+
+def separating_question(ddx: dict | None, answer: str) -> str:
+    """The structured pass's question that best separates the candidates, for a button under the answer: only a
+    question, not when an emergency was raised, and not when a question of the answer shares most of its words."""
+    needs = ((ddx or {}).get("needs") or "").strip()
+    if not needs.endswith("?") or (ddx or {}).get("emergency"):
+        return ""
+    want = words(needs)
+    for q in re.findall(r"[^.?!\n]*\?", answer):
+        if want and len(want & words(q)) >= len(want) / 2:
+            return ""
+    return needs
 
 
 def stance_footer(role: str | None) -> str:
@@ -630,6 +651,9 @@ class Bot:
         if action == "go-on":
             self.continue_answer(cq, msg)
             return
+        if action.startswith("nq-"):
+            self.ask_separating(cq, msg, action[3:])
+            return
         if action.startswith("rm-"):
             self.remove_answer(cq, msg, action[3:])
             return
@@ -697,6 +721,27 @@ class Bot:
         tail = message_text(msg).removesuffix(CUT_NOTE.strip()).rstrip()[-CONTINUE_TAIL:]
         self.answer(where, key, slug, "Your previous answer was cut at the length limit. It ended with:\n\n"
                     f"{tail}\n\nContinue it from exactly there, without repeating what is already written.", None)
+
+    def ask_separating(self, cq: dict, msg: dict, cid: str) -> None:
+        """Put the answer's separating question into the chat as the doctor's: sent as a message and added to the saved
+        answer, so the person's reply continues the same chat. Only on the chat's latest answer."""
+        turn = self.answered_turn(msg, cid, cq)
+        if turn is None or turn[3] != len(turn[2]["messages"]) - 1:
+            self.call("answerCallbackQuery", callback_query_id=cq["id"], text="Only the latest answer can ask it.")
+            return
+        key, slug, c, i = turn
+        question = separating_question(c["messages"][i].get("ddx"), c["messages"][i]["content"])
+        self.call("answerCallbackQuery", callback_query_id=cq["id"])
+        keys = (msg.get("reply_markup") or {}).get("inline_keyboard", [])
+        self.call("editMessageReplyMarkup", chat_id=msg["chat"]["id"], message_id=msg["message_id"],
+                  reply_markup={"inline_keyboard": [r for r in keys if not r[0]["callback_data"].startswith("nq-")]})
+        if not question:
+            return
+        topic = msg.get("message_thread_id") if msg.get("is_topic_message") else None
+        where = {"chat_id": msg["chat"]["id"], **({"message_thread_id": topic} if topic else {})}
+        mid = self.call("sendMessage", **where, text=question, reply_markup=NO_KEYS)["message_id"]
+        self.lib.amend_answer(slug, cid, i, "\n\n" + question, mid)
+        self.pipe.forget(f"{slug}/{cid}")
 
     def remove_answer(self, cq: dict, msg: dict, cid: str) -> None:
         """Remove the answer the button is on, with its question, from the saved chat and the model's context, and
@@ -1071,9 +1116,11 @@ class Bot:
                     finally:
                         self.lib.append_turn(slug, c["id"], asked, bool(mode), d, sources,
                                              telegram=[m for m, _ in shown], stance=role or STANDARD)
+                    ask = separating_question(d["ddx"], d["answer"])
                     for i, (mid, _) in enumerate(shown):
+                        last_piece = i == len(shown) - 1
                         self.call("editMessageReplyMarkup", chat_id=where["chat_id"], message_id=mid,
-                                  reply_markup=answer_keys(c["id"], cut and i == len(shown) - 1))
+                                  reply_markup=answer_keys(c["id"], cut and last_piece, ask if last_piece else ""))
                     self.react(where["chat_id"], question, DONE)
                     log.info("telegram: answered conv=%s out=%d s=%s", conv, len(d["answer"]), d["seconds"])
                     if not c["title"] and d["answer"]:
@@ -1091,6 +1138,11 @@ class Bot:
             self._research_answer(where, text, mid)
 
     def _research_answer(self, where: dict, text: str, mid: int | None) -> None:
+        first = self.pipe.first_answer(text)
+        if first:
+            for piece in split(f"**{FIRST_LABEL}**\n\n{first}", RICH_CHARS):
+                self.call("sendRichMessage", **where, **replying(mid), rich_message={"markdown": piece},
+                          reply_markup=DELETE_KEYS)
         status = self.call("sendMessage", **where, **replying(mid), text="Planning the search…",
                            reply_markup=NO_KEYS)["message_id"]
         last, read, total = time.monotonic(), 0, 0
@@ -1124,7 +1176,8 @@ class Bot:
                 elif "answer" in ev:
                     a = ev["answer"]
                     progress(f"Done in {a['seconds']:.0f} s.", True, True)
-                    for piece in research_markdown(a["text"], a["writer"] or "the doctor"):
+                    for piece in research_markdown(literature_lead(first, a["text"]) + "\n\n" + a["text"],
+                                                   a["writer"] or "the doctor"):
                         self.call("sendRichMessage", **where, rich_message={"markdown": piece}, reply_markup=RESEARCH_KEYS)
                     self.react(where["chat_id"], mid, DONE)
                     log.info("telegram: research answered out=%d s=%s writer=%s", len(a["text"]), a["seconds"],

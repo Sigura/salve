@@ -9,7 +9,7 @@ from fake_server import FakeLLM
 from salve.library import Library
 from salve.pipeline import POLISH_PROMPT, Pipeline
 from salve.server import create_app
-from salve.telegram import RICH_CHARS, Bot, rich_text, split
+from salve.telegram import RICH_CHARS, Bot, rich_text, separating_question, split
 from test_salve import settings
 
 
@@ -429,8 +429,9 @@ def test_research_shows_progress_then_the_answer_with_its_writer(tmp_path):
     assert "Checking the answer against the sources (round 1 of at most 3)…" in texts
     assert "Searching with 2 queries and following citations…" in texts and "Done in 42 s." in texts
     assert "Read 1 of 2 sources…\n▓▓▓▓▓░░░░░" in texts
-    answers = [t for t in texts if t.startswith("Reduce the dose")]
-    sent = [p for meth, p in tg.calls if meth == "sendRichMessage" and shown(p).startswith("Reduce the dose")]
+    lead = "**From the literature.**\n\nReduce the dose"
+    answers = [t for t in texts if t.startswith(lead)]
+    sent = [p for meth, p in tg.calls if meth == "sendRichMessage" and shown(p).startswith(lead)]
     assert all(p["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "tl-ru" for p in sent)
     assert len(answers) == 2 and answers[0].endswith("(Written by deepseek.)")
     assert answers[1].endswith("(Written by the doctor.)")
@@ -621,9 +622,31 @@ def test_research_answer_is_a_rich_message_with_its_sources_collapsed(tmp_path):
         b.research = lambda: FakeResearch([], "deepseek")
         b.handle(message("/research Is metformin safe in CKD 3?", topic=5))
     sent = [p for meth, p in tg.calls if meth == "sendRichMessage"]
-    assert [shown(p) for p in sent] == ["Reduce the dose [1].\n\n<details>\n<summary>Sources</summary>\n\n[1] A trial"
-                                        "\n\n</details>\n\n(Written by deepseek.)"]
-    assert [b["text"] for b in sent[0]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+    assert [shown(p) for p in sent] == [
+        "**From memory, not yet checked against the literature.**\n\nseen ['Is metformin safe in CKD 3?']",
+        "**From the literature.**\n\nReduce the dose [1].\n\n<details>\n<summary>Sources</summary>\n\n[1] A trial"
+        "\n\n</details>\n\n(Written by deepseek.)"]
+    assert [b["text"] for b in sent[1]["reply_markup"]["inline_keyboard"][0]] == ["🇷🇺 Русский", "🗑 Remove"]
+    assert b.lib.chats("topic-5") == [] and not b.pipe.conversations
+
+
+def test_research_without_the_first_answer_and_a_dose_that_differs_leads_the_research_message(tmp_path):
+    class DoseResearch(FakeResearch):
+        def run(self, question):
+            yield {"answer": {"text": "Ibuprofen 800 mg every 8 hours [1].\n\nSources:\n[1] A trial", "seconds": 1.0,
+                              "writer": None}}
+    tg = FakeTelegram()
+    with FakeLLM(lambda messages, body: "Take ibuprofen 400 mg every 8 hours.") as m:
+        b = bot(m, tg, tmp_path)
+        b.research = lambda: DoseResearch([], None)
+        b.handle(message("/research ibuprofen for back pain?", topic=5))
+        b.pipe.s.research_first = False
+        b.handle(message("/research ibuprofen for back pain?", topic=5))
+    sent = [shown(p) for meth, p in tg.calls if meth == "sendRichMessage"]
+    assert len(sent) == 3 and sent[0].endswith("Take ibuprofen 400 mg every 8 hours.")
+    assert sent[1].startswith("**From the literature.** Differs from the first answer on: ibuprofen per dose: 400 mg "
+                              "there, 800 mg here.\n\nIbuprofen 800 mg")
+    assert sent[2].startswith("**From the literature.**\n\nIbuprofen 800 mg")
 
 
 def test_thumbs_on_an_answer_is_saved_as_its_rating_and_taking_it_back_removes_it(tmp_path):
@@ -755,3 +778,36 @@ def test_other_view_answers_as_a_reply_without_changing_the_stance_or_the_saved_
     chat = b.lib.chat("topic-5", b.lib.chats("topic-5")[0]["id"])
     assert [x["content"] for x in chat["messages"] if x["role"] == "user"] == ["cough", "fever", "rash"]
     assert "role" not in b.topics["-100/5"] and not [c for c in b.pipe.conversations if c.startswith("view/")]
+
+
+def test_separating_question_only_when_asked_for_and_not_in_the_answer():
+    ddx = {"needs": "Is the pain worse when you breathe in?", "emergency": []}
+    assert separating_question(ddx, "It may be a strain.") == ddx["needs"]
+    assert separating_question(ddx, "Does the pain get worse when you breathe in deeply?") == ""
+    assert separating_question({**ddx, "emergency": [{"model": "doctor", "why": "x"}]}, "Call 911.") == ""
+    assert separating_question({**ddx, "needs": "Troponin level"}, "It may be a strain.") == ""
+    assert separating_question(None, "It may be a strain.") == ""
+
+
+def test_the_separating_question_button_puts_it_into_the_chat_as_the_doctors(tmp_path):
+    tg = FakeTelegram()
+    needs = "Is the pain worse when you breathe in?"
+    with FakeLLM(seen) as m:
+        b = bot(m, tg, tmp_path)
+        b.pipe.s.ddx = True
+        b.pipe.ladder = lambda conv, text, panel=False: iter([{"ddx": {"needs": needs, "emergency": [], "unsure": False,
+                                                                        "candidates": []}}])
+        b.handle(message("chest pain", topic=5))
+        marks = [p for meth, p in tg.calls if meth == "editMessageReplyMarkup"]
+        mid, keys = marks[-1]["message_id"], marks[-1]["reply_markup"]
+        ask = keys["inline_keyboard"][1][0]
+        assert ask["text"] == "❓ " + needs
+        b.on_button({"id": "c1", "from": {"id": 7}, "data": ask["callback_data"],
+                     "message": {"chat": {"id": -100}, "message_id": mid, "message_thread_id": 5,
+                                 "is_topic_message": True, "text": tg.messages[mid], "reply_markup": keys}})
+        assert tg.messages[tg.next_id] == needs
+        assert len([p for meth, p in tg.calls if meth == "editMessageReplyMarkup"][-1]["reply_markup"]["inline_keyboard"]) == 1
+        b.handle(message("yes, a lot", topic=5))
+    last = m.requests[-1]["messages"]
+    assert [x["content"] for x in last if x["role"] == "user"][-1] == "yes, a lot"
+    assert [x["content"] for x in last if x["role"] == "assistant"][-1].endswith("\n\n" + needs)

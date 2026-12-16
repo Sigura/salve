@@ -401,12 +401,20 @@ def pick(client: httpx.Client, url: str, question: str, cands: list[tuple[str, s
     return ask([by[p] for p in picked])
 
 
+def strength(note: dict) -> str:
+    """The reader's study type and number of participants, as "meta-analysis, 12,400 participants"; "" when empty."""
+    kind = (note.get("study_type") or "").strip().rstrip(".")
+    n = note.get("n")
+    return ", ".join(x for x in (kind, f"{n:,} participants" if isinstance(n, int) and n > 0 else "") if x)
+
+
 def source_line(n: int, h: dict) -> str:
     if h["source"] == "openfda":
         return f"[{n}] {h['title']} ({h['year']}). DailyMed setid {h['set_id']}"
     ids = ", ".join(x for x in (f"PMID {h['pmid']}" if h["pmid"] else "", f"doi:{h['doi']}" if h["doi"] else "") if x)
     flags = "".join([" (preprint)" if h["preprint"] else "", " (retracted)" if h["retracted"] else ""])
-    return f"[{n}] {h['title']} ({h['year']}){flags}. {ids}"
+    study = f" {h['strength']}." if h.get("strength") else ""
+    return f"[{n}] {h['title']} ({h['year']}){flags}.{study} {ids}"
 
 
 OUTCOMES = ("error", "search failed", "no hits", "nothing relevant", "gate stripped", "answered")
@@ -804,6 +812,7 @@ class Research:
             yield {"note": {"source": h["id"], "read": h["read"], **note, **({"text": h["text"]} if trace else {})}}
             if note.get("relevant") and note.get("fact", "").strip():
                 notes.append({**note, "preprint": h["preprint"], **({"sub": h["sub"]} if h.get("sub") else {})})
+                h["strength"] = strength(note)
                 sources.append(h)
         stages["read"] = round(time.monotonic() - lap, 2)
         if notes:
@@ -825,7 +834,7 @@ class Research:
         yield {"answer": {"text": text + ("\n\nSources:\n" + listing if listing else "")
                                   + ("\n\n" + OWN_KNOWLEDGE if self.drafted else ""),
                           "sources": [{k: h[k] for k in ("id", "pmid", "pmcid", "doi", "title", "year", "types",
-                                                          "preprint", "retracted", "read", "source")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
+                                                          "preprint", "retracted", "read", "source", "strength")} | ({"set_id": h["set_id"]} if "set_id" in h else {})
                                       for h in sources],
                           "seconds": seconds, "stages": stages,
                           "writer": self.writer.name if self.writer else None}}

@@ -187,3 +187,109 @@ def test_consult_takes_a_role_and_refuses_an_unknown_one():
         r = c.post("/consilium", json={"conversation": "x", "text": "q", "role": "nope"})
     assert r.status_code == 400 and "conservative, evidence, practice" in r.json()["detail"]
     assert "Consultation stance\nPractice:" in m.requests[0]["messages"][0]["content"]
+
+
+IBU_LABEL = [{"title": "Ibuprofen", "quantities": [
+    {"kind": "dose", "unit": "mg", "lo": 400.0, "hi": 800.0, "sentence": "400 mg to 800 mg every 6 to 8 hours."},
+    {"kind": "interval", "unit": "h", "lo": 6.0, "hi": 8.0, "sentence": "400 mg to 800 mg every 6 to 8 hours."},
+    {"kind": "daily", "unit": "mg", "lo": 3200.0, "hi": 3200.0, "sentence": "Do not exceed 3200 mg total daily dose."}]}]
+
+
+def dose_check(labels):
+    from salve.dose import DoseCheck
+    d = DoseCheck(httpx.Client())
+    d.cache.update(labels)
+    return d
+
+
+def test_dose_parsing_attaches_amounts_to_one_drug():
+    from salve.dose import attach
+    got = [(q["drug"], q["kind"], q["lo"], q["hi"]) for q in attach(
+        "**Ibuprofen**\n\n- 400 mg every 6-8 hours.\n- Do not exceed 1,200 mg per day.\n\n"
+        "Paracetamol 1 g every 4-6 hours, maximum 4 g in 24 hours. Above 150 mg/kg is toxic.\n"
+        "Take 500 mg of naproxen twice daily. Ibuprofen and naproxen 250 mg together is bad. Up to 2 g is safe.")]
+    assert got == [("ibuprofen", "dose", 400, 400), ("ibuprofen", "interval", 6, 8), ("ibuprofen", "daily", 1200, 1200),
+                   ("acetaminophen", "dose", 1000, 1000), ("acetaminophen", "interval", 4, 6),
+                   ("acetaminophen", "daily", 4000, 4000), ("naproxen", "dose", 500, 500), ("naproxen", "interval", 12, 12),
+                   ("naproxen", "dose", 250, 250)]
+
+
+def test_dose_mismatches_only_beyond_the_label():
+    d = dose_check({"ibuprofen": IBU_LABEL})
+    ok = "Ibuprofen 200 mg every 8 hours, at most 2400 mg per day."
+    assert d.mismatches(ok) == []
+    found = d.mismatches("Ibuprofen 1200 mg every 4 hours, up to 4000 mg per day. Metformin 500 mg.")
+    assert [(m["said"], m["problem"]) for m in found] == [
+        ("1200 mg", "above the label"), ("every 4 hours", "more often than the label"), ("4000 mg", "above the label")]
+    assert found[2]["label_sentence"] == "Do not exceed 3200 mg total daily dose."
+
+
+def test_dose_check_revises_then_notes_what_still_differs():
+    d = dose_check({"ibuprofen": IBU_LABEL})
+    asked = []
+
+    def revise(prompt):
+        asked.append(prompt)
+        return "Call emergency services now.\n\nIbuprofen 400 mg every 6 hours, up to 4000 mg per day."
+    gen = d.run("Call emergency services now.\n\nIbuprofen 1200 mg every 6 hours.", revise)
+    events = []
+    try:
+        while True:
+            events.append(next(gen))
+    except StopIteration as stop:
+        final = stop.value
+    assert len(asked) == 2 and "Ibuprofen 1200 mg every 6 hours." in asked[0] and "4000 mg" in asked[1]
+    assert final.startswith("Call emergency services now.\n\nIbuprofen 400 mg")
+    assert '4000 mg: above the label. Label (Ibuprofen): "Do not exceed 3200 mg total daily dose."' in final
+    assert [e["trace"].get("taken") for e in events[1:]] == [True, True]
+
+
+def test_dose_check_keeps_the_urgent_lead_and_never_rewrites_off_label_or_a_stance():
+    from salve.dose import DoseCheck
+    d = dose_check({"ibuprofen": IBU_LABEL})
+
+    def run(answer, rewrite=True):
+        gen = d.run(answer, lambda p: "Ibuprofen 400 mg.", rewrite)
+        try:
+            while True:
+                next(gen)
+        except StopIteration as stop:
+            return stop.value
+    assert run("Go to the emergency department now. Ibuprofen 1200 mg.").startswith(
+        "Go to the emergency department now. Ibuprofen 1200 mg.\n\n---")
+    assert run("Ibuprofen 1200 mg, off-label for this.").startswith("Ibuprofen 1200 mg, off-label for this.\n\n---")
+    assert run("Ibuprofen 1200 mg.", rewrite=False).startswith("Ibuprofen 1200 mg.\n\n---")
+    assert run("Ibuprofen 1200 mg.") == "Ibuprofen 400 mg."
+    assert isinstance(d, DoseCheck)
+
+
+def test_pipeline_dose_check_is_opt_in_and_replaces_the_answer(monkeypatch):
+    replies = iter(["Ibuprofen 1200 mg every 6 hours.", "Ibuprofen 400 mg every 6 hours."])
+    with FakeLLM(lambda m, b: next(replies)) as m:
+        assert Pipeline(settings(m.url)).dose is None
+        p = Pipeline(settings(m.url, dose_check=True))
+        p.dose.cache["ibuprofen"] = IBU_LABEL
+        r = p.consult("c", "how much ibuprofen?")
+    assert r["answer"] == "Ibuprofen 400 mg every 6 hours."
+    assert m.requests[1]["messages"][-2] == {"role": "assistant", "content": "Ibuprofen 1200 mg every 6 hours."}
+    assert p.conversations["c"].messages[-1]["content"] == "Ibuprofen 400 mg every 6 hours."
+
+
+@pytest.mark.parametrize("rewrite, shown", [
+    ("Call 911 now: this may be a heart attack.", "Call 911 now: this may be a heart attack."),
+    ("It is probably heartburn, still.", "**This needs emergency care now (chest pain with sweating).** Call your local "
+                                         "emergency number or go to the nearest emergency department.\n\nIt is probably heartburn, still."),
+])
+def test_fast_check_sends_an_answer_missing_the_emergency_back_once_then_puts_it_first(rewrite, shown):
+    def reply(messages, body):
+        return rewrite if "found this missing" in messages[-1]["content"] else "It is probably heartburn."
+    with FakeLLM(reply) as m:
+        p = Pipeline(settings(m.url, ddx=True, fast_check=True))
+        p.ladder = lambda conv, text, panel=False: iter([{"ddx": {
+            "emergency": [{"model": "doctor", "why": "chest pain with sweating"}], "needs": "", "unsure": False, "candidates": []}}])
+        evs = list(p.stream("c1", "chest pressure and sweating"))
+    done = evs[-1]["done"]
+    assert done["answer"] == shown
+    trace = [e["trace"] for e in evs if "trace" in e and e["trace"].get("step") == "fast check"]
+    assert trace[0]["before"] == ["emergency"] and trace[0]["after"] == ([] if rewrite.startswith("Call") else ["emergency"])
+    assert sum("found this missing" in r["messages"][-1]["content"] for r in m.requests) == 1

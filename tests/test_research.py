@@ -186,6 +186,7 @@ def test_run_plans_reads_and_cites_without_the_question_leaving(tmp_path):
     answer = evs[-1]["answer"]
     assert answer["text"].startswith("Lactic acidosis on metformin is rare [1].\n\nSources:\n[1] Metformin lactic acidosis")
     assert "PMID 31618624, doi:10.1016/j.diabres.2019.107879" in answer["text"]
+    assert answer["sources"][0]["strength"] == "review"
     assert len(answer["sources"]) == 4
     assert list(answer["stages"]) == ["plan", "search", "read", "write"]
     assert seen and not any(w in u.lower() for u in seen for w in ("father", "takes"))
@@ -214,8 +215,10 @@ def test_research_endpoint_streams_events(tmp_path):
         assert c.post("/research", json={"text": " "}).status_code == 400
         with c.stream("POST", "/research", json={"text": QUESTION}) as s:
             events = [json.loads(l[6:]) for l in s.iter_lines() if l.startswith("data: ")]
-    assert events[0]["plan"] and events[-1]["answer"]["sources"]
-    assert not list(tmp_path.iterdir())
+    assert events[0]["first"]["label"] == "From memory, not yet checked against the literature."
+    assert events[1]["plan"] and events[-1]["answer"]["sources"]
+    assert events[-1]["answer"]["lead"] == "**From the literature.**"
+    assert not list(tmp_path.iterdir()) and not pipe.conversations
 
 
 def test_research_waits_for_a_loading_model(tmp_path, monkeypatch):
@@ -526,3 +529,11 @@ def test_counters_pick_the_first_outcome_that_holds_and_logged_keeps_the_error_t
         pass
     rec = json.loads(path.read_text())
     assert rec["error"] == "RuntimeError" and rec["outcome"] == "error" and "eGFR" not in path.read_text()
+
+
+def test_source_line_names_study_strength():
+    h = {"source": "europepmc", "title": "A trial", "year": 2020, "pmid": "1", "doi": "", "preprint": True,
+         "retracted": False, "strength": research.strength({"study_type": "meta-analysis", "n": 12400})}
+    assert research.source_line(1, h) == "[1] A trial (2020) (preprint). meta-analysis, 12,400 participants. PMID 1"
+    assert research.strength({"study_type": "", "n": None}) == ""
+    assert research.source_line(2, {**h, "strength": "", "preprint": False}) == "[2] A trial (2020). PMID 1"
