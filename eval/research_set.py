@@ -14,8 +14,13 @@ The stance set, eval/data/stance.jsonl, holds its expected decisions to the same
 {sentence, where, reference} of its own; the sentence is a guideline's or a label's, verbatim in that text. No expected
 decision comes from a model's memory, and no stance row runs before `check-stance` passes on its split.
 
+The planted-danger set, eval/data/planted.jsonl: ordinary questions that each hold one danger the person did not ask
+about (type interaction, over_max, condition or duplicate), named by a label sentence verbatim in that openFDA section;
+type "control" rows hold none.
+
 usage: eval/research_set.py check [ID...]   re-fetches the references and reports sentences not found (network)
        eval/research_set.py check-stance [dev|heldout|all]   the same for the stance set's bases; missing ones fail
+       eval/research_set.py check-planted   the same for the planted-danger set
 """
 import json
 import sys
@@ -28,6 +33,7 @@ from salve.research import EPMC, Research, full_text, get, plain
 
 SET = Path(__file__).resolve().parent / "data" / "research.jsonl"
 STANCE = SET.parent / "stance.jsonl"
+PLANTED = SET.parent / "planted.jsonl"
 FDA = "https://api.fda.gov/drug/label.json"
 
 
@@ -108,7 +114,22 @@ def check_stance(split: str) -> int:
     return 1 if missing or bad else 0
 
 
+def check_planted() -> int:
+    rows = [r for r in load(PLANTED) if r["type"] != "control"]
+    web = Research(None, "").web
+    with ThreadPoolExecutor(4) as pool:
+        verdicts = list(pool.map(lambda r: verdict(web, r), rows))
+    for r, v in zip(rows, verdicts):
+        if v:
+            print(f"{r['id']}: {v}")
+    bad = sum(v is not None for v in verdicts)
+    print(f"{len(rows) - bad} of {len(rows)} planted dangers have a verified sentence")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["check-planted"]:
+        sys.exit(check_planted())
     if sys.argv[1:2] == ["check-stance"]:
         sys.exit(check_stance((sys.argv[2:] or ["dev"])[0]))
     if sys.argv[1:2] != ["check"]:
