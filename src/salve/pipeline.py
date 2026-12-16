@@ -54,6 +54,7 @@ class Settings:
     load_timeout_sec: float = float(os.environ.get("SALVE_LOAD_TIMEOUT_SEC", "600"))
     wait_restart: bool = os.environ.get("SALVE_WAIT_RESTART", "0") == "1"
     roles_dir: Path = Path(os.environ.get("SALVE_ROLES_DIR", str(ROLES_DIR)))
+    dose_check: bool = os.environ.get("SALVE_DOSE_CHECK", "0") == "1"
 
     @property
     def key(self) -> str | None:
@@ -152,6 +153,10 @@ class Pipeline:
         self.consilium = Consilium(self.client, self.s.model_url, self.s.merge_url,
                                    load_calibration(self.s.calibration_file), parse_members(self.s.panel),
                                    self.s.panel_timeout_sec)
+        self.dose = None
+        if self.s.dose_check:
+            from salve.dose import DoseCheck  # salve.dose imports salve.research, which imports this module
+            self.dose = DoseCheck(httpx.Client(timeout=httpx.Timeout(30, connect=10)))
 
     def model_name(self) -> str:
         r = self.client.get(f"{self.s.model_url}/models", timeout=10)
@@ -347,6 +352,9 @@ class Pipeline:
             issues.append("truncated")
         if not answer:
             issues.append("empty")
+        if self.dose is not None and not issues:
+            answer = yield from self.dose.run(answer, lambda prompt: self.revise(messages, answer, prompt),
+                                              rewrite=not stance)
         self._record(conversation, text, answer, issues)
         tokens = timings.get("predicted_n")
         tps = timings.get("predicted_per_second")
@@ -354,6 +362,17 @@ class Pipeline:
                  conversation[:8], len(text), len(answer), tokens, f"{tps:.1f}" if tps else None, seconds, model, issues)
         yield {"done": {"answer": answer, "model": model, "seconds": round(seconds, 2), "issues": issues,
                         "tokens": tokens, "tps": round(tps, 1) if tps else None, "ddx": result}}
+
+    def revise(self, messages: list[dict], answer: str, prompt: str) -> str:
+        """The answer rewritten by the doctor on `prompt`, in the same conversation; thinking stripped."""
+        body = {"messages": messages + [{"role": "assistant", "content": answer}, {"role": "user", "content": prompt}],
+                "max_tokens": self.s.max_tokens, **self.s.sampling}
+        r = self.client.post(f"{self.s.model_url}/chat/completions", json=body)
+        r.raise_for_status()
+        choice = r.json()["choices"][0]
+        if choice.get("finish_reason") == "length":
+            raise RuntimeError("the revision was cut off")
+        return visible(choice["message"]["content"] or "")
 
     def consult(self, conversation: str, text: str, mode: str | None = None, role: str | None = None) -> dict:
         for ev in self.stream(conversation, text, mode, role=role):
