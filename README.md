@@ -29,12 +29,17 @@ make run                          # salve-server on 127.0.0.1:8766: chat page at
 ```
 
 Inside devbox, on the host, as one service: the model server and salve-server in one container, restarted by
-Docker until stopped. `--port 8766` puts the chat page on the host's `127.0.0.1:8766`; the server must then listen on
-`0.0.0.0` in the container, which needs a token (`.devbox/` is git-ignored). The Telegram bot needs no port.
+Docker until stopped, also after a reboot. Run it from the repo folder: devbox ties the service to that folder, and
+the command uses relative paths. `--port 8766` puts the chat page on the host's `127.0.0.1:8766`; the server must then
+listen on `0.0.0.0` in the container, which needs a token (`.devbox/` is git-ignored). The Telegram bot needs no port.
+`--llm local` lets the container reach the stack's model servers at `llm-local`. The doctor gets GPUs 1 and 3
+(`--gpus device=1,3`) and starts on the one with more free memory (`SERVE_DEV=auto`, see scripts/serve.sh); GPUs in
+coord/resources.md.
 
 ```bash
-openssl rand -hex 24 > .devbox/salve-token
-devbox serve salve --port 8766 -- bash -c 'SERVE_DEV=CUDA1 SERVE_MTP=1 scripts/serve.sh MODEL.gguf &
+cd ~/salve
+openssl rand -hex 24 > .devbox/salve-token   # once
+devbox serve salve --port 8766 --llm local --gpus device=1,3 -- bash -c 'SERVE_DEV=auto SERVE_MTP=1 scripts/serve.sh models/local/Reasoning-Medical-27B/27c875dd14ac20e977bdb9a0ef49ba96cdfce935/Reasoning-Medical-27B-Q5_K_M-imat.gguf &
   exec env SALVE_MODEL_URL=http://127.0.0.1:8087/v1 SALVE_HOST=0.0.0.0 SALVE_TOKEN_FILE=.devbox/salve-token python -m salve.server'
 devbox serve logs -f salve        # its log
 devbox serve restart salve        # after a code change; a changed command or port: devbox serve stop salve, then serve again
