@@ -261,7 +261,7 @@ def test_second_sample_replay_offsets_the_seed_and_report_counts_discordant_runs
 def test_traces_and_scores_record_their_servers_and_report_refuses_to_pair_different_records(monkeypatch, tmp_path, capsys):
     setup(monkeypatch, tmp_path)
     props = {"model_path": "/m/Reasoning-Medical-27B-Q5_K_M-imat.gguf", "build_info": "b12247-c1a4feb", "total_slots": 1,
-             "default_generation_settings": {"params": {"top_k": 40}}}
+             "default_generation_settings": {"params": {"top_k": 40}, "speculative": True}}
     with FakeLLM(doctor_and_judge, props=props) as fake:
         assert research_eval.run(args(url=fake.url, seeds=1)) == 0
         assert research_eval.replay(args(url=fake.url, role="writer", source="base", label="w")) == 0
@@ -272,7 +272,12 @@ def test_traces_and_scores_record_their_servers_and_report_refuses_to_pair_diffe
     assert t["provenance"]["doctor"]["slots"] == 1 and set(t["provenance"]["files"]) >= {"writer.md", "prompt.md"}
     row = json.loads((tmp_path / "w" / "facts.jsonl").read_text().splitlines()[0])
     assert row["judge"]["model"] == ["fake-model"] and row["judge"]["build"] == "b12247-c1a4feb"
+    assert row["judge"]["speculative"] is True and "speculative" not in t["provenance"]["doctor"]
+    capsys.readouterr()
     assert research_eval.report(args(label="w", base="base", fact_only=True)) == 0
+    out = capsys.readouterr().out
+    assert "judge of w: fake-model build b12247-c1a4feb speculative True (2 rows)" in out
+    assert "within noise (under 0.03, or 1-2 items net)" in out
     for p in (tmp_path / "w" / "seed0").glob("*.json"):
         d = json.loads(p.read_text())
         d["provenance"]["doctor"]["slots"] = 4
