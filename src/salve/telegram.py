@@ -253,7 +253,7 @@ def split(text: str, size: int = MSG_CHARS) -> list[str]:
 class Bot:
     def __init__(self, token: str, pipe: Pipeline, users: set[int], library: Library, admin: int | None = None,
                  client: httpx.Client | None = None, api: str = API, edit_sec: float = 3,
-                 poll_sec: int = 50, research: Callable[[], Research] | None = None,
+                 poll_sec: int = 15, research: Callable[[], Research] | None = None,
                  default_role: str = DEFAULT_ROLE):  # groups allow ~20 messages a minute
         self.base = f"{api}/bot{token}"
         self.files = f"{api}/file/bot{token}"
@@ -266,6 +266,7 @@ class Bot:
         self.previews: dict[tuple[int, int], dict] = {}  # (chat, message) -> the translation waiting for Run
         self.client = client or httpx.Client(timeout=httpx.Timeout(poll_sec + 10, connect=10))
         self.edit_sec = edit_sec
+        # Since 2026-12-20 the host's network resets a connection idle ~20 s: a 50 s long poll failed every time.
         self.poll_sec = poll_sec
         self.offset = 0
         self.research = research  # makes one Research per request
