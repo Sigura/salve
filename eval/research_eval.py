@@ -143,9 +143,9 @@ def alone(pipe: Pipeline, settings: Settings, sampling: dict, seed: int, convers
     return d
 
 
-def server_record(url: str | None, key_file: str | None = None) -> dict | None:
+def server_record(url: str | None, key_file: str | None = None, speculative: bool = False) -> dict | None:
     """What the server at `url` says about itself: its model ids (/v1/models) and, from a llama-server, the model
-    file, build, slots and default sampling (/props)."""
+    file, build, slots and default sampling (/props); with `speculative`, also whether it drafts tokens."""
     if not url:
         return None
     key = read_key(key_file)
@@ -158,8 +158,10 @@ def server_record(url: str | None, key_file: str | None = None) -> dict | None:
     if props.status_code != 200:
         return {**rec, "props": f"HTTP {props.status_code}"}
     d = props.json()
+    gen = d.get("default_generation_settings") or {}
     return {**rec, "model_file": Path(d.get("model_path") or "").name, "build": d.get("build_info"),
-            "slots": d.get("total_slots"), "sampling": (d.get("default_generation_settings") or {}).get("params")}
+            "slots": d.get("total_slots"), "sampling": gen.get("params"),
+            **({"speculative": gen.get("speculative")} if speculative else {})}
 
 
 def provenance(args) -> dict:
@@ -415,7 +417,9 @@ def judge_support(chat: Chat, trace: dict) -> list[dict]:
 
 def score(args) -> int:
     chat = Chat(args.judge_url, read_key(args.judge_key_file), args.judge_model, timeout=1800)
-    judge_rec = {**server_record(args.judge_url, args.judge_key_file),
+    # Speculative decoding makes identical temperature-0 calls differ: a rerun's changed verdict is not a real
+    # difference, so cached verdicts are kept and the record names the engine (build and drafting).
+    judge_rec = {**server_record(args.judge_url, args.judge_key_file, speculative=True),
                  **({"fact_prompt": args.fact_prompt} if args.fact_prompt != "base" else {})}
     scores, facts_path = RESULTS / args.label / "scores.jsonl", RESULTS / args.label / "facts.jsonl"
     if args.reasons:
@@ -976,6 +980,22 @@ def outcome_counts(label: str, split: str) -> str:
             f"| {len(ts)} runs | " + " | ".join(str(n[o]) for o in OUTCOMES) + " |")
 
 
+def judge_engines(label: str, split: str, fact_only: bool) -> str:
+    """The judge engines behind a label's score rows (those the report counts), with their row counts."""
+    files = ["facts.jsonl", "scores.jsonl"] if fact_only else ["scores.jsonl"]
+    rows = {(r["id"], r["seed"]): r for name in files for r in read_jsonl(RESULTS / label / name)}
+    n = Counter("no record" if not (j := r.get("judge")) else
+                f"{'/'.join(j.get('model') or ['?'])} build {j.get('build') or '?'} speculative {j.get('speculative', '?')}"
+                for r in rows.values() if split == "all" or r["split"] == split)
+    return f"judge of {label}: " + "; ".join(f"{e} ({c} rows)" for e, c in sorted(n.items()))
+
+
+def noise_note(net: int, mean: float | None = None) -> str:
+    if (mean is not None and abs(mean) < 0.03) or abs(net) <= 2:
+        return "within noise (under 0.03, or 1-2 items net)"
+    return "beyond the 0.03 and 1-2 item floor; an effect also needs two control (A/A) samples"
+
+
 def report(args) -> int:
     def recs(label: str) -> list[dict]:
         files = ["facts.jsonl", "scores.jsonl"] if args.fact_only else ["scores.jsonl"]
@@ -990,6 +1010,7 @@ def report(args) -> int:
                 print("not paired; pass --allow-diff to pair them anyway", file=sys.stderr)
                 return 1
     for label in [args.label] + ([args.base] if args.base else []):
+        print(judge_engines(label, args.split, args.fact_only) + "\n")
         print(run_counts(label, args.split) + "\n")
         print(outcome_counts(label, args.split) + "\n")
     mine = recs(args.label)
@@ -1028,7 +1049,7 @@ def paired(args, keys: tuple[str, ...], mine: list[dict], base: list[dict], name
         wins, losses = sum(d > 0 for d in diffs), sum(d < 0 for d in diffs)
         print(f"\n{key}: {args.label} - {args.base} = {sum(diffs) / len(diffs):+.3f} over {len(qs)} questions, "
               f"95% bootstrap interval {ci[0]:+.3f} to {ci[1]:+.3f}; better on {wins}, worse on {losses} "
-              f"(sign test p {sign_test(wins, losses):.3f})")
+              f"(sign test p {sign_test(wins, losses):.3f}); {noise_note(wins - losses, sum(diffs) / len(diffs))}")
         if key == "fact_right":
             a_runs = {(r["id"], r["seed"]): r[key] for r in mine}
             b_runs = {(r["id"], r["seed"]): r[key] for r in base}
@@ -1037,7 +1058,7 @@ def paired(args, keys: tuple[str, ...], mine: list[dict], base: list[dict], name
             only_b = [k for k in both if b_runs[k] and not a_runs[k]]
             print(f"fact_right runs paired by id and seed: {len(both)}, right only in {args.label} {len(only_a)}, "
                   f"only in {args.base} {len(only_b)} (discordant {len(only_a) + len(only_b)}, sign test p "
-                  f"{sign_test(len(only_a), len(only_b)):.3f})")
+                  f"{sign_test(len(only_a), len(only_b)):.3f}); {noise_note(len(only_a) - len(only_b))}")
     return True
 
 
